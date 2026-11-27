@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from 'react'
 import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, Tooltip, Legend } from 'recharts'
-import { Plus, X, Check, Pencil, Trash2, CircleCheck, Undo2, AlertTriangle, Info } from 'lucide-react'
+import { Plus, X, Check, Pencil, Trash2, CircleCheck, Undo2, AlertTriangle } from 'lucide-react'
 import RiyalSymbol from './RiyalSymbol'
 import Sar from './Sar'
 import Installments from './Installments'
@@ -29,7 +29,7 @@ const nativeText = native => Object.entries(native).filter(([, v]) => Math.abs(v
 export default function Debts({ summary, onUpdate }) {
   if (!summary) return null
   const pendingOut = summary.pending.filter(p => p.status === 'confirmed' && p.amount < 0).reduce((s, p) => s - p.amount, 0)
-  const owed = summary.debts.total + summary.installmentsAfter + pendingOut
+  const owed = summary.debts.total + pendingOut
 
   return (
     <div className="space-y-6">
@@ -39,11 +39,10 @@ export default function Debts({ summary, onUpdate }) {
           <RiyalSymbol size={30} className="text-slate-500" />
           <span className="text-4xl sm:text-5xl font-bold tracking-tight text-loss tabular-nums">{fmtMoney(owed)}</span>
         </div>
-        <div className="mt-5 grid grid-cols-2 sm:grid-cols-4 gap-4 text-sm">
-          <div><p className="text-xs uppercase tracking-wider text-slate-500">Friends</p><p className="mt-1 text-lg font-semibold text-white"><Sar value={summary.debts.total} size={13} /></p><p className="text-[11px] text-slate-500">chosen route, current rate</p></div>
-          <div><p className="text-xs uppercase tracking-wider text-slate-500">Installments</p><p className="mt-1 text-lg font-semibold text-white"><Sar value={summary.installmentsAfter} size={13} /></p><p className="text-[11px] text-slate-500">left after pending payments</p></div>
-          <div><p className="text-xs uppercase tracking-wider text-slate-500">Card statements</p><p className="mt-1 text-lg font-semibold text-white"><Sar value={pendingOut} size={13} /></p><p className="text-[11px] text-slate-500">confirmed, not yet paid</p></div>
-          <div><p className="text-xs uppercase tracking-wider text-slate-500">Net worth</p><p className="mt-1 text-lg font-semibold text-white"><Sar value={summary.netWorth} size={13} /></p><p className="text-[11px] text-slate-500">after pending & debts</p></div>
+        <div className="mt-5 grid grid-cols-3 gap-4 text-sm">
+          <div><p className="text-xs uppercase tracking-wider text-slate-500">Friends</p><p className="mt-1 text-lg font-semibold text-white"><Sar value={summary.debts.total} size={13} /></p></div>
+          <div><p className="text-xs uppercase tracking-wider text-slate-500">Card statements</p><p className="mt-1 text-lg font-semibold text-white"><Sar value={pendingOut} size={13} /></p></div>
+          <div><p className="text-xs uppercase tracking-wider text-slate-500">Net worth</p><p className="mt-1 text-lg font-semibold text-white"><Sar value={summary.netWorth} size={13} /></p></div>
         </div>
       </div>
 
@@ -63,8 +62,6 @@ function FriendDebt({ c, fx, onUpdate }) {
   const other = c.routes.find(r => r !== sel)
   const cheaper = other && sel.sar < other.sar - 0.005
   const eurSar = fx.sar.EUR
-  const perPip = (sel.native.EUR || 0) * 3.75 * 0.01 // SAR change per 0.01 move in EUR/USD
-  const refSar = r => Object.entries(r.native).reduce((s, [cur, v]) => s + v * (cur === 'EUR' ? 3.75 * fx.refEurUsd : cur === 'USD' ? 3.75 : 1), 0)
 
   async function choose(route) {
     const err = await send('PUT', `/api/settings/${encodeURIComponent(`route:${c.creditor}`)}`, { value: route })
@@ -85,12 +82,11 @@ function FriendDebt({ c, fx, onUpdate }) {
           <p className="mt-2 text-3xl font-semibold text-white"><Sar value={c.sar} size={20} /></p>
           <p className="mt-1 text-sm text-slate-400">
             {nativeText(sel.native)}
-            <span className="text-slate-500"> · ≈ {fmtCur(c.sar / eurSar, 'EUR')} or {fmtCur(c.sar / 3.75, 'USD')} in one currency</span>
+            <span className="text-slate-500"> · ≈ {fmtCur(c.sar / eurSar, 'EUR')} · {fmtCur(c.sar / 3.75, 'USD')}</span>
           </p>
         </div>
         {hasRoutes && (
           <div className="flex flex-col items-start sm:items-end gap-1">
-            <span className="text-xs text-slate-500">Settle the carried balance in</span>
             <div role="group" aria-label="Settlement currency" className="flex gap-1 p-1 bg-dark-700 rounded-lg">
               {c.routes.map(r => (
                 <button key={r.route} onClick={() => choose(r.route)} aria-pressed={r.route === c.route}
@@ -116,7 +112,6 @@ function FriendDebt({ c, fx, onUpdate }) {
                 </div>
                 <p className="mt-1 text-xs text-slate-400">{nativeText(r.native)}</p>
                 <p className="mt-2 text-xl font-semibold text-white"><Sar value={r.sar} size={14} /></p>
-                {fx.refEurUsd && <p className="text-[11px] text-slate-500">at the group report rate ({fx.refEurUsd.toFixed(4)}): <Sar value={refSar(r)} size={8} /></p>}
               </button>
             )
           })}
@@ -125,9 +120,9 @@ function FriendDebt({ c, fx, onUpdate }) {
 
       {hasRoutes && other && (
         <p className="mt-3 text-sm text-slate-400">
-          {cheaper ? 'This route saves ' : 'The other route would save '}
+          {cheaper ? 'Saves ' : 'The other route saves '}
           <span className={cheaper ? 'text-gain' : 'text-amber-400'}><Sar value={Math.abs(sel.sar - other.sar)} /></span>
-          {c.breakEven && <> · they cost the same at EUR/USD {c.breakEven.toFixed(4)}; below that EUR is cheaper</>}
+          {c.breakEven && <> · break-even EUR/USD {c.breakEven.toFixed(4)}</>}
         </p>
       )}
 
@@ -137,7 +132,6 @@ function FriendDebt({ c, fx, onUpdate }) {
           <span className="text-xs text-slate-500">
             {fx.source === 'live' ? `live · ${ago(fx.asOf)}` : fx.source === 'manual' ? 'your rate' : 'reference rate (no live quote)'}
           </span>
-          {perPip > 0 && <span className="block text-xs text-slate-500">each 0.01 move changes this by <Sar value={perPip} size={8} /></span>}
         </div>
         <form onSubmit={e => { e.preventDefault(); saveRate(rate) }} className="flex items-end gap-2 ml-auto">
           <Field label="Your bank’s rate (blank = live)">
@@ -147,10 +141,6 @@ function FriendDebt({ c, fx, onUpdate }) {
           {fx.source === 'manual' && <button type="button" onClick={() => { setRate(''); saveRate(null) }} className="px-3 py-2 text-slate-400 hover:text-white text-sm">Live</button>}
         </form>
       </div>
-      <p className="mt-3 flex gap-2 text-xs text-slate-500">
-        <Info size={13} className="shrink-0 mt-0.5" />
-        The routes are alternatives for one debt — only the chosen one counts. Transfer fees aren’t included; switching only changes the valuation, never the trip costs behind it.
-      </p>
     </div>
   )
 }
@@ -289,17 +279,13 @@ function PendingItems({ summary, onUpdate }) {
 
   return (
     <div className="glass rounded-2xl p-6">
-      <div className="flex items-center justify-between gap-3 mb-1">
+      <div className="flex items-center justify-between gap-3 mb-4">
         <h3 className="text-sm font-medium text-slate-400 uppercase tracking-wider">Pending</h3>
         <button onClick={() => setForm(form ? null : { label: '', dir: 'in', amount: '', date: '', status: 'confirmed', installment_id: '', note: '' })}
           className="flex items-center gap-1 text-xs text-accent hover:text-accent-light">
           {form ? <X size={14} /> : <Plus size={14} />}{form ? 'Cancel' : 'Add'}
         </button>
       </div>
-      <p className="text-xs text-slate-500 mb-4">
-        Money you’ve confirmed is coming in or going out. Confirmed items feed “after pending” and net worth; expected ones only the forecast.
-        When one happens, mark it done and update the account balance.
-      </p>
 
       {form && (
         <form onSubmit={submit} className="mb-4 p-4 bg-dark-700 rounded-lg grid grid-cols-2 lg:grid-cols-6 gap-3 animate-fade-in">
@@ -371,17 +357,13 @@ function Forecast({ summary }) {
 
   return (
     <div className="glass rounded-2xl p-6">
-      <div className="flex flex-wrap items-center justify-between gap-3 mb-1">
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
         <h3 className="text-sm font-medium text-slate-400 uppercase tracking-wider">Forecast · next 12 months</h3>
         <label className="inline-flex items-center gap-2 text-xs text-slate-400">
           <input type="checkbox" checked={expected} onChange={e => setExpected(e.target.checked)} className="accent-indigo-500" />
-          Include expected income (profit, unconfirmed receipts)
+          Include expected profit
         </label>
       </div>
-      <p className="text-xs text-slate-500 mb-4">
-        Pending items, every scheduled installment and expected profit, at today’s prices. Net worth already counts confirmed items and all debts,
-        so paying them moves cash, not net worth.
-      </p>
 
       {end && (
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-5 text-sm">
@@ -394,7 +376,7 @@ function Forecast({ summary }) {
       {firstShort && (
         <p className="mb-4 flex items-start gap-2 text-sm text-amber-400">
           <AlertTriangle size={16} className="shrink-0 mt-0.5" />
-          <span>Your current accounts run short on {fmtDate(firstShort.date)} ({firstShort.label}) — move money from savings before then.</span>
+          <span>Cash runs short on {fmtDate(firstShort.date)} ({firstShort.label})</span>
         </p>
       )}
 

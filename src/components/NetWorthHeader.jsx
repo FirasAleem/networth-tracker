@@ -17,14 +17,13 @@ function SARValue({ amount, sign = '', symbolClass = 'text-slate-400' }) {
   )
 }
 
-// Headline: gross assets (what you own today). Beside it, the same once confirmed pending items go
-// through, and net worth after every debt — so the debts are always visible but never hide the assets.
+// Headline: gross assets (what you own today). Beside it: after confirmed pending items, and net
+// worth after money owed to people.
 export default function NetWorthHeader({ summary, onOpen }) {
   if (!summary) return null
 
   const holdingCount = summary.holdings?.length || 0
-  const owedTotal = summary.debts.total + summary.installmentsAfter
-  const uncounted = (summary.cash || []).filter(c => c.include === 0)
+  const owedTotal = summary.debts.total
 
   const cards = [
     { label: 'Cash', value: summary.cashTotal, icon: Wallet, color: 'text-emerald-400', bg: 'bg-emerald-500/10' },
@@ -35,7 +34,7 @@ export default function NetWorthHeader({ summary, onOpen }) {
     },
     {
       label: 'Owed', value: owedTotal, icon: CreditCard, color: 'text-rose-400', bg: 'bg-rose-500/10', owed: owedTotal > 0,
-      note: owedTotal > 0 ? 'friends + installments' : null, tab: 'debts'
+      tab: 'debts'
     }
   ]
 
@@ -76,11 +75,6 @@ export default function NetWorthHeader({ summary, onOpen }) {
             <span className="ml-2 text-xs text-slate-500">after debts</span>
           </button>
         </div>
-        {uncounted.length > 0 && (
-          <p className="mt-3 text-xs text-slate-500">
-            Not counted (unverified): {uncounted.map(c => c.name).join(', ')}
-          </p>
-        )}
       </div>
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">

@@ -126,10 +126,10 @@ export function paidAfterPending(plans, pending) {
 }
 
 // Dated movements over the next `months`, as deltas to cash (current accounts), savings and net worth.
-// Net worth already includes confirmed pending items and every installment owed, so those only move
-// cash; an installment payment lowers cash and the debt together. Expected items (savings profit,
-// unconfirmed receipts, deposit maturities) are new money and move net worth too. Undated pending
-// items are treated as due today; past-due installments as due today.
+// Net worth already includes confirmed pending items, so those only move cash. Installments aren't
+// counted as debt, so each payment lowers cash and net worth alike. Expected items (savings profit,
+// unconfirmed receipts, deposit maturities) are new money and move both. Undated pending items and
+// past-due installments are treated as due today.
 export function forecastEvents({ today, pending, plans, accounts, months = 12 }) {
   const end = addMonths(today, months)
   const events = []
@@ -147,7 +147,7 @@ export function forecastEvents({ today, pending, plans, accounts, months = 12 })
     for (let k = p.paid; k < s.payments; k++) {
       const amount = k < p.count ? s.perInstallment : s.balloon
       const label = k < p.count ? `${p.name} — installment ${k + 1}/${p.count}` : `${p.name} — balloon`
-      push(addMonths(p.first_due, k), { label, kind: 'installment', status: 'scheduled', cash: -amount })
+      push(addMonths(p.first_due, k), { label, kind: 'installment', status: 'scheduled', cash: -amount, net: -amount })
     }
   }
 

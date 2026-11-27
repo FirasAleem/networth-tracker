@@ -100,8 +100,8 @@ export default function Installments({ summary, onUpdate }) {
         <div className="min-w-0 flex flex-wrap items-center gap-x-3 gap-y-0.5">
           <h3 className="text-sm font-medium text-slate-400 uppercase tracking-wider">Installments</h3>
           {owed > 0 && (
-            <span className="inline-flex items-center gap-1 whitespace-nowrap text-xs sm:text-sm font-medium text-loss">
-              <RiyalSymbol size={12} />{fmtMoney(owed)} owed
+            <span className="inline-flex items-center gap-1 whitespace-nowrap text-xs sm:text-sm font-medium text-slate-300">
+              <RiyalSymbol size={12} />{fmtMoney(owed)} left
             </span>
           )}
         </div>

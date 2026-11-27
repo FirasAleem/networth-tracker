@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-11-27 (later)
+
+- Installments are no longer subtracted anywhere (net worth, owed, Copy to Notes):
+  the devices they pay for aren't counted as assets. Plans stay tracked and forecast.
+- The gross-assets chart starts at the reconciliation; older snapshots (stale cash)
+  stay in the DB but are no longer drawn.
+- Trimmed explanatory copy across Trips, Debts and the dashboard; account notes and
+  the "held for others" line are gone.
+
 ## 2026-11-27
 
 - Trips: personal cost per trip (funding + still owed to the groups), legs, category

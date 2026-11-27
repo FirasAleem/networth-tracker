@@ -3,7 +3,7 @@ import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'rec
 import { TrendingUp, TrendingDown } from 'lucide-react'
 import RiyalSymbol from './RiyalSymbol'
 import { fmtMoney } from '../lib/format'
-import { RANGES, cutoffFor } from '../lib/dates'
+import { RANGES, cutoffFor, fmtDate } from '../lib/dates'
 
 export default function HistoryChart({ account = 'all', title = 'Balance History', height = 220, fill = false, source = 'transactions' }) {
   const [data, setData] = useState([])
@@ -11,9 +11,10 @@ export default function HistoryChart({ account = 'all', title = 'Balance History
 
   useEffect(() => {
     if (source === 'networth') {
-      // Daily net-worth snapshots (cash + live investments); map total -> balance.
+      // Daily gross-asset snapshots. Rows without `net` in their breakdown predate the 27 Nov 2026
+      // reconciliation and used stale cash balances, so they'd draw a fake cliff: skip them.
       fetch('/api/snapshots').then(r => r.json())
-        .then(rows => setData(rows.map(s => ({ date: s.date, balance: s.total })))).catch(() => {})
+        .then(rows => setData(rows.filter(s => s.breakdown?.net != null).map(s => ({ date: s.date, balance: s.total })))).catch(() => {})
       return
     }
     const q = account && account !== 'all' ? `?account=${encodeURIComponent(account)}` : ''
@@ -62,7 +63,7 @@ export default function HistoryChart({ account = 'all', title = 'Balance History
       <div className="flex items-start justify-between gap-4 mb-3 flex-wrap">
         <div>
           <h3 className="text-sm font-medium text-slate-400 uppercase tracking-wider">{title}</h3>
-          {hasData && (
+          {hasData && series.length > 1 && (
             <div className={`mt-1 flex items-center gap-1.5 text-sm ${isUp ? 'text-gain' : 'text-loss'}`}>
               {isUp ? <TrendingUp size={15} /> : <TrendingDown size={15} />}
               <span className="inline-flex items-center gap-1 font-medium">
@@ -94,7 +95,7 @@ export default function HistoryChart({ account = 'all', title = 'Balance History
       {/* Chart */}
       {!hasData || series.length < 2 ? (
         <div className={`flex items-center justify-center text-slate-500 text-sm ${fill ? 'flex-1' : ''}`} style={fill ? { minHeight: height } : { height }}>
-          <p>Not enough data in this range</p>
+          <p>{data.length === 1 ? `Starts ${fmtDate(data[0].date)}` : 'Not enough data in this range'}</p>
         </div>
       ) : (
         <div className={fill ? 'flex-1 min-h-0' : ''} style={fill ? { minHeight: height } : { height }}>
