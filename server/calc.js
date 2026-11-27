@@ -191,11 +191,17 @@ export function forecastEvents({ today, pending, plans, accounts, months = 12 })
     if (a.include === 0) continue // unverified balance
     const rate = a.currency === 'USD' ? 3.75 : 1
     // A profit-only account's yearly profit already counts in full, so it adds nothing as it pays out.
-    if (a.type === 'savings' && !a.profit_only && a.monthlyProfit > 0 && a.payout !== 'daily') {
-      // ponytail: monthly profit assumed paid on the 1st; add a payout day to the account if it isn't.
+    // With a rate, each month earns rate × days / 360 on the balance so far (it compounds); a typed
+    // monthly amount is used as is. Rewards (e.g. loyalty points) come on top.
+    // ponytail: paid on the 1st and a 360-day year (Saudi banks' usual basis); add per-account fields if one differs.
+    if (a.type === 'savings' && !a.profit_only && a.payout !== 'daily') {
+      const r = num(a.profit_rate)
+      let balance = a.amount
       for (let d = addMonths(today.slice(0, 8) + '01', 1); d <= end; d = addMonths(d, 1)) {
-        const v = a.monthlyProfit * rate
-        push(d, { label: `${a.name} — profit`, kind: 'profit', status: 'expected', savings: v, net: v })
+        const p = r != null && num(a.expected_profit) == null ? balance * r / 100 * days(addMonths(d, -1), d) / 360 : a.monthlyProfit || 0
+        balance += p
+        if (p > 0) push(d, { label: `${a.name} — profit`, kind: 'profit', status: 'expected', savings: p * rate, net: p * rate })
+        if (a.reward_monthly > 0) push(d, { label: `${a.name} — rewards`, kind: 'profit', status: 'expected', savings: a.reward_monthly * rate, net: a.reward_monthly * rate })
       }
     }
     if (a.type === 'deposit' && !a.profit_only && !a.matured && a.maturity_date && a.expectedProfit > 0) {

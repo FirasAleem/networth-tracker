@@ -193,7 +193,9 @@ CSVs in `seed/`, then reset the DB (see above) to re-seed.
   confirmed/expected money in or out (card statements, reimbursements); a
   statement can be linked to an installment plan so paying it (mark done) ticks
   that installment. The **forecast** runs the next 12 months — pending items,
-  every scheduled installment, expected savings profit and dividends — and warns
+  every scheduled installment, expected savings profit (with a rate: rate × days /
+  360 on the balance so far, so it compounds; plus any monthly rewards set on the
+  account, e.g. loyalty points) and dividends — and warns
   when your current accounts would run short. Dividends repeat last year's
   ex-dates (from Yahoo) at the latest rate per share, paid 10 days after the
   ex-date; once a dividend goes ex it shows as confirmed. A holding's **extra

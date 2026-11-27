@@ -183,3 +183,14 @@ test('tiny dividends are left out of the forecast', () => {
   const ev = projectDividends({ today: '2026-11-28', holdings: [{ ticker: 'E', quantity: 10, currency: 'USD' }], history: { E: [{ date: '2026-10-27', amount: 0.026 }] } })
   assert.equal(ev.length, 0)
 })
+
+test('forecast: a savings rate compounds monthly on a 360-day year, plus monthly rewards', () => {
+  const ev = forecastEvents({
+    today: '2026-11-28', pending: [], plans: [], months: 2,
+    accounts: [{ name: 'Saver', type: 'savings', amount: 360000, profit_rate: 5, expected_profit: null, payout: 'monthly', currency: 'SAR', reward_monthly: 250 }]
+  })
+  const profit = ev.filter(e => e.label === 'Saver — profit')
+  near(profit[0].savings, 360000 * 0.05 * 30 / 360) // November: 30 days → 1,500
+  near(profit[1].savings, 361500 * 0.05 * 31 / 360) // December earns on November's profit too
+  assert.deepEqual(ev.filter(e => e.label === 'Saver — rewards').map(e => [e.date, e.net]), [['2026-12-01', 250], ['2027-01-01', 250]])
+})

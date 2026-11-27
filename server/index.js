@@ -144,7 +144,7 @@ function cashParams(b) {
       name, Number(b.amount) || 0, Number(b.pending) || 0, type, currency,
       numOrNull(b.profit_rate), blank(b.payout) ? null : b.payout,
       parseDate(b.start_date), parseDate(b.maturity_date), numOrNull(b.expected_profit), profitOnly ? 1 : 0,
-      include, blank(b.note) ? null : String(b.note).trim()
+      include, blank(b.note) ? null : String(b.note).trim(), type === 'savings' ? numOrNull(b.reward_monthly) : null
     ]
   }
 }
@@ -158,7 +158,7 @@ app.post('/api/cash', (req, res) => {
   if (error) return res.status(400).json({ error })
   const result = run(
     `INSERT INTO cash_accounts (name, amount, pending, type, currency, profit_rate, payout, start_date, maturity_date,
-       expected_profit, profit_only, include, note) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       expected_profit, profit_only, include, note, reward_monthly) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     params
   )
   res.json(get('SELECT * FROM cash_accounts WHERE id = ?', [result.lastInsertRowid]))
@@ -169,7 +169,7 @@ app.put('/api/cash/:id', (req, res) => {
   if (error) return res.status(400).json({ error })
   run(
     `UPDATE cash_accounts SET name=?, amount=?, pending=?, type=?, currency=?, profit_rate=?, payout=?, start_date=?, maturity_date=?,
-       expected_profit=?, profit_only=?, include=?, note=?, updated_at=datetime('now') WHERE id=?`,
+       expected_profit=?, profit_only=?, include=?, note=?, reward_monthly=?, updated_at=datetime('now') WHERE id=?`,
     [...params, req.params.id]
   )
   res.json(get('SELECT * FROM cash_accounts WHERE id = ?', [req.params.id]))
