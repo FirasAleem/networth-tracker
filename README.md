@@ -158,7 +158,8 @@ CSVs in `seed/`, then reset the DB (see above) to re-seed.
   previews exactly what will be copied. Works over plain http on a LAN (falls
   back to `execCommand` when the Clipboard API is unavailable).
 - **Holdings** — add/edit/delete positions. Live price, market value, and P&L
-  update every 60s. Pick currency (USD auto-converts to SAR). Free shares (cost 0)
+  update every 60s. Pick currency (USD auto-converts to SAR). An account holding
+  both Tadawul and US stocks splits into Saudi market / US market sections. Free shares (cost 0)
   show a **FREE** badge and **∞%** return.
 - **Cash & Bank** — edit balances inline. The second field is a *pending* amount
   held for someone else and subtracted from the balance. Untick **Count** for a
@@ -175,7 +176,7 @@ CSVs in `seed/`, then reset the DB (see above) to re-seed.
   hold for someone else: only the profit counts (a deposit's full expected
   profit from day one, or a savings account's expected yearly profit), never
   the principal.
-- **Trips** — each trip's **personal cost = what you funded + what you still owe
+- **Trips** (a sub-tab of Transactions) — each trip's **personal cost = what you funded + what you still owe
   its shared-expense groups**, never friends' or family's shares. A trip has legs
   (child trips) whose costs roll up once. Drill from the total to categories to
   each item: your share of every Splitwise/Splid bill (at the group's own rate,
@@ -207,7 +208,8 @@ CSVs in `seed/`, then reset the DB (see above) to re-seed.
   **Import CSV** (choose which account to tag it as), or **Export CSV**. Import
   skips rows already present for that account (same date, type, amount and
   description) and reports how many were imported / skipped / invalid. A row is
-  invalid when its date is missing or unreadable. Accepted date formats:
+  invalid when its date is missing or unreadable. Dollarbird rows marked
+  unconfirmed (scheduled future entries) are skipped. Accepted date formats:
   `YYYY-MM-DD` or `YYYY/MM/DD`, and day-first `DD/MM/YYYY`, `DD-MM-YYYY` or
   `DD.MM.YYYY` (1- or 2-digit day and month; if the second number is above 12 it's
   read as month/day). A trailing time is ignored.

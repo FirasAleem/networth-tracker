@@ -45,9 +45,9 @@ export function PendingCard({ summary, onOpen }) {
         <button onClick={onOpen} className="text-xs text-accent hover:text-accent-light inline-flex items-center gap-0.5">Debts & forecast <ChevronRight size={14} /></button>
       </div>
       <p className="text-2xl font-semibold text-white"><Sar value={summary.pendingNet} size={16} sign /></p>
-      <div className="mt-4 divide-y divide-dark-600">
-        {open.slice(0, 7).map(p => (
-          <div key={p.id} className="flex items-center justify-between gap-3 py-1.5 text-sm">
+      <div className="mt-4 grid grid-cols-1 lg:grid-cols-2 gap-x-8">
+        {open.slice(0, 8).map(p => (
+          <div key={p.id} className="flex items-center justify-between gap-3 py-1.5 text-sm border-b border-dark-600">
             <span className="text-slate-300 truncate">{p.label}{p.date && <span className="text-slate-500"> · {fmtDate(p.date, false)}</span>}</span>
             <span className={p.amount > 0 ? 'text-gain' : 'text-loss'}><Sar value={p.amount} sign /></span>
           </div>

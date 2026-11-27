@@ -71,3 +71,9 @@ test('splitNew: identical rows all import when the DB has none', () => {
   assert.equal(fresh.length, 2)
   assert.equal(skipped.length, 0)
 })
+
+test('Dollarbird rows not yet confirmed (scheduled future entries) are skipped', () => {
+  const rows = parseCSV('Date,Value,Label,Confirmed\n2026/01/02,-5.00,Coffee,true\n2027/01/02,-11.00,Patreon,false\n')
+  const { txns } = csvToTransactions(rows)
+  assert.deepEqual(txns.map(t => t.description), ['Coffee'])
+})

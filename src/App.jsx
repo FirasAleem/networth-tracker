@@ -16,11 +16,11 @@ import { TravelCard, PendingCard } from './components/DashboardCards'
 
 const TABS = [
   { id: 'dashboard', label: 'Dashboard', short: 'Home' },
-  { id: 'trips', label: 'Trips' },
   { id: 'debts', label: 'Debts' },
   { id: 'holdings', label: 'Holdings' },
-  { id: 'transactions', label: 'Transactions', short: 'Ledger' },
+  { id: 'transactions', label: 'Transactions' },
 ]
+const SUBTABS = [['ledger', 'Ledger'], ['trips', 'Trips']]
 
 // Demo mode lives in a cookie so the server answers every request from its sample database.
 const demoOn = () => /(?:^|;\s*)nw_demo=1(?:;|$)/.test(document.cookie)
@@ -34,6 +34,7 @@ export default function App() {
   const [summary, setSummary] = useState(null)
   const [selected, setSelected] = useState(null)
   const [loading, setLoading] = useState(true)
+  const [sub, setSub] = useState('ledger') // Transactions: ledger | trips
   const [trip, setTrip] = useState(null) // trip to open when jumping in from the dashboard
   const demo = demoOn()
 
@@ -56,7 +57,7 @@ export default function App() {
   }, [fetchSummary])
 
   const open = id => { setTab(id); window.scrollTo({ top: 0 }) }
-  const openTrip = id => { setTrip(id); open('trips') }
+  const openTrip = id => { setTrip(id); setSub('trips'); open('transactions') }
 
   if (loading) {
     return (
@@ -81,7 +82,7 @@ export default function App() {
             {TABS.map(t => (
               <button
                 key={t.id}
-                onClick={() => { if (t.id === 'trips') setTrip(null); open(t.id) }}
+                onClick={() => open(t.id)}
                 aria-current={tab === t.id ? 'page' : undefined}
                 className={`flex-1 sm:flex-none px-2.5 sm:px-5 py-2 rounded-lg text-sm font-medium whitespace-nowrap transition-all ${
                   tab === t.id
@@ -121,21 +122,11 @@ export default function App() {
                 <HistoryChart source="networth" title="Gross Assets" fill />
               </div>
             </div>
-            {(summary?.travel?.trips?.length > 0 || summary?.pending?.some(p => p.status === 'confirmed')) && (
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                <TravelCard summary={summary} onOpenTrip={openTrip} />
-                <PendingCard summary={summary} onOpen={() => open('debts')} />
-              </div>
-            )}
+            <PendingCard summary={summary} onOpen={() => open('debts')} />
             <DashboardHoldings summary={summary} onSelect={setSelected} />
             <CashAccounts summary={summary} onUpdate={fetchSummary} />
             <SavingsDeposits summary={summary} onUpdate={fetchSummary} />
-          </div>
-        )}
-
-        {tab === 'trips' && (
-          <div className="animate-fade-in">
-            <Trips initialTrip={trip} onUpdate={fetchSummary} />
+            <TravelCard summary={summary} onOpenTrip={openTrip} />
           </div>
         )}
 
@@ -152,8 +143,22 @@ export default function App() {
         )}
 
         {tab === 'transactions' && (
-          <div className="animate-fade-in">
-            <Transactions />
+          <div className="animate-fade-in space-y-6">
+            <div role="group" aria-label="Transactions view" className="flex gap-1 p-1 glass rounded-xl w-fit">
+              {SUBTABS.map(([id, label]) => (
+                <button
+                  key={id}
+                  onClick={() => { setTrip(null); setSub(id) }}
+                  aria-pressed={sub === id}
+                  className={`px-4 py-1.5 rounded-lg text-sm font-medium transition-colors ${
+                    sub === id ? 'bg-dark-600 text-white' : 'text-slate-400 hover:text-white'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            {sub === 'trips' ? <Trips initialTrip={trip} onUpdate={fetchSummary} /> : <Transactions />}
           </div>
         )}
       </div>
