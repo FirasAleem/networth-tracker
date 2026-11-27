@@ -79,3 +79,10 @@ input[type="number"] {
   background: rgba(99, 102, 241, 0.3);
   border-radius: 3px;
 }
+
+.scrollbar-none {
+  scrollbar-width: none;
+}
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
+}

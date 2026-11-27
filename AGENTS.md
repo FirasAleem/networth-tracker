@@ -4,4 +4,14 @@ Use relevant sections of `README.md` for the app, deployment, two-repo data mode
 and server backup flow. Private financial data belongs in gitignored files or the
 designated private data repo, never in the public code repo.
 
+Local invariants:
+- Source and runtime live on the server (`~/docker/networth-tracker`); build and test there.
+- Trip personal cost = funding + group `net_due`; categories only split it (`server/trips.js`).
+  Card rows are evidence until counted; never add them to the total directly.
+- Debt routes are alternatives; only the chosen one counts. Trips use the stored `fx_ref`
+  rates, debts the live/manual EUR/USD.
+- Demo mode serves `server/demo-data.js` from memory; keep it synthetic.
+- One-off private imports live in `data/import-*/` (excluded from both repos). Stop the app
+  before writing the DB; sql.js would overwrite changes made under it.
+
 Follow the [Project Operating Protocol](</Users/firas/Documents/AI Docs/project-operating-protocol.md>).

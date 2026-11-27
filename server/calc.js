@@ -81,3 +81,91 @@ export function installmentState(p) {
     nextAmount: paidOff ? null : p.paid < p.count ? perInstallment : balloon
   }
 }
+
+const total = (xs, f) => xs.reduce((s, x) => s + f(x), 0)
+
+// Money owed to people, per creditor. A creditor whose rows carry routes (e.g. settle a carried-over
+// balance in EUR, or in its original USD) has one total per route; `chosen` picks one (default the
+// first). Rows without a route apply to every route. `sar`: SAR per unit of each currency.
+export function debtSummary(rows, chosen, sar) {
+  const by = new Map()
+  for (const r of rows) by.set(r.creditor, [...(by.get(r.creditor) || []), r])
+  const creditors = [...by].map(([creditor, rs]) => {
+    const names = [...new Set(rs.map(r => r.route).filter(Boolean))]
+    const routes = (names.length ? names : [null]).map(route => {
+      const applies = rs.filter(r => !r.route || r.route === route)
+      const native = {}
+      for (const r of applies) native[r.currency] = (native[r.currency] || 0) + r.amount
+      return { route, native, sar: total(applies, r => r.amount * (sar[r.currency] ?? 1)) }
+    })
+    const pick = routes.find(r => r.route === chosen[creditor]) || routes[0]
+    return { creditor, rows: rs, routes, route: pick.route, sar: pick.sar, breakEven: breakEven(routes) }
+  })
+  return { creditors, total: total(creditors, c => c.sar) }
+}
+
+// The EUR/USD rate at which two routes cost the same. USD is pegged, so SAR = peg × (USD + EUR × r)
+// and the routes cross where r = ΔUSD / −ΔEUR. ponytail: only USD/EUR differences are solved for; a
+// route that differs in another currency gets no break-even.
+export function breakEven(routes) {
+  if (routes.length !== 2) return null
+  const [a, b] = routes.map(r => r.native)
+  const others = new Set([...Object.keys(a), ...Object.keys(b)].filter(c => c !== 'USD' && c !== 'EUR'))
+  if ([...others].some(c => Math.abs((a[c] || 0) - (b[c] || 0)) > 0.005)) return null
+  const de = (a.EUR || 0) - (b.EUR || 0)
+  return Math.abs(de) < 0.005 ? null : ((b.USD || 0) - (a.USD || 0)) / de
+}
+
+// How many payments each plan will have made once the confirmed pending items linked to it go through.
+export function paidAfterPending(plans, pending) {
+  const extra = {}
+  for (const p of pending) {
+    if (p.status === 'confirmed' && p.installment_id) extra[p.installment_id] = (extra[p.installment_id] || 0) + 1
+  }
+  return plans.map(p => ({ ...p, paid: Math.min(installmentState(p).payments, p.paid + (extra[p.id] || 0)) }))
+}
+
+// Dated movements over the next `months`, as deltas to cash (current accounts), savings and net worth.
+// Net worth already includes confirmed pending items and every installment owed, so those only move
+// cash; an installment payment lowers cash and the debt together. Expected items (savings profit,
+// unconfirmed receipts, deposit maturities) are new money and move net worth too. Undated pending
+// items are treated as due today; past-due installments as due today.
+export function forecastEvents({ today, pending, plans, accounts, months = 12 }) {
+  const end = addMonths(today, months)
+  const events = []
+  const push = (date, e) => { if (date <= end) events.push({ cash: 0, savings: 0, net: 0, ...e, date: date < today ? today : date }) }
+
+  for (const p of pending) {
+    if (p.status === 'done') continue
+    const confirmed = p.status === 'confirmed'
+    push(p.date || today, { label: p.label, kind: 'pending', status: p.status, cash: p.amount, net: confirmed ? 0 : p.amount, id: p.id })
+  }
+
+  for (const p of paidAfterPending(plans, pending)) {
+    if (!p.first_due) continue
+    const s = installmentState(p)
+    for (let k = p.paid; k < s.payments; k++) {
+      const amount = k < p.count ? s.perInstallment : s.balloon
+      const label = k < p.count ? `${p.name} — installment ${k + 1}/${p.count}` : `${p.name} — balloon`
+      push(addMonths(p.first_due, k), { label, kind: 'installment', status: 'scheduled', cash: -amount })
+    }
+  }
+
+  for (const a of accounts) {
+    if (a.include === 0) continue // unverified balance
+    const rate = a.currency === 'USD' ? 3.75 : 1
+    // A profit-only account's yearly profit already counts in full, so it adds nothing as it pays out.
+    if (a.type === 'savings' && !a.profit_only && a.monthlyProfit > 0 && a.payout !== 'daily') {
+      // ponytail: monthly profit assumed paid on the 1st; add a payout day to the account if it isn't.
+      for (let d = addMonths(today.slice(0, 8) + '01', 1); d <= end; d = addMonths(d, 1)) {
+        const v = a.monthlyProfit * rate
+        push(d, { label: `${a.name} — profit`, kind: 'profit', status: 'expected', savings: v, net: v })
+      }
+    }
+    if (a.type === 'deposit' && !a.profit_only && !a.matured && a.maturity_date && a.expectedProfit > 0) {
+      const v = a.expectedProfit * rate
+      push(a.maturity_date, { label: `${a.name} — matures`, kind: 'profit', status: 'expected', savings: v, net: v })
+    }
+  }
+  return events.sort((a, b) => a.date.localeCompare(b.date))
+}

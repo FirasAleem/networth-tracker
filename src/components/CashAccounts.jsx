@@ -37,6 +37,16 @@ export default function CashAccounts({ summary, onUpdate }) {
     onUpdate()
   }
 
+  // Unverified balances stay visible but out of every total until you tick them back in.
+  async function toggleInclude(account) {
+    await fetch(`/api/cash/${account.id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...account, include: account.include === 0 ? 1 : 0 })
+    })
+    onUpdate()
+  }
+
   async function handleDelete(account) {
     if (!confirm(`Delete "${account.name}"? This can't be undone.`)) return
     await fetch(`/api/cash/${account.id}`, { method: 'DELETE' })
@@ -131,10 +141,14 @@ export default function CashAccounts({ summary, onUpdate }) {
           const usd = account.currency === 'USD'
 
           return (
-            <div key={account.id} className="p-4 bg-dark-700 rounded-xl border border-dark-500 hover:border-dark-400 transition-colors">
+            <div key={account.id} className={`p-4 bg-dark-700 rounded-xl border border-dark-500 hover:border-dark-400 transition-colors ${account.include === 0 ? 'opacity-60' : ''}`}>
               <div className="flex items-center justify-between mb-2">
                 <span className="text-sm text-slate-300">{account.name}</span>
                 <div className="flex items-center gap-1">
+                  <label className="flex items-center gap-1 px-1 text-[11px] text-slate-500 cursor-pointer" title="Count this balance in your totals">
+                    <input type="checkbox" checked={account.include !== 0} onChange={() => toggleInclude(account)} className="accent-indigo-500" />
+                    Count
+                  </label>
                   <span className="text-xs text-slate-500 px-2 py-0.5 bg-dark-600 rounded">{account.currency}</span>
                   <button
                     onClick={() => handleDelete(account)}
@@ -183,6 +197,7 @@ export default function CashAccounts({ summary, onUpdate }) {
                   Effective: {usd ? '$' : <><RiyalSymbol size={10} className="text-slate-500" />{' '}</>}{fmtMoney(effective)}
                 </div>
               )}
+              {account.note && <p className="mt-2 text-xs text-slate-500 leading-snug">{account.note}</p>}
             </div>
           )
         })}

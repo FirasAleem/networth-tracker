@@ -2,6 +2,7 @@ import initSqlJs from 'sql.js'
 import fs from 'fs'
 import path from 'path'
 import { fileURLToPath } from 'url'
+import { AsyncLocalStorage } from 'async_hooks'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const dbPath = process.env.DB_PATH || path.join(__dirname, '..', 'data', 'networth.db')
@@ -9,19 +10,48 @@ const dbPath = process.env.DB_PATH || path.join(__dirname, '..', 'data', 'networ
 const dataDir = path.dirname(dbPath)
 if (!fs.existsSync(dataDir)) fs.mkdirSync(dataDir, { recursive: true })
 
-let db
+let SQL
+let db // the real, persisted database
+// Demo mode: a request can run against another (in-memory) database. all/get/run use whichever
+// database the current request is bound to; only the real one is ever written to disk.
+const scope = new AsyncLocalStorage()
+const cur = () => scope.getStore() || db
+let batching = false
 
 export async function initDb() {
-  const SQL = await initSqlJs()
+  SQL = await initSqlJs()
+  db = fs.existsSync(dbPath) ? new SQL.Database(fs.readFileSync(dbPath)) : new SQL.Database()
+  migrate(db)
 
-  if (fs.existsSync(dbPath)) {
-    const buffer = fs.readFileSync(dbPath)
-    db = new SQL.Database(buffer)
-  } else {
-    db = new SQL.Database()
+  const [{ values: [[count]] }] = db.exec('SELECT COUNT(*) FROM cash_accounts')
+  if (count === 0) {
+    await seedPortfolio()
+    save()
   }
+  return db
+}
 
-  db.run(`
+// A fresh in-memory database with the current schema, filled by `fill` (see demo-data.js).
+export function createMemoryDb(fill) {
+  const d = new SQL.Database()
+  migrate(d)
+  useDb(d, () => batch(fill))
+  return d
+}
+
+// Run fn (and everything async it starts) against database d.
+export const useDb = (d, fn) => scope.run(d, fn)
+
+const columns = (d, table) => d.exec(`PRAGMA table_info(${table})`)[0]?.values.map(r => r[1]) || []
+function addColumns(d, table, cols) {
+  const have = columns(d, table)
+  for (const [col, type] of Object.entries(cols)) {
+    if (!have.includes(col)) d.run(`ALTER TABLE ${table} ADD COLUMN ${col} ${type}`)
+  }
+}
+
+function migrate(d) {
+  d.run(`
     CREATE TABLE IF NOT EXISTS holdings (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       ticker TEXT NOT NULL,
@@ -37,7 +67,7 @@ export async function initDb() {
   `)
   // Purchase lots: multiple dated buys per holding. The holding row stays the
   // aggregate (summed qty + weighted-avg cost), recomputed from its lots.
-  db.run(`
+  d.run(`
     CREATE TABLE IF NOT EXISTS lots (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       holding_id INTEGER NOT NULL,
@@ -47,7 +77,7 @@ export async function initDb() {
       created_at TEXT DEFAULT (datetime('now'))
     )
   `)
-  db.run(`
+  d.run(`
     CREATE TABLE IF NOT EXISTS cash_accounts (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       name TEXT NOT NULL,
@@ -64,21 +94,16 @@ export async function initDb() {
       updated_at TEXT DEFAULT (datetime('now'))
     )
   `)
-  // Migration: add `pending` to older databases that predate the column.
-  const cashCols = db.exec('PRAGMA table_info(cash_accounts)')[0]?.values.map(r => r[1]) || []
-  if (!cashCols.includes('pending')) {
-    db.run('ALTER TABLE cash_accounts ADD COLUMN pending REAL NOT NULL DEFAULT 0')
-  }
-  // Migration: savings/deposit profit columns (nullable, except the profit_only flag).
-  const profitCols = {
+  // Older databases predate these columns. `include` 0 = unverified balance, shown but not counted.
+  addColumns(d, 'cash_accounts', {
+    pending: 'REAL NOT NULL DEFAULT 0',
     profit_rate: 'REAL', payout: 'TEXT', start_date: 'TEXT', maturity_date: 'TEXT', expected_profit: 'REAL',
-    profit_only: 'INTEGER NOT NULL DEFAULT 0'
-  }
-  for (const [col, type] of Object.entries(profitCols)) {
-    if (!cashCols.includes(col)) db.run(`ALTER TABLE cash_accounts ADD COLUMN ${col} ${type}`)
-  }
+    profit_only: 'INTEGER NOT NULL DEFAULT 0',
+    include: 'INTEGER NOT NULL DEFAULT 1',
+    note: 'TEXT'
+  })
   // Credit-card installment plans: `total` split into `count` monthly payments, `paid` ticked off by hand.
-  db.run(`
+  d.run(`
     CREATE TABLE IF NOT EXISTS installments (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       name TEXT NOT NULL,
@@ -90,12 +115,8 @@ export async function initDb() {
       created_at TEXT DEFAULT (datetime('now'))
     )
   `)
-  // Migration: add `monthly_pct` (balloon plans) to installments tables that predate it.
-  const planCols = db.exec('PRAGMA table_info(installments)')[0]?.values.map(r => r[1]) || []
-  if (!planCols.includes('monthly_pct')) {
-    db.run('ALTER TABLE installments ADD COLUMN monthly_pct REAL')
-  }
-  db.run(`
+  addColumns(d, 'installments', { monthly_pct: 'REAL' })
+  d.run(`
     CREATE TABLE IF NOT EXISTS snapshots (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       date TEXT NOT NULL UNIQUE,
@@ -104,7 +125,7 @@ export async function initDb() {
       created_at TEXT DEFAULT (datetime('now'))
     )
   `)
-  db.run(`
+  d.run(`
     CREATE TABLE IF NOT EXISTS transactions (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       date TEXT NOT NULL,
@@ -116,19 +137,94 @@ export async function initDb() {
       created_at TEXT DEFAULT (datetime('now'))
     )
   `)
-  // Migration: add `account` to older transaction tables.
-  const txnCols = db.exec('PRAGMA table_info(transactions)')[0]?.values.map(r => r[1]) || []
-  if (!txnCols.includes('account')) {
-    db.run("ALTER TABLE transactions ADD COLUMN account TEXT NOT NULL DEFAULT ''")
-  }
+  addColumns(d, 'transactions', { account: "TEXT NOT NULL DEFAULT ''" })
 
-  const [{ values: [[count]] }] = db.exec('SELECT COUNT(*) FROM cash_accounts')
-  if (count === 0) {
-    await seedPortfolio()
-    save()
-  }
+  // Key/value settings (FX reference rates, manual FX override, chosen debt settlement routes).
+  d.run('CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT)')
 
-  return db
+  // Trips. A trip's personal cost = money you put in (funding items) + what you still owe its
+  // shared-expense groups (trip_groups.net_due). Items only split that total into categories.
+  d.run(`
+    CREATE TABLE IF NOT EXISTS trips (
+      id TEXT PRIMARY KEY,
+      parent_id TEXT,                    -- a leg of a parent trip; costs roll up to the parent once
+      name TEXT NOT NULL,
+      start_date TEXT,
+      end_date TEXT,
+      date_note TEXT,
+      places TEXT,
+      note TEXT,
+      sort INTEGER NOT NULL DEFAULT 0
+    )
+  `)
+  // Official Splitwise/Splid group balances for a trip, in the group's currency.
+  d.run(`
+    CREATE TABLE IF NOT EXISTS trip_groups (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      trip_id TEXT NOT NULL,
+      name TEXT NOT NULL,
+      currency TEXT NOT NULL,
+      personal_share REAL NOT NULL,      -- your share of the group's expenses
+      user_paid REAL NOT NULL DEFAULT 0, -- what you paid into the group (covers others' shares)
+      net_due REAL NOT NULL DEFAULT 0,   -- still owed by you (share − paid, per the group's balance)
+      note TEXT
+    )
+  `)
+  // One line of trip evidence. kind: funding (money you allocated to the trip), transfer (the posted
+  // top-up behind a funding item), shared (your share of one group expense), card (a posted card
+  // transaction). `counts` 1 = a named personal cost (funding/card); shared rows always count via
+  // their group. `original` keeps the imported values so an edit can be reset.
+  d.run(`
+    CREATE TABLE IF NOT EXISTS trip_items (
+      id TEXT PRIMARY KEY,
+      trip_id TEXT NOT NULL,
+      kind TEXT NOT NULL,
+      category TEXT,
+      title TEXT NOT NULL DEFAULT '',
+      date TEXT,
+      posted_date TEXT,
+      currency TEXT NOT NULL DEFAULT 'SAR',
+      gross REAL,                        -- group bill / posted amount (net of credits) / funding amount
+      share REAL,                        -- shared: your share (group currency); card: personal SAR if partial
+      paid REAL,                         -- shared: what you paid of it
+      counts INTEGER NOT NULL DEFAULT 0,
+      group_name TEXT,
+      link TEXT,                         -- related item id (card ↔ shared match, transfer → funding)
+      confidence TEXT,
+      source TEXT,
+      note TEXT,
+      original TEXT,
+      edited_at TEXT
+    )
+  `)
+  // Money owed to people. Rows with a `route` only apply when that settlement route is chosen for
+  // the creditor (e.g. settle a carried balance in EUR or in USD); rows without one always apply.
+  d.run(`
+    CREATE TABLE IF NOT EXISTS debts (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      creditor TEXT NOT NULL,
+      label TEXT NOT NULL,
+      currency TEXT NOT NULL,
+      amount REAL NOT NULL,
+      route TEXT,
+      note TEXT,
+      sort INTEGER NOT NULL DEFAULT 0
+    )
+  `)
+  // Confirmed or expected cash movements that haven't happened yet. amount: + money in, − money out.
+  // installment_id: paying this also pays that plan's next installment (e.g. a card statement).
+  d.run(`
+    CREATE TABLE IF NOT EXISTS pending_items (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      label TEXT NOT NULL,
+      amount REAL NOT NULL,
+      date TEXT,
+      status TEXT NOT NULL DEFAULT 'confirmed', -- confirmed | expected | done
+      installment_id INTEGER,
+      note TEXT,
+      created_at TEXT DEFAULT (datetime('now'))
+    )
+  `)
 }
 
 // Load seed data from the gitignored seed-data.js (real portfolio) if present,
@@ -157,17 +253,35 @@ async function seedPortfolio() {
   h.free()
 }
 
-// Write-then-rename so a crash mid-write can't leave a truncated DB behind.
+// Write-then-rename so a crash mid-write can't leave a truncated DB behind. Only the real
+// database is ever written; demo databases live in memory.
 export function save() {
-  const data = db.export()
-  const buffer = Buffer.from(data)
+  if (batching || cur() !== db) return
   const tmp = dbPath + '.tmp'
-  fs.writeFileSync(tmp, buffer, { flush: true })
+  fs.writeFileSync(tmp, Buffer.from(db.export()), { flush: true })
   fs.renameSync(tmp, dbPath)
 }
 
+// Run several writes as one transaction with a single save at the end; a throw rolls all back.
+export function batch(fn) {
+  const d = cur()
+  d.run('BEGIN')
+  batching = true
+  try {
+    const out = fn()
+    d.run('COMMIT')
+    return out
+  } catch (e) {
+    d.run('ROLLBACK')
+    throw e
+  } finally {
+    batching = false
+    save()
+  }
+}
+
 export function all(sql, params = []) {
-  const stmt = db.prepare(sql)
+  const stmt = cur().prepare(sql)
   if (params.length) stmt.bind(params)
   const rows = []
   while (stmt.step()) {
@@ -183,9 +297,21 @@ export function get(sql, params = []) {
 }
 
 export function run(sql, params = []) {
-  db.run(sql, params)
-  const result = db.exec('SELECT last_insert_rowid() as id')
-  const id = result[0]?.values[0][0]
+  const d = cur()
+  d.run(sql, params)
+  const id = d.exec('SELECT last_insert_rowid() as id')[0]?.values[0][0]
   save()
   return { lastInsertRowid: id }
+}
+
+export function getSetting(key, fallback = null) {
+  const row = get('SELECT value FROM settings WHERE key = ?', [key])
+  if (!row) return fallback
+  try { return JSON.parse(row.value) } catch { return fallback }
+}
+
+export function setSetting(key, value) {
+  if (value === null || value === undefined) return run('DELETE FROM settings WHERE key = ?', [key])
+  run('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value',
+    [key, JSON.stringify(value)])
 }
