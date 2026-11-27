@@ -2,6 +2,8 @@
 
 ## 2026-11-28
 
+- "Gross assets" is now called net worth everywhere; the figure with friend debts taken off
+  is "after debts".
 - Forecast includes dividends projected from Yahoo's dividend history (confirmed once a
   dividend goes ex); holdings get an "extra dividend shares" field.
 - Gross-assets history rebuilt from 8 Apr 2025 out of the ledgers, D360/Vision statements

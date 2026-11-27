@@ -119,7 +119,7 @@ export default function App() {
                 <PieBreakdown summary={summary} />
               </div>
               <div className="lg:col-span-2">
-                <HistoryChart source="networth" title="Gross Assets" fill />
+                <HistoryChart source="networth" title="Net Worth" fill />
               </div>
             </div>
             <PendingCard summary={summary} onOpen={() => open('debts')} />

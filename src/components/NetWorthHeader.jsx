@@ -17,8 +17,8 @@ function SARValue({ amount, sign = '', symbolClass = 'text-slate-400' }) {
   )
 }
 
-// Headline: gross assets (what you own today). Beside it: after confirmed pending items, and net
-// worth after money owed to people.
+// Headline: net worth = what you own today (cash + savings + investments; debts not taken off).
+// Beside it: after confirmed pending items, and after money owed to people.
 export default function NetWorthHeader({ summary, onOpen }) {
   if (!summary) return null
 
@@ -47,7 +47,7 @@ export default function NetWorthHeader({ summary, onOpen }) {
   return (
     <div className="space-y-6">
       <div className="glass rounded-2xl p-6 sm:p-8 text-center">
-        <p className="text-sm text-slate-400 uppercase tracking-widest mb-2">Gross assets</p>
+        <p className="text-sm text-slate-400 uppercase tracking-widest mb-2">Net worth</p>
         <div className="flex items-center justify-center gap-4 animate-count">
           <RiyalSymbol size={36} className="text-slate-500" />
           <span className="text-5xl sm:text-6xl font-bold tracking-tight text-white tabular-nums">
@@ -70,9 +70,8 @@ export default function NetWorthHeader({ summary, onOpen }) {
             </button>
           )}
           <button onClick={() => onOpen?.('debts')} className="px-4 py-2 rounded-xl bg-dark-700 hover:bg-dark-600 text-left transition-colors">
-            <span className="block text-[11px] uppercase tracking-wider text-slate-500">Net worth</span>
+            <span className="block text-[11px] uppercase tracking-wider text-slate-500">After debts</span>
             <span className="text-sm font-semibold text-white"><Sar value={summary.netWorth} /></span>
-            <span className="ml-2 text-xs text-slate-500">after debts</span>
           </button>
         </div>
       </div>
