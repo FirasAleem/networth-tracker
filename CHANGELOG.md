@@ -2,6 +2,8 @@
 
 ## 2026-11-28
 
+- The Riyal sign renders as the real U+20C1 character where fonts support it (SVG fallback
+  elsewhere); copied amounts keep the sign attached to the number.
 - Savings forecast: a rate compounds monthly on a 360-day year; accounts get a "rewards /
   month" field (e.g. loyalty points) that the forecast adds.
 - "Gross assets" is now called net worth everywhere; the figure with friend debts taken off

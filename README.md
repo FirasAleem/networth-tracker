@@ -221,8 +221,10 @@ CSVs in `seed/`, then reset the DB (see above) to re-seed.
   `DD.MM.YYYY` (1- or 2-digit day and month; if the second number is above 12 it's
   read as month/day). A trailing time is ignored.
 
-The Riyal glyph is an SVG, but a real Unicode Riyal Sign (`⃁`) rides along hidden
-next to it, so copying an amount copies a currency character too.
+The Riyal sign is the real Unicode character (U+20C1) wherever the device's fonts have it
+(current Apple OSes do), so it selects and copies like text; elsewhere it falls back to the
+official SVG with the character hidden beside it. Copied amounts keep the sign on the number
+("⃁2,113.82") instead of splitting it onto its own line.
 
 ---
 

@@ -1,12 +1,38 @@
-// Official Saudi Riyal symbol (SAMA), shown as an SVG glyph.
-// A visually-hidden Saudi Riyal Sign (U+20C1, the new official codepoint added in
-// Unicode 17.0) sits alongside it so selecting/copying an amount also copies the
-// real currency character. Note: most fonts don't render U+20C1 yet, so it may
-// paste as a blank box until apps ship updated fonts — the SVG is what's shown.
+// Saudi Riyal Sign (U+20C1, Unicode 17.0). Where a font on the device has the glyph it's shown as
+// real text, so it selects and copies like any character. Elsewhere the official SAMA symbol is drawn
+// as an SVG, with the character hidden beside it so copying still includes it.
 const ASPECT = 1124.14 / 1256.39 // width / height ≈ 0.895
 const RIYAL_UNICODE = '\u{20C1}' // SAUDI RIYAL SIGN
+const EM_HEIGHT = 0.706 // the glyph is ~0.71 em tall, so font-size = size / 0.706 matches the SVG's height
+
+// Draw the sign once: if it differs from an unassigned code point in the same block (which falls back
+// to the same placeholder, even macOS's per-block Last Resort glyph), a real font has it.
+let native
+function hasGlyph() {
+  if (native === undefined) {
+    try {
+      const ctx = document.createElement('canvas').getContext('2d', { willReadFrequently: true })
+      ctx.canvas.width = ctx.canvas.height = 32
+      ctx.font = `24px ${getComputedStyle(document.body).fontFamily}`
+      const draw = ch => { ctx.clearRect(0, 0, 32, 32); ctx.fillText(ch, 2, 26); return ctx.getImageData(0, 0, 32, 32).data.join() }
+      native = draw(RIYAL_UNICODE) !== draw('\u{20CF}')
+    } catch {
+      native = false
+    }
+  }
+  return native
+}
 
 export default function RiyalSymbol({ size = 24, className = '', copyable = true }) {
+  if (hasGlyph()) {
+    // h-/w- utilities size the SVG; the text glyph sizes by font instead.
+    const cls = className.replace(/(^|\s)(sm:|md:|lg:)?[hw]-\S+/g, '')
+    return (
+      <span className={`inline-flex items-center shrink-0 leading-none ${cls}`} style={{ fontSize: size / EM_HEIGHT }}>
+        {RIYAL_UNICODE}
+      </span>
+    )
+  }
   return (
     <span className="inline-flex items-center" aria-label="Saudi Riyal">
       <svg

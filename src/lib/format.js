@@ -33,3 +33,11 @@ export function downloadCsv(filename, rows) {
   a.click()
   URL.revokeObjectURL(a.href)
 }
+
+// Amounts are laid out as separate flex pieces (sign, ⃁, number), so a copied selection gets line
+// breaks between them. Join the Riyal sign to its number and to a leading +/−; leave other lines alone.
+export function tidyCopy(text) {
+  return text
+    .replace(/(\d?)([+−-])[ \t]*\n\s*(?=⃁)/g, (_, d, sign) => (d ? `${d} ` : '') + sign) // "28+⃁1" → "28 +⃁1"
+    .replace(/⃁\s*\n\s*/g, '⃁')
+}
