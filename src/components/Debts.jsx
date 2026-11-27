@@ -42,7 +42,7 @@ export default function Debts({ summary, onUpdate }) {
         <div className="mt-5 grid grid-cols-3 gap-4 text-sm">
           <div><p className="text-xs uppercase tracking-wider text-slate-500">Friends</p><p className="mt-1 text-lg font-semibold text-white"><Sar value={summary.debts.total} size={13} /></p></div>
           <div><p className="text-xs uppercase tracking-wider text-slate-500">Card statements</p><p className="mt-1 text-lg font-semibold text-white"><Sar value={pendingOut} size={13} /></p></div>
-          <div><p className="text-xs uppercase tracking-wider text-slate-500">Net worth</p><p className="mt-1 text-lg font-semibold text-white"><Sar value={summary.netWorth} size={13} /></p></div>
+          <div><p className="text-xs uppercase tracking-wider text-slate-500">After debts</p><p className="mt-1 text-lg font-semibold text-white"><Sar value={summary.netWorth} size={13} /></p></div>
         </div>
       </div>
 
@@ -369,8 +369,8 @@ function Forecast({ summary }) {
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-5 text-sm">
           <div><p className="text-xs text-slate-500">Cash now</p><p className="text-white font-medium"><Sar value={data.start.cash} /></p></div>
           <div><p className="text-xs text-slate-500">Cash by {fmtDate(end.date)}</p><p className={`font-medium ${end.balCash < 0 ? 'text-loss' : 'text-white'}`}><Sar value={end.balCash} /></p></div>
-          <div><p className="text-xs text-slate-500">Gross assets then</p><p className="text-white font-medium"><Sar value={end.balGross} /></p></div>
-          <div><p className="text-xs text-slate-500">Net worth then</p><p className="text-white font-medium"><Sar value={end.balNet} /></p></div>
+          <div><p className="text-xs text-slate-500">Net worth then</p><p className="text-white font-medium"><Sar value={end.balGross} /></p></div>
+          <div><p className="text-xs text-slate-500">After debts then</p><p className="text-white font-medium"><Sar value={end.balNet} /></p></div>
         </div>
       )}
       {firstShort && (
@@ -389,8 +389,8 @@ function Forecast({ summary }) {
               contentStyle={{ background: 'rgba(18,18,26,0.95)', border: '1px solid rgba(99,102,241,0.2)', borderRadius: 8, fontSize: 12 }}
               labelFormatter={d => fmtDate(d)} formatter={(v, n) => [fmtMoney(v), n]} />
             <Legend wrapperStyle={{ fontSize: 12 }} />
-            <Line type="stepAfter" dataKey="gross" name="Gross assets" stroke="#6366f1" strokeWidth={2} dot={false} isAnimationActive={false} />
-            <Line type="stepAfter" dataKey="net" name="Net worth" stroke="#22c55e" strokeWidth={2} dot={false} isAnimationActive={false} />
+            <Line type="stepAfter" dataKey="gross" name="Net worth" stroke="#6366f1" strokeWidth={2} dot={false} isAnimationActive={false} />
+            <Line type="stepAfter" dataKey="net" name="After debts" stroke="#22c55e" strokeWidth={2} dot={false} isAnimationActive={false} />
             <Line type="stepAfter" dataKey="cash" name="Cash" stroke="#f59e0b" strokeWidth={1.5} dot={false} isAnimationActive={false} />
           </LineChart>
         </ResponsiveContainer>
@@ -404,7 +404,7 @@ function Forecast({ summary }) {
               <th className="text-left font-normal py-2 pr-2">Item</th>
               <th className="text-right font-normal py-2 pr-2">Change</th>
               <th className="text-right font-normal py-2 pr-2 hidden sm:table-cell">Cash</th>
-              <th className="text-right font-normal py-2">Net worth</th>
+              <th className="text-right font-normal py-2">After debts</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-dark-600">

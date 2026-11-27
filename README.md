@@ -1,6 +1,6 @@
 # Net Worth Tracker
 
-A self-hosted personal finance hub: gross assets with live stock prices, holdings
+A self-hosted personal finance hub: net worth with live stock prices, holdings
 P&L (including free shares), cash/savings accounts with pending amounts, trips with
 a personal-cost breakdown down to each transaction, debts to friends with a
 switchable settlement currency, pending items with a 12-month forecast, a demo
@@ -136,18 +136,18 @@ CSVs in `seed/`, then reset the DB (see above) to re-seed.
 
 ## Using the app
 
-- **Dashboard** — the headline is **gross assets** (counted cash + savings/deposits
-  + investments, no liabilities subtracted). Beside it: **after pending** (gross
-  once the confirmed pending items go through) and **net worth** (after pending,
-  minus money owed to people). Installment plans are tracked but not counted as
+- **Dashboard** — the headline is **net worth**: counted cash + savings/deposits
+  + investments, with no debts subtracted. Beside it: **after pending** (once the
+  confirmed pending items go through) and **after debts** (after pending, minus
+  money owed to people). Installment plans are tracked but not counted as
   debt, since the devices they pay for aren't counted as assets. Cards for cash /
   savings & deposits / investments / owed; an allocation pie; a
-  **gross-assets chart** drawn from daily snapshots with a time-range selector
+  **net-worth chart** drawn from daily snapshots with a time-range selector
   (1D…Max) that also shows the period P&L; travel and pending teasers; and a
   **holdings list** with live value and P&L per position.
-  The server records a snapshot of gross assets every hour, whether or not the
+  The server records a snapshot of net worth every hour, whether or not the
   page is open, keyed by the Riyadh calendar date (the last one of the day wins);
-  debts and net worth ride along in its breakdown. History from 8 Apr 2025 to
+  debts and the after-debts figure ride along in its breakdown. History from 8 Apr 2025 to
   26 Nov 2026 was rebuilt from the ledgers, bank statements and price history
   (`backfilled` in the breakdown; the original stale rows are kept under `old`). A write is
   skipped when a live price is unavailable rather than recording a value at
@@ -205,7 +205,8 @@ CSVs in `seed/`, then reset the DB (see above) to re-seed.
   the SNB Smart Payment Plan (5% of the purchase a month for 12 months, or 3 or
   6, at 0%, then the rest as one balloon payment the month after; the balloon is
   the last dot you tick), or split into N equal monthly payments. Tick each one
-  off as you pay it; the unpaid remainder is subtracted from your net worth.
+  off as you pay it. Plans aren't subtracted from anything (the devices aren't
+  counted as assets either), but their payments are in the forecast.
   Only these plans are tracked, not the card's regular balance, and only in SAR.
 - **Transactions** — toggle between **Combined / Bank / Cash** to filter both the
   balance-history chart (built from the transactions) and the list. Add manually,

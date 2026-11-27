@@ -11,8 +11,8 @@ export default function HistoryChart({ account = 'all', title = 'Balance History
 
   useEffect(() => {
     if (source === 'networth') {
-      // Daily gross-asset snapshots: live ones (with `net`) and the history rebuilt from the ledgers and
-      // bank statements (`backfilled`). Anything else used stale cash balances and would draw a fake cliff.
+      // Daily net worth (assets, no debts): live snapshots (with `net` in the breakdown) and the history
+      // rebuilt from the ledgers and bank statements (`backfilled`). Older stale rows would draw a cliff.
       fetch('/api/snapshots').then(r => r.json())
         .then(rows => setData(rows.filter(s => s.breakdown?.net != null || s.breakdown?.backfilled)
           .map(s => ({ date: s.date, balance: s.total })))).catch(() => {})
