@@ -13,6 +13,7 @@ import Transactions from './components/Transactions'
 import Trips from './components/Trips'
 import Debts from './components/Debts'
 import { TravelCard, PendingCard } from './components/DashboardCards'
+import Handoff from './components/Handoff'
 
 const TABS = [
   { id: 'dashboard', label: 'Dashboard', short: 'Home' },
@@ -107,6 +108,7 @@ export default function App() {
               <FlaskConical size={18} />
               <span className="hidden sm:inline">{demo ? 'Exit demo' : 'Demo'}</span>
             </button>
+            <Handoff demo={demo} onApplied={fetchSummary} />
             <CopyToNotes summary={summary} />
           </div>
         </div>

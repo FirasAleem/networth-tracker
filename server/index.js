@@ -3,7 +3,8 @@ import fs from 'fs'
 import path from 'path'
 import { fileURLToPath } from 'url'
 import multer from 'multer'
-import { initDb, all, get, run, useDb, createMemoryDb, getSetting, setSetting } from './db.js'
+import { initDb, all, get, run, useDb, createMemoryDb, getSetting, setSetting, backupCopy } from './db.js'
+import { exportMarkdown, checkEnvelope, applyHandoff } from './handoff.js'
 import { parseCSV, parseDate, csvToTransactions, splitNew } from './csv.js'
 import { riyadhToday, accountValue, installmentState, debtSummary, forecastEvents, projectDividends } from './calc.js'
 import { computeTrips } from './trips.js'
@@ -19,7 +20,7 @@ const upload = multer({ storage: multer.memoryStorage() })
 const allowed = createAccess()
 app.use(async (req, res, next) => ((await allowed(clientIp(req))) ? next() : res.status(403).type('text').send('Not available from this device.')))
 
-app.use(express.json())
+app.use(express.json({ limit: '5mb' })) // handoff files can be large
 
 const USD_TO_SAR = 3.75
 
@@ -739,6 +740,35 @@ async function recordSnapshot() {
        ON CONFLICT(date) DO UPDATE SET total=excluded.total, breakdown=excluded.breakdown`,
       [riyadhToday(), s.gross, breakdown])
 }
+
+// ── AI handoff (server/handoff.js) ──
+
+app.get('/api/handoff/export', (req, res) => {
+  const today = riyadhToday()
+  res.attachment(`networth-for-ai-${today}.md`).type('text/markdown').send(exportMarkdown(today))
+})
+
+// Dry run: every change with its before/after or its error; nothing is kept.
+app.post('/api/handoff/preview', (req, res) => {
+  const bad = checkEnvelope(req.body)
+  if (bad) return res.status(400).json({ error: bad })
+  res.json({ results: applyHandoff(req.body) })
+})
+
+app.post('/api/handoff/apply', noDemo, (req, res) => {
+  const bad = checkEnvelope(req.body)
+  if (bad) return res.status(400).json({ error: bad })
+  const backup = backupCopy(`pre-handoff-${new Date().toISOString().replace(/[:.]/g, '-')}.db`)
+  try {
+    const results = applyHandoff(req.body, { commit: true, afterLots: ids => ids.forEach(recomputeHolding) })
+    const changed = results.filter(r => r.action !== 'same').length
+    setSetting('handoff:last', `as of ${req.body.as_of || 'an unknown date'}, applied ${riyadhToday()} (${changed} changes)`)
+    recordSnapshot().catch(e => console.error('snapshot failed:', e))
+    res.json({ results, backup })
+  } catch (e) {
+    res.status(400).json({ error: e.message, backup })
+  }
+})
 
 // ── Serve frontend in production ──
 

@@ -235,6 +235,27 @@ CSVs in `seed/`, then reset the DB (see above) to re-seed.
   `DD.MM.YYYY` (1- or 2-digit day and month; if the second number is above 12 it's
   read as month/day). A trailing time is ignored.
 
+### Updating from an AI (the **AI** button, top-right)
+
+The occasional catch-up: instead of typing balances and transactions in, give an AI
+the lot (statements, SMS alerts, screenshots, exports) and let it work out the changes.
+
+1. **Export for AI** downloads `networth-for-ai-<date>.md`: instructions, the handoff
+   format, the table columns and everything currently in the tracker (no snapshots;
+   empty fields and bookkeeping left out). Give the AI that file with your material.
+2. It answers with a JSON handoff: a list of row changes (`table`, `id`, `set` or
+   `delete`, and a `why` naming its source), plus any `questions` it couldn't settle.
+3. Load the file or paste the reply (a surrounding code fence is fine). **Preview** runs
+   every change as a dry run and shows each before → after; errors (unknown table or
+   column, bad date, value outside a type's allowed list, missing row) block applying.
+4. **Apply** copies the database to `data/backups/pre-handoff-<time>.db`, applies
+   everything in one transaction (all or nothing), recomputes holdings whose lots
+   changed and records a snapshot. The next export tells the AI when the last handoff
+   was applied. Not available in demo mode.
+
+The rules the AI follows (no duplicates, balances are point-in-time, transaction signs,
+trips) are in `server/handoff.md`; the validation is in `server/handoff.js`.
+
 The Riyal sign is the real Unicode character (U+20C1) wherever the device's fonts have it
 (current Apple OSes do), so it selects and copies like text; elsewhere it falls back to the
 official SVG with the character hidden beside it. Copied amounts keep the sign on the number

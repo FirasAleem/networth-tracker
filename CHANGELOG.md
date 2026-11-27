@@ -2,6 +2,9 @@
 
 ## 2026-11-28
 
+- AI handoff (the AI button): export everything as one Markdown file for an AI, then load
+  the JSON changes it sends back, preview each before → after, and apply them in one
+  transaction after a backup copy.
 - Back on the tailnet, for your own devices only: the app asks Tailscale whose device each
   tailnet request is from and refuses anyone else's (friends on the shared tailnet). The
   container now runs as uid 1000 with the Tailscale socket mounted.
