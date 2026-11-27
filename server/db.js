@@ -103,7 +103,8 @@ function migrate(d) {
     profit_rate: 'REAL', payout: 'TEXT', start_date: 'TEXT', maturity_date: 'TEXT', expected_profit: 'REAL',
     profit_only: 'INTEGER NOT NULL DEFAULT 0',
     include: 'INTEGER NOT NULL DEFAULT 1',
-    note: 'TEXT'
+    note: 'TEXT',
+    reward_monthly: 'REAL' // savings: loyalty rewards worth this much SAR a month (forecast only)
   })
   // Credit-card installment plans: `total` split into `count` monthly payments, `paid` ticked off by hand.
   d.run(`

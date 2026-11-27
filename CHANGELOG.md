@@ -2,6 +2,8 @@
 
 ## 2026-11-28
 
+- Savings forecast: a rate compounds monthly on a 360-day year; accounts get a "rewards /
+  month" field (e.g. loyalty points) that the forecast adds.
 - "Gross assets" is now called net worth everywhere; the figure with friend debts taken off
   is "after debts".
 - Forecast includes dividends projected from Yahoo's dividend history (confirmed once a

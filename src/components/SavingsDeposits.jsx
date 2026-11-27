@@ -8,7 +8,8 @@ import { send } from '../lib/api'
 const INPUT = 'w-full px-3 py-2 bg-dark-600 border border-dark-500 rounded-lg text-white text-sm focus:outline-none focus:border-accent'
 const EMPTY = {
   id: null, type: 'savings', name: '', amount: '', pending: 0, currency: 'SAR',
-  profit_rate: '', payout: 'monthly', start_date: '', maturity_date: '', expected_profit: '', profit_only: false, include: 1
+  profit_rate: '', payout: 'monthly', start_date: '', maturity_date: '', expected_profit: '', profit_only: false, include: 1,
+  reward_monthly: ''
 }
 
 const blank = v => v ?? ''
@@ -20,7 +21,8 @@ function toForm(row) {
     profit_rate: blank(row.profit_rate), payout: row.payout || 'monthly',
     start_date: blank(row.start_date), maturity_date: blank(row.maturity_date), expected_profit: blank(row.expected_profit),
     profit_only: !!row.profit_only, // stored as 0/1
-    include: row.include ?? 1
+    include: row.include ?? 1,
+    reward_monthly: blank(row.reward_monthly)
   }
 }
 
@@ -41,7 +43,8 @@ function toPayload(f) {
     maturity_date: savings ? null : f.maturity_date || null,
     expected_profit: num(f.expected_profit),
     profit_only: f.profit_only,
-    include: f.include
+    include: f.include,
+    reward_monthly: savings ? num(f.reward_monthly) : null
   }
 }
 
@@ -126,7 +129,8 @@ function SavingsBody({ row, usd, value, dirty, onChange, onSave }) {
       <Detail parts={[
         row.profit_rate != null && `${row.profit_rate}% p.a.`,
         row.payout && `paid ${row.payout}`,
-        row.monthlyProfit != null && <>≈ <Amt value={row.monthlyProfit} usd={usd} />/mo{row.profit_rate == null && ' expected'}</>
+        row.monthlyProfit != null && <>≈ <Amt value={row.monthlyProfit} usd={usd} />/mo{row.profit_rate == null && ' expected'}</>,
+        row.reward_monthly > 0 && <>+ <Amt value={row.reward_monthly} usd={usd} />/mo rewards</>
       ]} />
       {notMine && <CountsLine value={row.effective} usd={usd} />}
     </>
@@ -330,6 +334,17 @@ export default function SavingsDeposits({ summary, onUpdate }) {
                     value={form.expected_profit}
                     onChange={e => set({ expected_profit: e.target.value })}
                     placeholder="Replaces the rate"
+                    className={INPUT}
+                  />
+                </Field>
+                <Field label="Rewards / month (e.g. points)">
+                  <input
+                    type="number"
+                    step="any"
+                    min="0"
+                    value={form.reward_monthly}
+                    onChange={e => set({ reward_monthly: e.target.value })}
+                    placeholder="0"
                     className={INPUT}
                   />
                 </Field>
