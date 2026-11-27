@@ -18,8 +18,12 @@ const scope = new AsyncLocalStorage()
 const cur = () => scope.getStore() || db
 let batching = false
 
+export async function initSql() {
+  SQL ??= await initSqlJs()
+}
+
 export async function initDb() {
-  SQL = await initSqlJs()
+  await initSql()
   db = fs.existsSync(dbPath) ? new SQL.Database(fs.readFileSync(dbPath)) : new SQL.Database()
   migrate(db)
 
@@ -267,21 +271,30 @@ export function save() {
 }
 
 // Run several writes as one transaction with a single save at the end; a throw rolls all back.
-export function batch(fn) {
+// `rollback`: a dry run — fn sees its own writes, then everything is undone and nothing is saved.
+export function batch(fn, { rollback = false } = {}) {
   const d = cur()
   d.run('BEGIN')
   batching = true
   try {
     const out = fn()
-    d.run('COMMIT')
+    d.run(rollback ? 'ROLLBACK' : 'COMMIT')
     return out
   } catch (e) {
     d.run('ROLLBACK')
     throw e
   } finally {
     batching = false
-    save()
+    if (!rollback) save()
   }
+}
+
+// Copy the saved database to data/backups/<name> (e.g. before applying a handoff).
+export function backupCopy(name) {
+  const dir = path.join(dataDir, 'backups')
+  fs.mkdirSync(dir, { recursive: true })
+  fs.copyFileSync(dbPath, path.join(dir, name))
+  return `backups/${name}`
 }
 
 export function all(sql, params = []) {

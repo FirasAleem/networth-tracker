@@ -12,6 +12,9 @@ Local invariants:
   rates, debts the live/manual EUR/USD.
 - Access (`server/access.js`): LAN, or tailnet devices owned by the server's Tailscale account.
   The tailnet is shared with friends; never let tailnet addresses through without that check.
+- AI handoff (`server/handoff.js`, `server/handoff.md`): a new table or column is exported and
+  importable automatically; add allowed values to `ENUMS` and a rule to `handoff.md` if the AI
+  needs to know how to fill it.
 - Demo mode serves `server/demo-data.js` from memory; keep it synthetic.
 - One-off private imports live in `data/import-*/` (excluded from both repos). Stop the app
   before writing the DB; sql.js would overwrite changes made under it.
