@@ -155,3 +155,31 @@ test('forecast: an overdue installment shows as due today, and the balloon comes
   ])
   near(ev[1].cash, -400)
 })
+
+import { projectDividends } from './calc.js'
+
+const aramco = [
+  { date: '2025-11-18', amount: 0.3312 }, { date: '2026-03-24', amount: 0.3393 }, { date: '2026-06-02', amount: 0.3393 },
+  { date: '2026-08-20', amount: 0.3393 }, { date: '2026-11-17', amount: 0.3393 }
+]
+const hold = [{ ticker: 'X.SR', name: 'Co', quantity: 100, dividend_extra: 50, currency: 'SAR' }]
+
+test('dividends repeat last year’s dates at the latest rate, on owned + extra shares', () => {
+  const ev = projectDividends({ today: '2026-11-28', holdings: hold, history: { 'X.SR': aramco } })
+  assert.deepEqual(ev.map(e => [e.date, e.status]), [
+    ['2027-04-03', 'expected'], ['2027-06-12', 'expected'], ['2027-08-30', 'expected'], ['2027-11-27', 'expected']
+  ])
+  near(ev[0].cash, 0.3393 * 150)
+  near(ev[0].net, 0.3393 * 150)
+})
+
+test('a dividend that has gone ex but not been paid yet is confirmed, once', () => {
+  const ev = projectDividends({ today: '2026-11-20', holdings: hold, history: { 'X.SR': aramco } })
+  assert.deepEqual(ev[0], { date: '2026-11-27', label: 'Co — dividend', kind: 'dividend', status: 'confirmed', cash: 0.3393 * 150, savings: 0, net: 0.3393 * 150 })
+  assert.equal(ev.filter(e => e.date.slice(5, 7) === '11').length, 1) // last year's November isn't projected again
+})
+
+test('tiny dividends are left out of the forecast', () => {
+  const ev = projectDividends({ today: '2026-11-28', holdings: [{ ticker: 'E', quantity: 10, currency: 'USD' }], history: { E: [{ date: '2026-10-27', amount: 0.026 }] } })
+  assert.equal(ev.length, 0)
+})

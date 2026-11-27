@@ -116,6 +116,42 @@ export function breakEven(routes) {
   return Math.abs(de) < 0.005 ? null : ((b.USD || 0) - (a.USD || 0)) / de
 }
 
+const plusDays = (date, n) => new Date(Date.parse(date) + n * DAY).toISOString().slice(0, 10)
+
+// Upcoming dividends, as forecast events. Each ex-date of the last year repeats a year on, at the
+// latest amount per share, paid `lagDays` after the ex-date. A dividend whose ex-date has passed but
+// whose payment hasn't arrived is confirmed (Yahoo lists it once it goes ex). Quantity includes
+// `dividend_extra` shares. `history`: {ticker: [{date: ex-date, amount: per share}]}.
+// ponytail: payments under `minSar` are dropped (monthly ETF pennies would clutter the forecast).
+export function projectDividends({ today, holdings, history, months = 12, lagDays = 10, minSar = 10 }) {
+  const end = addMonths(today, months)
+  const out = []
+  for (const h of holdings) {
+    const divs = (history[h.ticker] || []).filter(d => d.amount > 0).sort((a, b) => a.date.localeCompare(b.date))
+    if (!divs.length) continue
+    const perShare = (h.quantity + (h.dividend_extra || 0)) * (h.currency === 'USD' ? 3.75 : 1)
+    const taken = []
+    const add = (date, amount, status) => {
+      taken.push(date)
+      const v = amount * perShare
+      if (v >= minSar) out.push({ date, label: `${h.name || h.ticker} — dividend`, kind: 'dividend', status, cash: v, savings: 0, net: v })
+    }
+    for (const d of divs) {
+      const pay = plusDays(d.date, lagDays)
+      if (d.date <= today && pay >= today) add(pay, d.amount, 'confirmed')
+    }
+    const latest = divs.at(-1).amount
+    for (const d of divs.filter(d => d.date > plusDays(today, -365) && d.date <= today)) {
+      for (let k = 1; k <= Math.ceil(months / 12) + 1; k++) {
+        const pay = plusDays(addMonths(d.date, 12 * k), lagDays)
+        if (pay <= today || pay > end || taken.some(x => Math.abs(Date.parse(x) - Date.parse(pay)) < 45 * DAY)) continue
+        add(pay, latest, 'expected')
+      }
+    }
+  }
+  return out
+}
+
 // How many payments each plan will have made once the confirmed pending items linked to it go through.
 export function paidAfterPending(plans, pending) {
   const extra = {}

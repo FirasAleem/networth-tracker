@@ -65,6 +65,9 @@ function migrate(d) {
       updated_at TEXT DEFAULT (datetime('now'))
     )
   `)
+  // dividend_extra: shares whose dividends you also receive without owning them (counted in the
+  // dividend forecast only, never in the holding's value).
+  addColumns(d, 'holdings', { dividend_extra: 'REAL NOT NULL DEFAULT 0' })
   // Purchase lots: multiple dated buys per holding. The holding row stays the
   // aggregate (summed qty + weighted-avg cost), recomputed from its lots.
   d.run(`

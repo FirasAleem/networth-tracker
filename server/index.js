@@ -5,7 +5,7 @@ import { fileURLToPath } from 'url'
 import multer from 'multer'
 import { initDb, all, get, run, useDb, createMemoryDb, getSetting, setSetting } from './db.js'
 import { parseCSV, parseDate, csvToTransactions, splitNew } from './csv.js'
-import { riyadhToday, accountValue, installmentState, debtSummary, forecastEvents } from './calc.js'
+import { riyadhToday, accountValue, installmentState, debtSummary, forecastEvents, projectDividends } from './calc.js'
 import { computeTrips } from './trips.js'
 import { fillDemo } from './demo-data.js'
 
@@ -32,20 +32,22 @@ app.get('/api/holdings', (req, res) => {
   res.json(all('SELECT * FROM holdings ORDER BY account, ticker'))
 })
 
+const extraShares = v => Math.max(0, Number(v) || 0)
+
 app.post('/api/holdings', (req, res) => {
-  const { ticker, name, quantity, cost_price, purchase_date, account, currency } = req.body
+  const { ticker, name, quantity, cost_price, purchase_date, account, currency, dividend_extra } = req.body
   const result = run(
-    'INSERT INTO holdings (ticker, name, quantity, cost_price, purchase_date, account, currency) VALUES (?, ?, ?, ?, ?, ?, ?)',
-    [ticker, name || '', quantity, cost_price, purchase_date || null, account || 'Default', currency || 'USD']
+    'INSERT INTO holdings (ticker, name, quantity, cost_price, purchase_date, account, currency, dividend_extra) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+    [ticker, name || '', quantity, cost_price, purchase_date || null, account || 'Default', currency || 'USD', extraShares(dividend_extra)]
   )
   res.json(get('SELECT * FROM holdings WHERE id = ?', [result.lastInsertRowid]))
 })
 
 app.put('/api/holdings/:id', (req, res) => {
-  const { ticker, name, quantity, cost_price, purchase_date, account, currency } = req.body
+  const { ticker, name, quantity, cost_price, purchase_date, account, currency, dividend_extra } = req.body
   run(
-    `UPDATE holdings SET ticker=?, name=?, quantity=?, cost_price=?, purchase_date=?, account=?, currency=?, updated_at=datetime('now') WHERE id=?`,
-    [ticker, name || '', quantity, cost_price, purchase_date || null, account || 'Default', currency || 'USD', req.params.id]
+    `UPDATE holdings SET ticker=?, name=?, quantity=?, cost_price=?, purchase_date=?, account=?, currency=?, dividend_extra=?, updated_at=datetime('now') WHERE id=?`,
+    [ticker, name || '', quantity, cost_price, purchase_date || null, account || 'Default', currency || 'USD', extraShares(dividend_extra), req.params.id]
   )
   // A holding with lots keeps its lot-derived quantity/cost/date; the other fields stay editable.
   recomputeHolding(req.params.id)
@@ -311,6 +313,24 @@ app.get('/api/prices', async (req, res) => {
   res.json(await fetchPrices(tickers))
 })
 
+// Past dividends (ex-date, amount per share) from Yahoo, cached for 12 h. A failed fetch keeps the
+// last good copy, so the forecast just loses its dividends rather than erroring.
+const divCache = {}
+async function fetchDividends(ticker) {
+  const c = divCache[ticker]
+  if (c && Date.now() - c.ts < 12 * 3_600_000) return c.value
+  try {
+    const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(ticker)}?range=2y&interval=1d&events=div`
+    const r = await fetch(url, { headers: YF_HEADERS })
+    const divs = (await r.json()).chart?.result?.[0]?.events?.dividends || {}
+    const value = Object.values(divs).map(d => ({ date: new Date(d.date * 1000).toISOString().slice(0, 10), amount: d.amount }))
+    divCache[ticker] = { value, ts: Date.now() }
+    return value
+  } catch {
+    return c?.value || []
+  }
+}
+
 // ── Historical price data ──
 
 app.get('/api/price-history/:ticker', async (req, res) => {
@@ -546,9 +566,16 @@ app.get('/api/summary', async (req, res) => {
 app.get('/api/forecast', async (req, res) => {
   const s = await computeSummary()
   const months = Math.min(36, Math.max(1, Number(req.query.months) || 12))
+  const today = riyadhToday()
+  const tickers = [...new Set(s.holdings.map(h => h.ticker))]
+  const history = Object.fromEntries(await Promise.all(tickers.map(async t => [t, await fetchDividends(t)])))
+  const events = [
+    ...forecastEvents({ today, pending: s.pending, plans: s.installments, accounts: s.cash, months }),
+    ...projectDividends({ today, holdings: s.holdings, history, months })
+  ].sort((a, b) => a.date.localeCompare(b.date))
   res.json({
     start: { cash: s.cashTotal, savings: s.savingsTotal, investments: s.investmentTotal, gross: s.gross, net: s.netWorth },
-    events: forecastEvents({ today: riyadhToday(), pending: s.pending, plans: s.installments, accounts: s.cash, months })
+    events
   })
 })
 
@@ -687,8 +714,8 @@ app.put('/api/settings/:key', (req, res) => {
 })
 
 // Daily snapshot (one row per Riyadh calendar day) of gross assets — cash + savings + live investments,
-// the headline — with debts and net worth in the breakdown. Rows from before 27 Nov 2026 used stale cash
-// balances; they're kept but have no `net` in their breakdown, and the chart skips them.
+// the headline — with debts and net worth in the breakdown. History before 27 Nov 2026 was rebuilt from
+// the ledgers and bank statements (`backfilled` in the breakdown, the stale originals kept under `old`).
 // ponytail: recorded hourly from start(), no cron —
 // the last write of each Riyadh day wins, and days the process is down get no row. Skipped if any
 // holding has no live price: a gap beats a snapshot valued at cost.

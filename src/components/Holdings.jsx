@@ -16,7 +16,7 @@ function Money({ value, currency }) {
   return <span>${fmtMoney(value)}</span>
 }
 
-const EMPTY = { ticker: '', name: '', quantity: '', cost_price: '', purchase_date: '', account: '', currency: 'USD' }
+const EMPTY = { ticker: '', name: '', quantity: '', cost_price: '', purchase_date: '', account: '', currency: 'USD', dividend_extra: '' }
 
 export default function Holdings({ summary, onUpdate, onSelect }) {
   const [showForm, setShowForm] = useState(false)
@@ -53,7 +53,8 @@ export default function Holdings({ summary, onUpdate, onSelect }) {
       body: JSON.stringify({
         ...form,
         quantity: parseFloat(form.quantity),
-        cost_price: parseFloat(form.cost_price)
+        cost_price: parseFloat(form.cost_price),
+        dividend_extra: parseFloat(form.dividend_extra) || 0
       })
     })
     setForm({ ...EMPTY })
@@ -77,7 +78,8 @@ export default function Holdings({ summary, onUpdate, onSelect }) {
       cost_price: h.cost_price.toString(),
       purchase_date: h.purchase_date || '',
       account: h.account,
-      currency: h.currency
+      currency: h.currency,
+      dividend_extra: h.dividend_extra ? String(h.dividend_extra) : ''
     })
     setEditId(h.id)
     setShowForm(true)
@@ -177,6 +179,18 @@ export default function Holdings({ summary, onUpdate, onSelect }) {
                 <option value="SAR">SAR</option>
               </select>
             </div>
+            <div>
+              <label className="block text-xs text-slate-400 mb-1" title="Shares you receive dividends on without owning them">Extra dividend shares</label>
+              <input
+                type="number"
+                step="any"
+                min="0"
+                value={form.dividend_extra}
+                onChange={e => setForm({ ...form, dividend_extra: e.target.value })}
+                placeholder="0"
+                className="w-full px-3 py-2 bg-dark-700 border border-dark-500 rounded-lg text-white text-sm focus:outline-none focus:border-accent"
+              />
+            </div>
             <div className="flex items-end">
               <button
                 type="submit"
@@ -262,7 +276,9 @@ export default function Holdings({ summary, onUpdate, onSelect }) {
                                 </span>
                               )}
                             </span>
-                            <span className="block text-xs text-slate-500">{h.ticker}</span>
+                            <span className="block text-xs text-slate-500">
+                              {h.ticker}{h.dividend_extra > 0 && ` · dividends on +${fmtQty(h.dividend_extra)}`}
+                            </span>
                           </div>
                         </td>
                         <td className="px-6 py-4 text-slate-300">{fmtQty(h.quantity)}</td>

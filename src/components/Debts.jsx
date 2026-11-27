@@ -361,7 +361,7 @@ function Forecast({ summary }) {
         <h3 className="text-sm font-medium text-slate-400 uppercase tracking-wider">Forecast · next 12 months</h3>
         <label className="inline-flex items-center gap-2 text-xs text-slate-400">
           <input type="checkbox" checked={expected} onChange={e => setExpected(e.target.checked)} className="accent-indigo-500" />
-          Include expected profit
+          Include expected income
         </label>
       </div>
 
