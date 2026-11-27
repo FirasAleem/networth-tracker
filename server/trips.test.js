@@ -137,7 +137,7 @@ test('forecast: confirmed items move cash only; expected income moves net worth 
   assert.deepEqual(inst.map(e => e.date), ['2026-04-15', '2026-05-15', '2026-06-15'])
   assert.equal(inst[0].label, 'Laptop — installment 4/12')
   near(inst[0].cash, -50)
-  assert.equal(inst[0].net, 0)
+  near(inst[0].net, -50) // installments aren't a counted debt, so paying one lowers net worth
   const profit = ev.filter(e => e.kind === 'profit')
   assert.deepEqual(profit.map(e => e.date), ['2026-04-01', '2026-05-01', '2026-06-01'])
   assert.deepEqual([profit[0].savings, profit[0].net], [40, 40])

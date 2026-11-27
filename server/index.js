@@ -5,7 +5,7 @@ import { fileURLToPath } from 'url'
 import multer from 'multer'
 import { initDb, all, get, run, useDb, createMemoryDb, getSetting, setSetting } from './db.js'
 import { parseCSV, parseDate, csvToTransactions, splitNew } from './csv.js'
-import { riyadhToday, accountValue, installmentState, debtSummary, paidAfterPending, forecastEvents } from './calc.js'
+import { riyadhToday, accountValue, installmentState, debtSummary, forecastEvents } from './calc.js'
 import { computeTrips } from './trips.js'
 import { fillDemo } from './demo-data.js'
 
@@ -468,10 +468,11 @@ function tripData() {
 }
 
 // ── Net Worth Summary ──
-// gross      = owned cash + savings + investments (counted accounts only): the headline
+// gross        = owned cash + savings + investments (counted accounts only): the headline
 // afterPending = gross once the confirmed pending items go through
-// netWorth   = afterPending − installments still owed after them − money owed to people
-// total      = gross − installments owed today (the Copy-to-Notes figure)
+// netWorth     = afterPending − money owed to people
+// Installment plans are tracked but not counted as debt: the devices they pay for aren't counted
+// as assets either. Their payments still come out of cash (pending card statements, the forecast).
 
 async function computeSummary() {
   const holdings = all('SELECT h.*, (SELECT COUNT(*) FROM lots l WHERE l.holding_id = h.id) AS lot_count FROM holdings h')
@@ -496,15 +497,11 @@ async function computeSummary() {
   const cashTotal = sumSAR(counted.filter(c => !isSavings(c)))
   const savingsTotal = sumSAR(counted.filter(isSavings))
 
-  // Unpaid remainder of each installment plan (SAR only) is a liability. Open plans first, then by id
-  // (sorted on the computed paidOff: a balloon plan still owes its balloon after `count` payments).
-  const after = new Map(paidAfterPending(plans, pending).map(p => [p.id, p.paid]))
-  const installments = plans.map(p => {
-    const paidAfter = after.get(p.id)
-    return { ...p, ...installmentState(p), paidAfter, remainingAfter: installmentState({ ...p, paid: paidAfter }).remaining }
-  }).sort((a, b) => a.paidOff - b.paidOff || a.id - b.id)
+  // Installment plans: open first, then by id (sorted on the computed paidOff: a balloon plan still
+  // owes its balloon after `count` payments). Shown and forecast, not subtracted (see above).
+  const installments = plans.map(p => ({ ...p, ...installmentState(p) }))
+    .sort((a, b) => a.paidOff - b.paidOff || a.id - b.id)
   const installmentsTotal = installments.reduce((sum, p) => sum + p.remaining, 0)
-  const installmentsAfter = installments.reduce((sum, p) => sum + p.remainingAfter, 0)
 
   let investmentTotal = 0
   const holdingDetails = holdings.map(h => {
@@ -529,9 +526,9 @@ async function computeSummary() {
 
   return {
     gross, afterPending, pendingNet,
-    netWorth: afterPending - installmentsAfter - debts.total,
-    total: gross - installmentsTotal,
-    cashTotal, savingsTotal, investmentTotal, installmentsTotal, installmentsAfter,
+    netWorth: afterPending - debts.total,
+    total: gross, // the Copy-to-Notes figure
+    cashTotal, savingsTotal, investmentTotal, installmentsTotal,
     holdings: holdingDetails, cash: cashDetails, installments, pending, debts, fx, usdToSar: USD_TO_SAR,
     travel: {
       total: trips.reduce((s, t) => s + t.total, 0),
@@ -690,8 +687,9 @@ app.put('/api/settings/:key', (req, res) => {
 })
 
 // Daily snapshot (one row per Riyadh calendar day) of gross assets — cash + savings + live investments,
-// the headline — with the liabilities in the breakdown. Before liabilities were tracked, gross and
-// net were the same, so the history stays comparable. ponytail: recorded hourly from start(), no cron —
+// the headline — with debts and net worth in the breakdown. Rows from before 27 Nov 2026 used stale cash
+// balances; they're kept but have no `net` in their breakdown, and the chart skips them.
+// ponytail: recorded hourly from start(), no cron —
 // the last write of each Riyadh day wins, and days the process is down get no row. Skipped if any
 // holding has no live price: a gap beats a snapshot valued at cost.
 async function recordSnapshot() {

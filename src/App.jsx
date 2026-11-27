@@ -70,7 +70,7 @@ export default function App() {
     <div className="min-h-screen overflow-x-hidden">
       {demo && (
         <div className="bg-amber-500/15 border-b border-amber-500/30 text-amber-300 text-xs sm:text-sm text-center px-4 py-2">
-          Demo mode — sample data only. Nothing you see is real, and nothing you change is saved.
+          Demo mode — sample data
         </div>
       )}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6">

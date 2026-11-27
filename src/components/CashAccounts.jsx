@@ -197,7 +197,6 @@ export default function CashAccounts({ summary, onUpdate }) {
                   Effective: {usd ? '$' : <><RiyalSymbol size={10} className="text-slate-500" />{' '}</>}{fmtMoney(effective)}
                 </div>
               )}
-              {account.note && <p className="mt-2 text-xs text-slate-500 leading-snug">{account.note}</p>}
             </div>
           )
         })}

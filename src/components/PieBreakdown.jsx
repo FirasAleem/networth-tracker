@@ -88,11 +88,11 @@ export default function PieBreakdown({ summary }) {
           </div>
         ))}
       </div>
-      {summary.debts.total + summary.installmentsAfter > 0 && (
+      {summary.debts.total > 0 && (
         <div className="flex items-center justify-between mt-3 pt-3 border-t border-dark-500 text-sm text-slate-500">
-          <span>Owed (friends + installments)</span>
+          <span>Owed</span>
           <span className="inline-flex items-center gap-1">
-            −<RiyalSymbol size={11} />{fmtMoney(summary.debts.total + summary.installmentsAfter)}
+            −<RiyalSymbol size={11} />{fmtMoney(summary.debts.total)}
           </span>
         </div>
       )}

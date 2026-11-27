@@ -15,7 +15,7 @@ export function TravelCard({ summary, onOpenTrip }) {
         <button onClick={() => onOpenTrip(null)} className="text-xs text-accent hover:text-accent-light inline-flex items-center gap-0.5">All trips <ChevronRight size={14} /></button>
       </div>
       <p className="text-2xl font-semibold text-white"><Sar value={t.total} size={16} /></p>
-      <p className="text-xs text-slate-500">personal cost · <span className="text-loss"><Sar value={t.owed} size={8} /></span> of it still owed</p>
+      <p className="text-xs text-slate-500"><span className="text-loss"><Sar value={t.owed} size={8} /></span> still owed</p>
       <div className="mt-4 space-y-2.5">
         {byCost.map(x => (
           <button key={x.id} onClick={() => onOpenTrip(x.id)} className="w-full text-left group">
@@ -45,7 +45,6 @@ export function PendingCard({ summary, onOpen }) {
         <button onClick={onOpen} className="text-xs text-accent hover:text-accent-light inline-flex items-center gap-0.5">Debts & forecast <ChevronRight size={14} /></button>
       </div>
       <p className="text-2xl font-semibold text-white"><Sar value={summary.pendingNet} size={16} sign /></p>
-      <p className="text-xs text-slate-500">net once these go through</p>
       <div className="mt-4 divide-y divide-dark-600">
         {open.slice(0, 7).map(p => (
           <div key={p.id} className="flex items-center justify-between gap-3 py-1.5 text-sm">

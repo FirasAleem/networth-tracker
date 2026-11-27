@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useCallback } from 'react'
-import { ArrowLeft, ChevronDown, ChevronRight, Download, Search, RotateCcw, Link2, Info, AlertTriangle, Plane } from 'lucide-react'
+import { ArrowLeft, ChevronDown, ChevronRight, Download, Search, RotateCcw, Link2, AlertTriangle, Plane } from 'lucide-react'
 import RiyalSymbol from './RiyalSymbol'
 import Sar from './Sar'
 import { fmtMoney, fmtCur, downloadCsv } from '../lib/format'
@@ -106,14 +106,11 @@ export default function Trips({ onUpdate, initialTrip }) {
           <RiyalSymbol size={30} className="text-slate-500" />
           <span className="text-4xl sm:text-5xl font-bold tracking-tight text-white tabular-nums">{fmtMoney(total)}</span>
         </div>
-        <p className="mt-2 text-sm text-slate-400">
-          {data.trips.length} trips · what you funded plus what you still owe the groups — your share only, never friends’ or family’s.
-        </p>
         <div className="mt-5 grid grid-cols-2 sm:grid-cols-4 gap-4">
-          <Stat label="Funded by you" value={sumOf('funded')} hint="moved from your accounts" />
-          <Stat label="Still owed" value={sumOf('owed')} tone="text-loss" hint="to the trip groups" />
-          <Stat label="Paid for friends" value={sumOf('paidIn')} hint="inside your funding" />
-          <Stat label="Unallocated" value={sumOf('unallocated')} tone="text-slate-300" hint="funded, not yet itemised" />
+          <Stat label="Funded by you" value={sumOf('funded')} />
+          <Stat label="Still owed" value={sumOf('owed')} tone="text-loss" />
+          <Stat label="Paid for friends" value={sumOf('paidIn')} />
+          <Stat label="Unallocated" value={sumOf('unallocated')} tone="text-slate-300" />
         </div>
         <div className="mt-5"><CategoryBar categories={cats} total={total} height="h-3" /></div>
         <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5">
@@ -153,15 +150,6 @@ export default function Trips({ onUpdate, initialTrip }) {
           </button>
         ))}
       </div>
-
-      <p className="flex gap-2 text-xs text-slate-500 leading-relaxed">
-        <Info size={14} className="shrink-0 mt-0.5" />
-        <span>
-          Group amounts use each group’s own rate (USD {fmtMoney(data.fx.USD)}{data.fx.EUR ? `, EUR ${fmtMoney(data.fx.EUR)}` : ''}),
-          not today’s. Totals are funding allocations plus official group balances — an estimate until every funded riyal is tied to a
-          purchase, which is what “Unallocated” tracks. Card transactions are evidence and never add to a total on their own.
-        </span>
-      </p>
     </div>
   )
 }
@@ -231,20 +219,17 @@ function TripDetail({ trip, data, categories, onBack, update, reset }) {
           <RiyalSymbol size={28} className="text-slate-500" />
           <span className="text-4xl sm:text-5xl font-bold tracking-tight text-white tabular-nums">{fmtMoney(trip.total)}</span>
         </div>
-        <p className="mt-2 text-sm text-slate-400">
-          <Sar value={trip.funded} /> funded + <Sar value={trip.owed} /> still owed = your personal cost
-        </p>
         <div className="mt-5 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
           <Stat label="Funded by you" value={trip.funded} />
-          <Stat label="Your group share" value={trip.share} hint="your part of shared bills" />
-          <Stat label="Paid into groups" value={trip.paidIn} hint="covers friends’ shares" />
+          <Stat label="Your group share" value={trip.share} />
+          <Stat label="Paid into groups" value={trip.paidIn} />
           <Stat label="Still owed" value={trip.owed} tone={trip.owed > 0 ? 'text-loss' : 'text-white'} />
-          <Stat label="Named items" value={trip.named} hint="funding or card rows you counted" />
-          <Stat label="Unallocated" value={trip.unallocated} tone="text-slate-300" hint="funded, not yet itemised" />
+          <Stat label="Named items" value={trip.named} />
+          <Stat label="Unallocated" value={trip.unallocated} tone="text-slate-300" />
         </div>
         {trip.overAllocated && (
           <p className="mt-4 flex items-center gap-2 text-sm text-amber-400">
-            <AlertTriangle size={16} /> Named items exceed what you funded by <Sar value={-trip.unallocated} /> — something is probably counted twice.
+            <AlertTriangle size={16} /> Named items exceed funding by <Sar value={-trip.unallocated} /> — likely counted twice
           </p>
         )}
       </div>
@@ -261,7 +246,7 @@ function TripDetail({ trip, data, categories, onBack, update, reset }) {
             >
               <span className="block font-medium">{l.name}</span>
               <span className={`block text-xs ${leg === l.id ? 'text-indigo-100' : 'text-slate-500'}`}>
-                {l.id === 'all' ? 'all costs' : <>attributable <Sar value={l.total} size={9} /></>}
+                {l.id === 'all' ? 'all costs' : <Sar value={l.total} size={9} />}
               </span>
             </button>
           ))}
@@ -271,10 +256,7 @@ function TripDetail({ trip, data, categories, onBack, update, reset }) {
       <div className="grid grid-cols-1 xl:grid-cols-5 gap-6">
         {/* Categories */}
         <div className="xl:col-span-3 glass rounded-2xl p-5 sm:p-6">
-          <h3 className="text-sm font-medium text-slate-400 uppercase tracking-wider mb-1">By category</h3>
-          <p className="text-xs text-slate-500 mb-4">
-            {leg === 'all' ? 'Adds up to the personal cost above.' : 'Only what is attributable to this leg; shared funding stays with the whole trip.'}
-          </p>
+          <h3 className="text-sm font-medium text-slate-400 uppercase tracking-wider mb-4">By category</h3>
           <div className="space-y-1">
             {view.categories.map(c => {
               const rows = c.items.map(id => byId[id]).filter(Boolean)
@@ -294,11 +276,6 @@ function TripDetail({ trip, data, categories, onBack, update, reset }) {
                     <div className="mt-1.5 ml-[38px] h-1 rounded-full bg-dark-600 overflow-hidden">
                       <div className="h-full" style={{ width: `${Math.max(0, Math.min(100, pct))}%`, backgroundColor: color(c.name) }} />
                     </div>
-                    {c.name === 'Unallocated' && (
-                      <p className="mt-1.5 ml-[38px] text-xs text-slate-500">
-                        Funded money not yet tied to a named purchase. Count card transactions below to move them into a category.
-                      </p>
-                    )}
                   </button>
                   {isOpen && (
                     <div className="pb-2 pl-2 sm:pl-9 pr-2 space-y-1">
@@ -316,8 +293,7 @@ function TripDetail({ trip, data, categories, onBack, update, reset }) {
         {/* Funding + groups */}
         <div className="xl:col-span-2 space-y-6">
           <div className="glass rounded-2xl p-5 sm:p-6">
-            <h3 className="text-sm font-medium text-slate-400 uppercase tracking-wider mb-1">Where the money came from</h3>
-            <p className="text-xs text-slate-500 mb-4">Transfers out of your personal account for this trip, with the card top-ups behind them.</p>
+            <h3 className="text-sm font-medium text-slate-400 uppercase tracking-wider mb-4">Where the money came from</h3>
             {funding.length === 0 ? <p className="text-sm text-slate-500">No funding recorded for this leg.</p> : (
               <div className="space-y-2">
                 {funding.map(f => (
@@ -364,14 +340,10 @@ function TripDetail({ trip, data, categories, onBack, update, reset }) {
 
       {/* Card evidence */}
       <div className="glass rounded-2xl p-5 sm:p-6">
-        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 mb-1">
+        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 mb-4">
           <h3 className="text-sm font-medium text-slate-400 uppercase tracking-wider">Card transactions</h3>
           <span className="text-xs text-slate-500">{cards.length} posted · <Sar value={cards.reduce((s, c) => s + (c.gross || 0), 0)} size={9} /> gross</span>
         </div>
-        <p className="text-xs text-slate-500 mb-4">
-          Everything posted on the travel card in the trip window — including friends’ and family purchases, so it is evidence, not a total.
-          Tick <span className="text-slate-300">Count</span> to name a purchase as yours (it moves out of Unallocated); set a partial share if only some of it was yours.
-        </p>
         <div className="flex flex-wrap items-center gap-2 mb-4">
           <label className="relative flex-1 min-w-[12rem]">
             <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-500" />
@@ -496,7 +468,7 @@ function ItemRow({ it, fx, byId, legName, categories, update, reset }) {
             )}
           </div>
           <p className="text-slate-500">
-            {it.source}{it.confidence ? ` · ${it.confidence}` : ''}
+            {it.source}
             {it.kind === 'card' && <> · posted <Sar value={it.gross || 0} size={8} /></>}
           </p>
         </div>

@@ -139,21 +139,22 @@ CSVs in `seed/`, then reset the DB (see above) to re-seed.
 - **Dashboard** — the headline is **gross assets** (counted cash + savings/deposits
   + investments, no liabilities subtracted). Beside it: **after pending** (gross
   once the confirmed pending items go through) and **net worth** (after pending,
-  minus installments still owed and money owed to friends). Cards for cash /
-  savings & deposits / investments / everything owed; an allocation pie; a
+  minus money owed to people). Installment plans are tracked but not counted as
+  debt, since the devices they pay for aren't counted as assets. Cards for cash /
+  savings & deposits / investments / owed; an allocation pie; a
   **gross-assets chart** drawn from daily snapshots with a time-range selector
   (1D…Max) that also shows the period P&L; travel and pending teasers; and a
   **holdings list** with live value and P&L per position.
   The server records a snapshot of gross assets every hour, whether or not the
   page is open, keyed by the Riyadh calendar date (the last one of the day wins);
-  liabilities and net worth ride along in its breakdown. (Snapshots before
-  27 Nov 2026 predate liabilities, so gross and net were the same then.) A write is
+  debts and net worth ride along in its breakdown. Snapshots before 27 Nov 2026
+  used stale cash balances; they stay in the DB but the chart starts after them. A write is
   skipped when a live price is unavailable rather than recording a value at
   cost, so a day can have no snapshot. The CSV balance history lives on the
   **Transactions** tab.
 - **Copy to Notes** (top-right) — copies a plain-text snapshot in the original
   notes format (`x=… y=… 100x+y+z+3.75(s+a) = total`), regenerated from live
-  data; installments you still owe come off the end as `-i`. The eye icon
+  data (accounts you've unticked are left out). The eye icon
   previews exactly what will be copied. Works over plain http on a LAN (falls
   back to `execCommand` when the Clipboard API is unavailable).
 - **Holdings** — add/edit/delete positions. Live price, market value, and P&L

@@ -8,8 +8,7 @@ import { send } from '../lib/api'
 const INPUT = 'w-full px-3 py-2 bg-dark-600 border border-dark-500 rounded-lg text-white text-sm focus:outline-none focus:border-accent'
 const EMPTY = {
   id: null, type: 'savings', name: '', amount: '', pending: 0, currency: 'SAR',
-  profit_rate: '', payout: 'monthly', start_date: '', maturity_date: '', expected_profit: '', profit_only: false,
-  include: 1, note: ''
+  profit_rate: '', payout: 'monthly', start_date: '', maturity_date: '', expected_profit: '', profit_only: false, include: 1
 }
 
 const blank = v => v ?? ''
@@ -21,7 +20,7 @@ function toForm(row) {
     profit_rate: blank(row.profit_rate), payout: row.payout || 'monthly',
     start_date: blank(row.start_date), maturity_date: blank(row.maturity_date), expected_profit: blank(row.expected_profit),
     profit_only: !!row.profit_only, // stored as 0/1
-    include: row.include ?? 1, note: row.note || ''
+    include: row.include ?? 1
   }
 }
 
@@ -42,8 +41,7 @@ function toPayload(f) {
     maturity_date: savings ? null : f.maturity_date || null,
     expected_profit: num(f.expected_profit),
     profit_only: f.profit_only,
-    include: f.include,
-    note: f.note
+    include: f.include
   }
 }
 
@@ -131,11 +129,6 @@ function SavingsBody({ row, usd, value, dirty, onChange, onSave }) {
         row.monthlyProfit != null && <>≈ <Amt value={row.monthlyProfit} usd={usd} />/mo{row.profit_rate == null && ' expected'}</>
       ]} />
       {notMine && <CountsLine value={row.effective} usd={usd} />}
-      {!notMine && row.pending > 0 && (
-        <div className="mt-1 text-xs text-slate-500">
-          Less <Amt value={row.pending} usd={usd} /> held for others · counts <span className="text-slate-300"><Amt value={row.effective} usd={usd} /></span>
-        </div>
-      )}
     </>
   )
 }
@@ -429,7 +422,6 @@ export default function SavingsDeposits({ summary, onUpdate }) {
                     </button>
                   </div>
                 </div>
-                {row.note && <p className="-mt-1 mb-2 text-xs text-slate-500 leading-snug">{row.note}</p>}
                 {row.type === 'deposit' ? (
                   <DepositBody row={row} usd={usd} />
                 ) : (

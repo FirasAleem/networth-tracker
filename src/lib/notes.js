@@ -16,7 +16,6 @@
 // for pending amounts, and just the profit for a profit-only ("not my money")
 // account — and USD accounts are grouped under the 3.75 conversion (s, a…),
 // with variable letters mnemonic to the account name where possible.
-// Installments still owed are a var (i) subtracted at the end.
 
 const plain = (n) => {
   const r = Math.round((Number(n) + Number.EPSILON) * 100) / 100
@@ -81,18 +80,10 @@ export function buildNotesText(summary) {
     usdVars.push(v)
   }
 
-  // Installments still owed (SAR) → one var, subtracted after the USD group
-  let owedVar = ''
-  if (summary.installmentsTotal > 0) {
-    owedVar = pick('i', ['l', 'o', 'k'])
-    defs.push(`${owedVar}=${plain(summary.installmentsTotal)}`)
-  }
-
   let formula = sarTerms.join('+')
   if (usdVars.length) {
     formula += `${sarTerms.length ? '+' : ''}${plain(rate)}(${usdVars.join('+')})`
   }
-  if (owedVar) formula += `-${owedVar}`
   formula += ` = ${commas(summary.total)}`
 
   return `${defs.join('\n')}\n\n\n${formula}`
