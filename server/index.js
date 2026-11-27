@@ -3,9 +3,11 @@ import fs from 'fs'
 import path from 'path'
 import { fileURLToPath } from 'url'
 import multer from 'multer'
-import { initDb, all, get, run } from './db.js'
+import { initDb, all, get, run, useDb, createMemoryDb, getSetting, setSetting } from './db.js'
 import { parseCSV, parseDate, csvToTransactions, splitNew } from './csv.js'
-import { riyadhToday, accountValue, installmentState } from './calc.js'
+import { riyadhToday, accountValue, installmentState, debtSummary, paidAfterPending, forecastEvents } from './calc.js'
+import { computeTrips } from './trips.js'
+import { fillDemo } from './demo-data.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const app = express()
@@ -15,6 +17,14 @@ const upload = multer({ storage: multer.memoryStorage() })
 app.use(express.json())
 
 const USD_TO_SAR = 3.75
+
+// Demo mode (cookie nw_demo=1): every /api request runs against an in-memory sample database, so
+// none of the real figures leave the server and nothing a demo viewer does is saved.
+let demoDb = null
+const isDemo = req => /(?:^|;\s*)nw_demo=1(?:;|$)/.test(req.headers.cookie || '')
+app.use('/api', (req, res, next) => (demoDb && isDemo(req) ? useDb(demoDb, next) : next()))
+// Multer finishes in a stream callback that can lose the demo binding, so uploads are refused in demo.
+const noDemo = (req, res, next) => (isDemo(req) ? res.status(403).json({ error: 'Not available in demo mode' }) : next())
 
 // ── Holdings ──
 
@@ -125,11 +135,14 @@ function cashParams(b) {
   }
   // "Not my money": only meaningful on savings/deposits, so it's stored 0 on anything else.
   const profitOnly = [true, 1, '1'].includes(b.profit_only) && ['savings', 'deposit'].includes(type)
+  // include 0: an unverified balance, shown but left out of every total. Absent means counted.
+  const include = [false, 0, '0'].includes(b.include) ? 0 : 1
   return {
     params: [
       name, Number(b.amount) || 0, Number(b.pending) || 0, type, currency,
       numOrNull(b.profit_rate), blank(b.payout) ? null : b.payout,
-      parseDate(b.start_date), parseDate(b.maturity_date), numOrNull(b.expected_profit), profitOnly ? 1 : 0
+      parseDate(b.start_date), parseDate(b.maturity_date), numOrNull(b.expected_profit), profitOnly ? 1 : 0,
+      include, blank(b.note) ? null : String(b.note).trim()
     ]
   }
 }
@@ -143,7 +156,7 @@ app.post('/api/cash', (req, res) => {
   if (error) return res.status(400).json({ error })
   const result = run(
     `INSERT INTO cash_accounts (name, amount, pending, type, currency, profit_rate, payout, start_date, maturity_date,
-       expected_profit, profit_only) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       expected_profit, profit_only, include, note) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     params
   )
   res.json(get('SELECT * FROM cash_accounts WHERE id = ?', [result.lastInsertRowid]))
@@ -154,7 +167,7 @@ app.put('/api/cash/:id', (req, res) => {
   if (error) return res.status(400).json({ error })
   run(
     `UPDATE cash_accounts SET name=?, amount=?, pending=?, type=?, currency=?, profit_rate=?, payout=?, start_date=?, maturity_date=?,
-       expected_profit=?, profit_only=?, updated_at=datetime('now') WHERE id=?`,
+       expected_profit=?, profit_only=?, include=?, note=?, updated_at=datetime('now') WHERE id=?`,
     [...params, req.params.id]
   )
   res.json(get('SELECT * FROM cash_accounts WHERE id = ?', [req.params.id]))
@@ -372,7 +385,7 @@ app.post('/api/transactions', (req, res) => {
   res.json(get('SELECT * FROM transactions WHERE id = ?', [result.lastInsertRowid]))
 })
 
-app.post('/api/transactions/import', upload.single('file'), (req, res) => {
+app.post('/api/transactions/import', noDemo, upload.single('file'), (req, res) => {
   if (!req.file) return res.status(400).json({ error: 'No file' })
   const account = req.body.account || ''
   const rows = parseCSV(req.file.buffer.toString('utf-8'))
@@ -412,17 +425,64 @@ app.delete('/api/transactions/:id', (req, res) => {
   res.json({ ok: true })
 })
 
+// ── FX ──
+
+// SAR per unit of each currency. USD is pegged; EUR follows EUR/USD: a manual override if set, else the
+// live quote, else the reference rate stored with the trip data. Trips always use the reference rates
+// (`fx_ref`): a past expense is never revalued at today's rate.
+async function currentFx() {
+  const ref = { SAR: 1, USD: USD_TO_SAR, ...getSetting('fx_ref', {}) }
+  const refEurUsd = ref.EUR ? ref.EUR / ref.USD : null
+  const manual = Number(getSetting('eurusd_manual'))
+  let eurusd = refEurUsd ?? 1
+  let source = refEurUsd ? 'reference' : 'none'
+  let asOf = null
+  if (manual > 0) {
+    eurusd = manual
+    source = 'manual'
+  } else {
+    const q = (await fetchPrices(['EURUSD=X']))['EURUSD=X']
+    if (q?.price) {
+      eurusd = q.price
+      source = 'live'
+      asOf = new Date(priceCache['EURUSD=X'].ts).toISOString()
+    }
+  }
+  return { eurusd, source, asOf, refEurUsd, ref, sar: { SAR: 1, USD: USD_TO_SAR, EUR: USD_TO_SAR * eurusd } }
+}
+
+function routeChoices() {
+  const out = {}
+  for (const r of all("SELECT key, value FROM settings WHERE key LIKE 'route:%'")) {
+    try { out[r.key.slice(6)] = JSON.parse(r.value) } catch { /* ignore a bad row */ }
+  }
+  return out
+}
+
+function tripData() {
+  const fx = { SAR: 1, USD: USD_TO_SAR, ...getSetting('fx_ref', {}) }
+  const trips = all('SELECT * FROM trips ORDER BY sort, start_date')
+  const items = all('SELECT * FROM trip_items ORDER BY COALESCE(date, posted_date), id')
+  const groups = all('SELECT * FROM trip_groups ORDER BY id')
+  return { fx, groups, items, trips: computeTrips(trips, items, groups, fx) }
+}
+
 // ── Net Worth Summary ──
+// gross      = owned cash + savings + investments (counted accounts only): the headline
+// afterPending = gross once the confirmed pending items go through
+// netWorth   = afterPending − installments still owed after them − money owed to people
+// total      = gross − installments owed today (the Copy-to-Notes figure)
 
 async function computeSummary() {
   const holdings = all('SELECT h.*, (SELECT COUNT(*) FROM lots l WHERE l.holding_id = h.id) AS lot_count FROM holdings h')
   const cash = all('SELECT * FROM cash_accounts')
   const plans = all('SELECT * FROM installments')
+  const pending = all("SELECT * FROM pending_items ORDER BY status = 'done', COALESCE(date, '0000'), id")
 
   const tickers = [...new Set(holdings.map(h => h.ticker))]
-  const prices = tickers.length > 0 ? await fetchPrices(tickers) : {}
+  const [prices, fx] = await Promise.all([tickers.length > 0 ? fetchPrices(tickers) : {}, currentFx()])
 
-  // Effective cash = balance minus any pending amounts (e.g. money owed to a friend); a matured
+  // Effective cash = balance minus any pending amounts (e.g. money held for someone); a matured
   // deposit also counts its profit, and a profit-only account counts only that. See accountValue.
   const today = riyadhToday()
   const cashDetails = cash.map(c => {
@@ -430,16 +490,21 @@ async function computeSummary() {
     const effectiveSAR = c.currency === 'USD' ? v.effective * USD_TO_SAR : v.effective
     return { ...c, ...v, effectiveSAR }
   })
+  const counted = cashDetails.filter(c => c.include !== 0)
   const sumSAR = rows => rows.reduce((sum, c) => sum + c.effectiveSAR, 0)
   const isSavings = c => c.type === 'savings' || c.type === 'deposit'
-  const cashTotal = sumSAR(cashDetails.filter(c => !isSavings(c)))
-  const savingsTotal = sumSAR(cashDetails.filter(isSavings))
+  const cashTotal = sumSAR(counted.filter(c => !isSavings(c)))
+  const savingsTotal = sumSAR(counted.filter(isSavings))
 
   // Unpaid remainder of each installment plan (SAR only) is a liability. Open plans first, then by id
   // (sorted on the computed paidOff: a balloon plan still owes its balloon after `count` payments).
-  const installments = plans.map(p => ({ ...p, ...installmentState(p) }))
-    .sort((a, b) => a.paidOff - b.paidOff || a.id - b.id)
+  const after = new Map(paidAfterPending(plans, pending).map(p => [p.id, p.paid]))
+  const installments = plans.map(p => {
+    const paidAfter = after.get(p.id)
+    return { ...p, ...installmentState(p), paidAfter, remainingAfter: installmentState({ ...p, paid: paidAfter }).remaining }
+  }).sort((a, b) => a.paidOff - b.paidOff || a.id - b.id)
   const installmentsTotal = installments.reduce((sum, p) => sum + p.remaining, 0)
+  const installmentsAfter = installments.reduce((sum, p) => sum + p.remainingAfter, 0)
 
   let investmentTotal = 0
   const holdingDetails = holdings.map(h => {
@@ -456,10 +521,24 @@ async function computeSummary() {
     return { ...h, currentPrice, marketValue, costValue, isFree, pnl, pnlPercent, marketValueSAR, priceData, priceMissing }
   })
 
+  const gross = cashTotal + savingsTotal + investmentTotal
+  const pendingNet = pending.filter(p => p.status === 'confirmed').reduce((s, p) => s + p.amount, 0)
+  const afterPending = gross + pendingNet
+  const debts = debtSummary(all('SELECT * FROM debts ORDER BY sort, id'), routeChoices(), fx.sar)
+  const { trips } = tripData()
+
   return {
-    total: cashTotal + savingsTotal + investmentTotal - installmentsTotal,
-    cashTotal, savingsTotal, investmentTotal, installmentsTotal,
-    holdings: holdingDetails, cash: cashDetails, installments, usdToSar: USD_TO_SAR
+    gross, afterPending, pendingNet,
+    netWorth: afterPending - installmentsAfter - debts.total,
+    total: gross - installmentsTotal,
+    cashTotal, savingsTotal, investmentTotal, installmentsTotal, installmentsAfter,
+    holdings: holdingDetails, cash: cashDetails, installments, pending, debts, fx, usdToSar: USD_TO_SAR,
+    travel: {
+      total: trips.reduce((s, t) => s + t.total, 0),
+      owed: trips.reduce((s, t) => s + t.owed, 0),
+      funded: trips.reduce((s, t) => s + t.funded, 0),
+      trips: trips.map(t => ({ id: t.id, name: t.name, start_date: t.start_date, end_date: t.end_date, total: t.total, owed: t.owed }))
+    }
   }
 }
 
@@ -467,11 +546,154 @@ app.get('/api/summary', async (req, res) => {
   res.json(await computeSummary())
 })
 
-// Daily net-worth snapshot (one row per Riyadh calendar day) so the dashboard can
-// chart real net worth — cash + savings + live investments − installments owed — over time. ponytail: recorded
-// hourly from start(), no cron — the last write of each Riyadh day wins, and days
-// the process is down get no row. Skipped if any holding has no live price: a gap
-// beats a snapshot valued at cost.
+app.get('/api/forecast', async (req, res) => {
+  const s = await computeSummary()
+  const months = Math.min(36, Math.max(1, Number(req.query.months) || 12))
+  res.json({
+    start: { cash: s.cashTotal, savings: s.savingsTotal, investments: s.investmentTotal, gross: s.gross, net: s.netWorth },
+    events: forecastEvents({ today: riyadhToday(), pending: s.pending, plans: s.installments, accounts: s.cash, months })
+  })
+})
+
+// ── Trips ──
+
+app.get('/api/trips', (req, res) => {
+  res.json(tripData())
+})
+
+// Review a trip item: count it as a named cost (or not), recategorise, set a partial personal share
+// (card rows, SAR), note why. Shared rows always count through their group; only category/note change.
+app.put('/api/trip-items/:id', (req, res) => {
+  const it = get('SELECT * FROM trip_items WHERE id = ?', [req.params.id])
+  if (!it) return res.status(404).json({ error: 'No such trip item' })
+  const b = req.body
+  const category = b.category === undefined ? it.category : String(b.category).trim() || null
+  const note = b.note === undefined ? it.note : (blank(b.note) ? null : String(b.note).trim())
+  let { counts, share } = it
+  if (it.kind === 'funding' || it.kind === 'card') {
+    if (b.counts !== undefined) counts = b.counts ? 1 : 0
+    if (b.share !== undefined) {
+      share = numOrNull(b.share)
+      if (share !== null && (share < 0 || share > Math.abs(it.gross || 0) + 0.005)) {
+        return res.status(400).json({ error: 'personal share must be between 0 and the posted amount' })
+      }
+    }
+  }
+  run("UPDATE trip_items SET category=?, note=?, counts=?, share=?, edited_at=datetime('now') WHERE id=?",
+    [category, note, counts, share, it.id])
+  res.json(get('SELECT * FROM trip_items WHERE id = ?', [it.id]))
+})
+
+// Undo every edit: back to the imported values.
+app.post('/api/trip-items/:id/reset', (req, res) => {
+  const it = get('SELECT * FROM trip_items WHERE id = ?', [req.params.id])
+  if (!it) return res.status(404).json({ error: 'No such trip item' })
+  let o = {}
+  try { o = JSON.parse(it.original || '{}') } catch { /* nothing to restore */ }
+  run('UPDATE trip_items SET category=?, note=?, counts=?, share=?, edited_at=NULL WHERE id=?',
+    [o.category ?? it.category, o.note ?? null, o.counts ?? it.counts, o.share ?? null, it.id])
+  res.json(get('SELECT * FROM trip_items WHERE id = ?', [it.id]))
+})
+
+// ── Debts, pending items, settings ──
+
+const DEBT_CURRENCIES = ['SAR', 'USD', 'EUR']
+
+function debtParams(b) {
+  const creditor = String(b.creditor ?? '').trim()
+  const label = String(b.label ?? '').trim()
+  const amount = Number(b.amount)
+  if (!creditor || !label) return { error: 'creditor and label are required' }
+  if (!DEBT_CURRENCIES.includes(b.currency)) return { error: `currency must be one of: ${DEBT_CURRENCIES.join(', ')}` }
+  if (!Number.isFinite(amount)) return { error: 'amount must be a number' }
+  const route = blank(b.route) ? null : String(b.route).trim().slice(0, 20)
+  return { params: [creditor, label, b.currency, amount, route, blank(b.note) ? null : String(b.note).trim(), Number(b.sort) || 0] }
+}
+
+app.post('/api/debts', (req, res) => {
+  const { error, params } = debtParams(req.body)
+  if (error) return res.status(400).json({ error })
+  const r = run('INSERT INTO debts (creditor, label, currency, amount, route, note, sort) VALUES (?, ?, ?, ?, ?, ?, ?)', params)
+  res.json(get('SELECT * FROM debts WHERE id = ?', [r.lastInsertRowid]))
+})
+
+app.put('/api/debts/:id', (req, res) => {
+  if (!get('SELECT id FROM debts WHERE id = ?', [req.params.id])) return res.status(404).json({ error: 'No such debt' })
+  const { error, params } = debtParams(req.body)
+  if (error) return res.status(400).json({ error })
+  run('UPDATE debts SET creditor=?, label=?, currency=?, amount=?, route=?, note=?, sort=? WHERE id=?', [...params, req.params.id])
+  res.json(get('SELECT * FROM debts WHERE id = ?', [req.params.id]))
+})
+
+app.delete('/api/debts/:id', (req, res) => {
+  run('DELETE FROM debts WHERE id = ?', [req.params.id])
+  res.json({ ok: true })
+})
+
+const PENDING_STATUS = ['confirmed', 'expected', 'done']
+
+function pendingParams(b) {
+  const label = String(b.label ?? '').trim()
+  const amount = Number(b.amount)
+  const status = b.status || 'confirmed'
+  if (!label) return { error: 'label is required' }
+  if (!Number.isFinite(amount) || amount === 0) return { error: 'amount must be a non-zero number (+ in, − out)' }
+  if (!PENDING_STATUS.includes(status)) return { error: `status must be one of: ${PENDING_STATUS.join(', ')}` }
+  if (badDate(b.date)) return { error: 'date must be a date (YYYY-MM-DD) or empty' }
+  const plan = blank(b.installment_id) ? null : Number(b.installment_id)
+  if (plan !== null && !get('SELECT id FROM installments WHERE id = ?', [plan])) return { error: 'No such installment plan' }
+  return { params: [label, amount, parseDate(b.date), status, plan, blank(b.note) ? null : String(b.note).trim()] }
+}
+
+app.post('/api/pending', (req, res) => {
+  const { error, params } = pendingParams(req.body)
+  if (error) return res.status(400).json({ error })
+  const r = run('INSERT INTO pending_items (label, amount, date, status, installment_id, note) VALUES (?, ?, ?, ?, ?, ?)', params)
+  res.json(get('SELECT * FROM pending_items WHERE id = ?', [r.lastInsertRowid]))
+})
+
+// Marking a linked card payment done also ticks that plan's installment (and un-marking it unticks).
+// The account balance itself is never touched: update it from the bank as usual.
+app.put('/api/pending/:id', (req, res) => {
+  const prev = get('SELECT * FROM pending_items WHERE id = ?', [req.params.id])
+  if (!prev) return res.status(404).json({ error: 'No such item' })
+  const { error, params } = pendingParams(req.body)
+  if (error) return res.status(400).json({ error })
+  run('UPDATE pending_items SET label=?, amount=?, date=?, status=?, installment_id=?, note=? WHERE id=?', [...params, req.params.id])
+  const [, , , status, planId] = params
+  const plan = planId && get('SELECT * FROM installments WHERE id = ?', [planId])
+  if (plan && (prev.status === 'done') !== (status === 'done')) {
+    const paid = Math.max(0, Math.min(installmentState(plan).payments, plan.paid + (status === 'done' ? 1 : -1)))
+    run('UPDATE installments SET paid = ? WHERE id = ?', [paid, plan.id])
+  }
+  res.json(get('SELECT * FROM pending_items WHERE id = ?', [req.params.id]))
+})
+
+app.delete('/api/pending/:id', (req, res) => {
+  run('DELETE FROM pending_items WHERE id = ?', [req.params.id])
+  res.json({ ok: true })
+})
+
+// Only these settings are writable from the UI: a manual EUR/USD rate and each creditor's route.
+app.put('/api/settings/:key', (req, res) => {
+  const { key } = req.params
+  const value = req.body.value
+  if (key === 'eurusd_manual') {
+    if (!blank(value) && !(Number(value) > 0)) return res.status(400).json({ error: 'rate must be a positive number, or empty for live' })
+    setSetting(key, blank(value) ? null : Number(value))
+  } else if (/^route:.{1,80}$/.test(key)) {
+    setSetting(key, blank(value) ? null : String(value))
+  } else {
+    return res.status(400).json({ error: 'Unknown setting' })
+  }
+  res.json({ ok: true })
+})
+
+// Daily snapshot (one row per Riyadh calendar day) of gross assets — cash + savings + live investments,
+// the headline — with the liabilities in the breakdown. Before liabilities were tracked, gross and
+// net were the same, so the history stays comparable. ponytail: recorded hourly from start(), no cron —
+// the last write of each Riyadh day wins, and days the process is down get no row. Skipped if any
+// holding has no live price: a gap beats a snapshot valued at cost.
 async function recordSnapshot() {
   const s = await computeSummary()
   const missing = [...new Set(s.holdings.filter(h => h.priceMissing).map(h => h.ticker))]
@@ -480,11 +702,12 @@ async function recordSnapshot() {
     return
   }
   const breakdown = JSON.stringify({
-    cash: s.cashTotal, savings: s.savingsTotal, investments: s.investmentTotal, installments: s.installmentsTotal
+    cash: s.cashTotal, savings: s.savingsTotal, investments: s.investmentTotal, installments: s.installmentsTotal,
+    debts: s.debts.total, afterPending: s.afterPending, net: s.netWorth
   })
   run(`INSERT INTO snapshots (date, total, breakdown) VALUES (?, ?, ?)
        ON CONFLICT(date) DO UPDATE SET total=excluded.total, breakdown=excluded.breakdown`,
-      [riyadhToday(), s.total, breakdown])
+      [riyadhToday(), s.gross, breakdown])
 }
 
 // ── Serve frontend in production ──
@@ -528,7 +751,8 @@ function seedTransactions() {
 async function start() {
   await initDb()
   seedTransactions()
-  app.listen(PORT, '0.0.0.0', () => {
+  demoDb = createMemoryDb(fillDemo)
+  app.listen(PORT, process.env.HOST || '0.0.0.0', () => {
     console.log(`Net Worth Tracker running on http://localhost:${PORT}`)
   })
   const snap = () => recordSnapshot().catch(e => console.error('snapshot failed:', e))

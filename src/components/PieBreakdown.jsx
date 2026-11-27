@@ -7,7 +7,7 @@ const COLORS = ['#22c55e', '#6366f1', '#f59e0b', '#ec4899', '#06b6d4', '#8b5cf6'
 export default function PieBreakdown({ summary }) {
   if (!summary) return null
 
-  const cashByAccount = (summary.cash || []).map(c => ({
+  const cashByAccount = (summary.cash || []).filter(c => c.include !== 0).map(c => ({
     name: c.name,
     value: c.effectiveSAR != null
       ? c.effectiveSAR
@@ -28,7 +28,7 @@ export default function PieBreakdown({ summary }) {
 
   const data = [...cashByAccount, ...investmentSlices].filter(d => d.value > 0)
 
-  // Shares are of total assets (the slices), not summary.total, which is net of installments.
+  // Shares are of gross assets (the slices); liabilities are listed below, not subtracted.
   const totalAssets = data.reduce((sum, d) => sum + d.value, 0)
   const pct = value => ((value / totalAssets) * 100).toFixed(1)
 
@@ -88,11 +88,11 @@ export default function PieBreakdown({ summary }) {
           </div>
         ))}
       </div>
-      {summary.installmentsTotal > 0 && (
+      {summary.debts.total + summary.installmentsAfter > 0 && (
         <div className="flex items-center justify-between mt-3 pt-3 border-t border-dark-500 text-sm text-slate-500">
-          <span>Installments owed</span>
+          <span>Owed (friends + installments)</span>
           <span className="inline-flex items-center gap-1">
-            −<RiyalSymbol size={11} />{fmtMoney(summary.installmentsTotal)}
+            −<RiyalSymbol size={11} />{fmtMoney(summary.debts.total + summary.installmentsAfter)}
           </span>
         </div>
       )}

@@ -1,8 +1,10 @@
 # Net Worth Tracker
 
-A self-hosted personal net worth dashboard with live stock prices, allocation
-pie chart, holdings P&L (including free shares), editable cash/bank accounts with
-pending amounts, net-worth history, and CSV transaction import/export.
+A self-hosted personal finance hub: gross assets with live stock prices, holdings
+P&L (including free shares), cash/savings accounts with pending amounts, trips with
+a personal-cost breakdown down to each transaction, debts to friends with a
+switchable settlement currency, pending items with a 12-month forecast, a demo
+mode with sample data, and CSV transaction import/export.
 
 Everything is in **SAR (⃁)** using the official Saudi Riyal symbol. USD holdings
 (SAHM, Abyan) are converted at a 3.75 factor.
@@ -117,6 +119,7 @@ The repo is safe to make **public**. Your real figures live in files that are
 | `server/seed-data.js`         | `server/seed-data.example.js` |
 | `seed/*.csv`                  | `seed/example.csv.sample`     |
 | `data/networth.db`            | —                             |
+| `data/import-*/` (one-off imports and their source files; also excluded from the data repo) | — |
 
 On a fresh DB the app seeds from `seed-data.js` if it exists, otherwise from the
 example. So a public clone comes up with harmless sample data; your machine and
@@ -133,13 +136,18 @@ CSVs in `seed/`, then reset the DB (see above) to re-seed.
 
 ## Using the app
 
-- **Dashboard** — big net-worth number (cash + savings/deposits + investments −
-  installments owed); cash / savings & deposits / investments / installments
-  owed cards; an allocation pie; a **net-worth chart** drawn from daily
-  snapshots of that total with a time-range selector (1D…Max) that also shows
-  the period P&L; and a **holdings list** with live value and P&L per position.
-  The server records a snapshot every hour, whether or not the page is open,
-  keyed by the Riyadh calendar date (the last one of the day wins). A write is
+- **Dashboard** — the headline is **gross assets** (counted cash + savings/deposits
+  + investments, no liabilities subtracted). Beside it: **after pending** (gross
+  once the confirmed pending items go through) and **net worth** (after pending,
+  minus installments still owed and money owed to friends). Cards for cash /
+  savings & deposits / investments / everything owed; an allocation pie; a
+  **gross-assets chart** drawn from daily snapshots with a time-range selector
+  (1D…Max) that also shows the period P&L; travel and pending teasers; and a
+  **holdings list** with live value and P&L per position.
+  The server records a snapshot of gross assets every hour, whether or not the
+  page is open, keyed by the Riyadh calendar date (the last one of the day wins);
+  liabilities and net worth ride along in its breakdown. (Snapshots before
+  27 Nov 2026 predate liabilities, so gross and net were the same then.) A write is
   skipped when a live price is unavailable rather than recording a value at
   cost, so a day can have no snapshot. The CSV balance history lives on the
   **Transactions** tab.
@@ -152,7 +160,9 @@ CSVs in `seed/`, then reset the DB (see above) to re-seed.
   update every 60s. Pick currency (USD auto-converts to SAR). Free shares (cost 0)
   show a **FREE** badge and **∞%** return.
 - **Cash & Bank** — edit balances inline. The second field is a *pending* amount
-  that's subtracted from your net worth (e.g. money you owe a friend).
+  held for someone else and subtracted from the balance. Untick **Count** for a
+  balance you haven't verified: it stays visible but out of every total (and out
+  of Copy to Notes).
 - **Savings & Deposits** — accounts that earn a profit. Type it in: usually a
   yearly rate (% p.a.) paid monthly or daily, sometimes a fixed expected amount per
   month instead. Only the balance counts toward net worth; paid profit shows up
@@ -164,7 +174,28 @@ CSVs in `seed/`, then reset the DB (see above) to re-seed.
   hold for someone else: only the profit counts (a deposit's full expected
   profit from day one, or a savings account's expected yearly profit), never
   the principal.
-- **Installments** — a credit-card purchase, by default a **balloon** plan like
+- **Trips** — each trip's **personal cost = what you funded + what you still owe
+  its shared-expense groups**, never friends' or family's shares. A trip has legs
+  (child trips) whose costs roll up once. Drill from the total to categories to
+  each item: your share of every Splitwise/Splid bill (at the group's own rate,
+  never today's), the funding transfers and the card top-ups behind them, and
+  every posted card transaction as evidence. "Unallocated" is funded money not yet
+  tied to a named purchase; tick **Count** on a card row (optionally with a partial
+  share) to move it into a category — the total never changes. Every edit can be
+  reset. Export a trip as CSV or JSON.
+- **Debts** — money owed to people, per creditor. A creditor with two ways to
+  settle (e.g. a carried balance in EUR or its original USD) gets a toggle; only
+  the chosen route counts, valued at the live EUR/USD (or your bank's rate), with
+  the break-even rate and what the other route would cost. **Pending** lists
+  confirmed/expected money in or out (card statements, reimbursements); a
+  statement can be linked to an installment plan so paying it (mark done) ticks
+  that installment. The **forecast** runs the next 12 months — pending items,
+  every scheduled installment, expected savings profit — and warns when your
+  current accounts would run short.
+- **Demo mode** (flask button) — sets a cookie so every API call is answered from an
+  in-memory sample database (`server/demo-data.js`): no real figure leaves the
+  server, edits are thrown away on restart, and uploads are refused.
+- **Installments** (on the Debts tab) — a credit-card purchase, by default a **balloon** plan like
   the SNB Smart Payment Plan (5% of the purchase a month for 12 months, or 3 or
   6, at 0%, then the rest as one balloon payment the month after; the balloon is
   the last dot you tick), or split into N equal monthly payments. Tick each one
@@ -192,29 +223,29 @@ changes from one place:
 
 | Repo | Visibility | Holds | You change it on | Flows to |
 | ---- | ---------- | ----- | ---------------- | -------- |
-| `networth-tracker` | public  | the code | your **Mac** | → the server |
+| `networth-tracker` | public  | the code | the server checkout (or any clone, then pull) | → GitHub |
 | `networth-data`    | private | the live `networth.db` | the **server** | → your Mac / anywhere |
 
 The private data repo is cloned **into `./data/`** (which the public repo
 gitignores), so the app reads `data/networth.db` with zero extra config and
 Docker's `./data` bind-mount keeps working.
 
-**Why one-directional?** Code is only ever written on the Mac; the live DB is
+**Why one-directional?** Code is only ever committed in one checkout at a time; the live DB is
 only ever written by the running app on the server. So nothing is ever edited in
 two places at once — no merge conflicts, no "which copy is newest." (`sql.js`
 loads the DB into memory at startup, so you must never `git pull` data into a
 *running* server — it'd be ignored and then overwritten. The server only ever
 **pushes** its data.)
 
-### Code: edit on Mac → deploy on server
+### Code: commit → deploy on the server
+
+Work happens in the server checkout (`~/docker/networth-tracker`, per the operating
+protocol); a Mac clone just pulls. To deploy:
 
 ```bash
-# Mac
-git push
-
-# server
 cd ~/docker/networth-tracker
-git pull && docker compose up -d --build      # or: ./deploy.sh
+npm test && docker compose up -d --build      # after committing here
+git pull && docker compose up -d --build      # or: ./deploy.sh, after pushing from another clone
 ```
 
 `./deploy.sh` does the same but only rebuilds when `origin/main` has a new commit.
@@ -251,7 +282,7 @@ from the private one.
 ```bash
 npm install
 npm run dev      # Vite on :5173 (proxies /api to the backend on :2307)
-npm test         # CSV import + savings/deposit/installment calc tests (node --test)
+npm test         # CSV import, savings/deposit/installment, trip, debt-route and forecast tests (node --test)
 ```
 
 For a production-style run without Docker:

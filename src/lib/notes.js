@@ -54,7 +54,8 @@ export function buildNotesText(summary) {
   // SAR cash accounts (all types) → plain vars (y, z…); a matured deposit's
   // profit is added and pending shown as a subtraction. A profit-only ("not my
   // money") account is just its expected profit — the principal isn't counted.
-  for (const c of (summary.cash || []).filter(c => c.currency === 'SAR')) {
+  const counted = (summary.cash || []).filter(c => c.include !== 0) // unverified balances aren't in the total
+  for (const c of counted.filter(c => c.currency === 'SAR')) {
     const v = pick('y', ['z', 'p', 'q', 'r'])
     const pend = Math.abs(c.pending || 0)
     const profit = c.matured && c.expectedProfit ? `+${plain(c.expectedProfit)}` : ''
@@ -69,7 +70,7 @@ export function buildNotesText(summary) {
     const k = h.account || 'USD'
     usdGroups[k] = (usdGroups[k] || 0) + h.marketValue
   }
-  for (const c of (summary.cash || []).filter(c => c.currency === 'USD')) {
+  for (const c of counted.filter(c => c.currency === 'USD')) {
     const k = c.name || 'USD'
     usdGroups[k] = (usdGroups[k] || 0) + c.effective
   }
