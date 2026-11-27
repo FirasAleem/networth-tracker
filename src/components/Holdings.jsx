@@ -28,6 +28,13 @@ export default function Holdings({ summary, onUpdate, onSelect }) {
   // Qty / cost / date of a holding with purchase lots are derived from its lots server-side.
   const lotManaged = holdings.find(h => h.id === editId)?.lot_count > 0
 
+  // Within an account, holdings split by market once it holds more than one (e.g. Tadawul + US).
+  const market = h => (/\.SR$/i.test(h.ticker) || h.currency === 'SAR' ? 'Saudi market' : 'US market')
+  const byMarket = items => Object.entries(items.reduce((acc, h) => {
+    (acc[market(h)] ||= []).push(h)
+    return acc
+  }, {})).sort(([a], [b]) => (a === 'Saudi market' ? -1 : b === 'Saudi market' ? 1 : a.localeCompare(b)))
+
   const grouped = holdings.reduce((acc, h) => {
     const key = h.account || 'Default'
     if (!acc[key]) acc[key] = []
@@ -218,7 +225,21 @@ export default function Holdings({ summary, onUpdate, onSelect }) {
                   </tr>
                 </thead>
                 <tbody>
-                  {items.map(h => {
+                  {byMarket(items).flatMap(([mkt, rows], _, markets) => [
+                    markets.length > 1 && (
+                      <tr key={mkt} className="border-t border-dark-600 bg-dark-700/30">
+                        <td colSpan={8} className="px-6 py-2 text-xs uppercase tracking-wider text-slate-500">
+                          <span className="inline-flex items-center gap-2">
+                            {mkt}
+                            <span className="normal-case tracking-normal text-slate-400 inline-flex items-center gap-1">
+                              <RiyalSymbol size={10} className="opacity-70" />
+                              {fmtMoney(rows.reduce((s, h) => s + (h.marketValueSAR || 0), 0))}
+                            </span>
+                          </span>
+                        </td>
+                      </tr>
+                    ),
+                    ...rows.map(h => {
                     const isUp = h.pnl >= 0
                     return (
                       <tr
@@ -275,7 +296,8 @@ export default function Holdings({ summary, onUpdate, onSelect }) {
                         </td>
                       </tr>
                     )
-                  })}
+                  })
+                  ])}
                 </tbody>
               </table>
             </div>

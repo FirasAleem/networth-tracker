@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-11-28
+
+- Trips moved under Transactions as a sub-tab; the dashboard travel card sits at the bottom.
+- Holdings: an account with Tadawul and US stocks splits into Saudi / US market sections.
+- CSV import skips Dollarbird rows that aren't confirmed (scheduled future entries).
+
 ## 2026-11-27 (later)
 
 - Installments are no longer subtracted anywhere (net worth, owed, Copy to Notes):

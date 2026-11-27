@@ -56,11 +56,13 @@ export function csvToTransactions(rows) {
   const labelIdx = headers.findIndex(h => h.includes('label'))
   const descIdx = headers.findIndex(h => h.includes('desc'))
   const typeIdx = headers.findIndex(h => h === 'type')
+  const confirmedIdx = headers.findIndex(h => h === 'confirmed') // Dollarbird: false = a scheduled future entry
   if (dateIdx === -1 || amountIdx === -1) return { txns: [], invalid: 0 }
 
   const txns = []
   let invalid = 0
   for (const cols of rows.slice(1)) {
+    if (confirmedIdx >= 0 && (cols[confirmedIdx] || '').trim().toLowerCase() === 'false') continue
     const amount = parseFloat((cols[amountIdx] || '').replace(/[^0-9.-]/g, ''))
     if (isNaN(amount) || amount === 0) continue
 
