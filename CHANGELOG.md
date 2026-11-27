@@ -2,6 +2,10 @@
 
 ## 2026-11-28
 
+- Forecast includes dividends projected from Yahoo's dividend history (confirmed once a
+  dividend goes ex); holdings get an "extra dividend shares" field.
+- Gross-assets history rebuilt from 8 Apr 2025 out of the ledgers, D360/Vision statements
+  and price history; the chart draws it.
 - Trips moved under Transactions as a sub-tab; the dashboard travel card sits at the bottom.
 - Holdings: an account with Tadawul and US stocks splits into Saudi / US market sections.
 - CSV import skips Dollarbird rows that aren't confirmed (scheduled future entries).

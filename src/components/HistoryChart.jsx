@@ -11,10 +11,11 @@ export default function HistoryChart({ account = 'all', title = 'Balance History
 
   useEffect(() => {
     if (source === 'networth') {
-      // Daily gross-asset snapshots. Rows without `net` in their breakdown predate the 27 Nov 2026
-      // reconciliation and used stale cash balances, so they'd draw a fake cliff: skip them.
+      // Daily gross-asset snapshots: live ones (with `net`) and the history rebuilt from the ledgers and
+      // bank statements (`backfilled`). Anything else used stale cash balances and would draw a fake cliff.
       fetch('/api/snapshots').then(r => r.json())
-        .then(rows => setData(rows.filter(s => s.breakdown?.net != null).map(s => ({ date: s.date, balance: s.total })))).catch(() => {})
+        .then(rows => setData(rows.filter(s => s.breakdown?.net != null || s.breakdown?.backfilled)
+          .map(s => ({ date: s.date, balance: s.total })))).catch(() => {})
       return
     }
     const q = account && account !== 'all' ? `?account=${encodeURIComponent(account)}` : ''

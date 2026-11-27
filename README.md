@@ -147,8 +147,9 @@ CSVs in `seed/`, then reset the DB (see above) to re-seed.
   **holdings list** with live value and P&L per position.
   The server records a snapshot of gross assets every hour, whether or not the
   page is open, keyed by the Riyadh calendar date (the last one of the day wins);
-  debts and net worth ride along in its breakdown. Snapshots before 27 Nov 2026
-  used stale cash balances; they stay in the DB but the chart starts after them. A write is
+  debts and net worth ride along in its breakdown. History from 8 Apr 2025 to
+  26 Nov 2026 was rebuilt from the ledgers, bank statements and price history
+  (`backfilled` in the breakdown; the original stale rows are kept under `old`). A write is
   skipped when a live price is unavailable rather than recording a value at
   cost, so a day can have no snapshot. The CSV balance history lives on the
   **Transactions** tab.
@@ -192,8 +193,11 @@ CSVs in `seed/`, then reset the DB (see above) to re-seed.
   confirmed/expected money in or out (card statements, reimbursements); a
   statement can be linked to an installment plan so paying it (mark done) ticks
   that installment. The **forecast** runs the next 12 months — pending items,
-  every scheduled installment, expected savings profit — and warns when your
-  current accounts would run short.
+  every scheduled installment, expected savings profit and dividends — and warns
+  when your current accounts would run short. Dividends repeat last year's
+  ex-dates (from Yahoo) at the latest rate per share, paid 10 days after the
+  ex-date; once a dividend goes ex it shows as confirmed. A holding's **extra
+  dividend shares** counts dividends you receive on shares you don't own.
 - **Demo mode** (flask button) — sets a cookie so every API call is answered from an
   in-memory sample database (`server/demo-data.js`): no real figure leaves the
   server, edits are thrown away on restart, and uploads are refused.
