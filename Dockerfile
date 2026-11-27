@@ -23,5 +23,9 @@ COPY --from=builder /app/dist ./dist
 COPY server ./server
 COPY seed ./seed
 
+# Not root: Tailscale then only lets the app read from its socket, not change settings.
+# The mounted data/ must be writable by uid 1000.
+USER node
+
 EXPOSE 2307
 CMD ["node", "server/index.js"]

@@ -10,6 +10,8 @@ Local invariants:
   Card rows are evidence until counted; never add them to the total directly.
 - Debt routes are alternatives; only the chosen one counts. Trips use the stored `fx_ref`
   rates, debts the live/manual EUR/USD.
+- Access (`server/access.js`): LAN, or tailnet devices owned by the server's Tailscale account.
+  The tailnet is shared with friends; never let tailnet addresses through without that check.
 - Demo mode serves `server/demo-data.js` from memory; keep it synthetic.
 - One-off private imports live in `data/import-*/` (excluded from both repos). Stop the app
   before writing the DB; sql.js would overwrite changes made under it.

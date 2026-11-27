@@ -8,11 +8,16 @@ import { parseCSV, parseDate, csvToTransactions, splitNew } from './csv.js'
 import { riyadhToday, accountValue, installmentState, debtSummary, forecastEvents, projectDividends } from './calc.js'
 import { computeTrips } from './trips.js'
 import { fillDemo } from './demo-data.js'
+import { createAccess, clientIp } from './access.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const app = express()
 const PORT = process.env.PORT || 2307
 const upload = multer({ storage: multer.memoryStorage() })
+
+// LAN, or your own devices on the tailnet (see access.js).
+const allowed = createAccess()
+app.use(async (req, res, next) => ((await allowed(clientIp(req))) ? next() : res.status(403).type('text').send('Not available from this device.')))
 
 app.use(express.json())
 

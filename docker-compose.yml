@@ -6,6 +6,9 @@ services:
       - "2307:2307"
     volumes:
       - ./data:/app/data
+      # Lets the app ask Tailscale whose device a tailnet request is from (server/access.js).
+      # Remove this line on a machine without Tailscale; tailnet requests are then refused.
+      - /var/run/tailscale/tailscaled.sock:/var/run/tailscale/tailscaled.sock
     restart: unless-stopped
     environment:
       - NODE_ENV=production
