@@ -2,6 +2,9 @@
 
 ## 2026-11-28
 
+- Back on the tailnet, for your own devices only: the app asks Tailscale whose device each
+  tailnet request is from and refuses anyone else's (friends on the shared tailnet). The
+  container now runs as uid 1000 with the Tailscale socket mounted.
 - The Riyal sign renders as the real U+20C1 character where fonts support it (SVG fallback
   elsewhere); copied amounts keep the sign attached to the number.
 - Savings forecast: a rate compounds monthly on a 360-day year; accounts get a "rewards /
