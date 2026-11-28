@@ -19,7 +19,8 @@ const upload = multer({ storage: multer.memoryStorage() })
 
 // Your paired browsers (devices.js) and your own tailnet devices get everything. Anything else the
 // proxy lets in (other devices on the LAN, friends on the shared tailnet) is a guest: the demo data
-// below, read-only. The internet is refused (access.js). Requests from inside the container are you.
+// below, editable (it resets daily; nothing touches your data). The internet is refused (access.js).
+// Requests from inside the container are you.
 const access = createAccess()
 const setDeviceCookie = (res, t) => res.cookie(COOKIE, t, { httpOnly: true, secure: true, sameSite: 'lax', maxAge: COOKIE_DAYS * 86_400_000 })
 app.use(async (req, res, next) => {
@@ -30,10 +31,7 @@ app.use(async (req, res, next) => {
     role = 'owner'
     if (req.method === 'GET' && !req.path.startsWith('/api')) setDeviceCookie(res, t) // slide the expiry on page loads
   }
-  req.guest = role === 'guest'
-  if (req.guest && !['GET', 'HEAD'].includes(req.method) && !req.path.startsWith('/pair/')) {
-    return res.status(403).json({ error: 'This is a read-only sample.' })
-  }
+  req.guest = role === 'guest' // its /api requests run on the demo database (below); uploads and handoff apply are refused
   next()
 })
 
@@ -857,6 +855,7 @@ async function start() {
   await initDb()
   seedTransactions()
   demoDb = createMemoryDb(fillDemo)
+  setInterval(() => { demoDb = createMemoryDb(fillDemo) }, 86_400_000) // guests' edits don't pile up; new numbers daily
   app.listen(PORT, process.env.HOST || '0.0.0.0', () => {
     console.log(`Net Worth Tracker running on http://localhost:${PORT}`)
   })
