@@ -41,8 +41,8 @@ before the first start; Docker would otherwise create it as root).
 The app answers the LAN (private addresses, loopback, Docker networks) and, on
 the tailnet, only devices that belong to the Tailscale account that owns the
 server. It asks Tailscale through the socket mounted in `docker-compose.yml`
-(see `server/access.js`); friends on a shared tailnet get *Not available from
-this device*. Set `TAILNET_OWNER` to a Tailscale user ID if the server is a
+(see `server/access.js`); everyone else on the tailnet gets the demo data,
+read-only (writes are refused). Set `TAILNET_OWNER` to a Tailscale user ID if the server is a
 tagged node. Without the socket, tailnet requests are refused. Anything else
 (public addresses) is refused too; keep the port behind a proxy that sets
 `X-Forwarded-For`, since that header is how the app sees the real address.

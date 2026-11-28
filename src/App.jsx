@@ -37,7 +37,8 @@ export default function App() {
   const [loading, setLoading] = useState(true)
   const [sub, setSub] = useState('ledger') // Transactions: ledger | trips
   const [trip, setTrip] = useState(null) // trip to open when jumping in from the dashboard
-  const demo = demoOn()
+  const guest = !!summary?.guest // someone else on the tailnet: always the read-only sample
+  const demo = demoOn() || guest
 
   const fetchSummary = useCallback(async () => {
     try {
@@ -72,7 +73,7 @@ export default function App() {
     <div className="min-h-screen overflow-x-hidden">
       {demo && (
         <div className="bg-amber-500/15 border-b border-amber-500/30 text-amber-300 text-xs sm:text-sm text-center px-4 py-2">
-          Demo mode — sample data
+          {guest ? 'Sample data — read-only' : 'Demo mode — sample data'}
         </div>
       )}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6">
@@ -97,18 +98,20 @@ export default function App() {
             ))}
           </nav>
           <div className="ml-auto flex items-center gap-2 shrink-0">
-            <button
-              onClick={() => setDemo(!demo)}
-              aria-pressed={demo}
-              title={demo ? 'Leave demo mode' : 'Demo mode: show sample data instead of yours'}
-              className={`flex items-center gap-1.5 p-3 sm:px-3 sm:py-3 glass rounded-xl text-sm transition-colors ${
-                demo ? 'text-amber-300 border-amber-500/40' : 'text-slate-400 hover:text-white'
-              }`}
-            >
-              <FlaskConical size={18} />
-              <span className="hidden sm:inline">{demo ? 'Exit demo' : 'Demo'}</span>
-            </button>
-            <Handoff demo={demo} onApplied={fetchSummary} />
+            {!guest && (<>
+              <button
+                onClick={() => setDemo(!demo)}
+                aria-pressed={demo}
+                title={demo ? 'Leave demo mode' : 'Demo mode: show sample data instead of yours'}
+                className={`flex items-center gap-1.5 p-3 sm:px-3 sm:py-3 glass rounded-xl text-sm transition-colors ${
+                  demo ? 'text-amber-300 border-amber-500/40' : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                <FlaskConical size={18} />
+                <span className="hidden sm:inline">{demo ? 'Exit demo' : 'Demo'}</span>
+              </button>
+              <Handoff demo={demo} onApplied={fetchSummary} />
+            </>)}
             <CopyToNotes summary={summary} />
           </div>
         </div>
