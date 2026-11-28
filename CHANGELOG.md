@@ -2,6 +2,8 @@
 
 ## 2026-11-28
 
+- Guests can edit the sample (changes stay in the in-memory demo, reset daily); demo money now
+  runs from tens of millions to about a billion, with sillier names.
 - Only your paired browsers see real numbers on the LAN: a one-time pairing link
   (`server/pair.js`) sets a long-lived cookie. Other LAN devices get the read-only demo, like
   friends on the tailnet.

@@ -40,7 +40,9 @@ before the first start; Docker would otherwise create it as root).
 
 Your real numbers go to **paired browsers** and to your own devices on the tailnet.
 Everything else the proxy lets in (other devices on the LAN, friends on a shared
-tailnet) gets the demo data, read-only (writes are refused). Public addresses are
+tailnet) gets the demo data, which they can edit: their changes only touch the
+in-memory sample, shared by every guest and reset (with new random numbers) daily and
+on restart. CSV import and handoff apply are refused for them. Public addresses are
 refused.
 
 - **Pair a browser** with a one-time link (expires after the hours you give, 1 by

@@ -12,7 +12,9 @@ Local invariants:
   rates, debts the live/manual EUR/USD.
 - Access (`server/access.js`, `server/devices.js`): the owner is a paired browser (cookie) or a
   tailnet device owned by the server's Tailscale account; the LAN and friends on the shared tailnet
-  are read-only demo guests. Never make an address range the owner by itself.
+  are demo guests (their /api requests run on the in-memory demo DB). Never make an address range
+  the owner by itself, and keep `noDemo` on any route that writes files or loses the request's
+  async context (multer uploads, handoff apply).
 - AI handoff (`server/handoff.js`, `server/handoff.md`): a new table or column is exported and
   importable automatically; add allowed values to `ENUMS` and a rule to `handoff.md` if the AI
   needs to know how to fill it.
