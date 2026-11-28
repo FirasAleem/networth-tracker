@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createAccess, clientIp } from './access.js'
+import { createAccess, clientIp, isDirect } from './access.js'
 
 // Fake Tailscale: the server's owner is user 1; 100.64.0.2 is a friend's device (user 2).
 const users = { '100.64.0.1': 1, 'fd7a:115c:a1e0::1': 1, '100.64.0.2': 2 }
@@ -20,9 +20,9 @@ test('tailnet devices are the owner only when they belong to the server’s owne
   assert.equal(await role('100.64.0.2'), 'guest') // also from the cache
 })
 
-test('LAN and loopback are the owner; the internet and junk are refused', async () => {
+test('the LAN is a guest (until it pairs); the internet and junk are refused', async () => {
   const role = createAccess({ api: () => assert.fail('Tailscale is only asked about tailnet addresses') })
-  for (const ip of ['192.168.0.20', '172.18.0.1', '10.1.2.3', '127.0.0.1', '::1']) assert.equal(await role(ip), 'owner', ip)
+  for (const ip of ['192.168.0.20', '172.18.0.1', '10.1.2.3', '127.0.0.1', '::1']) assert.equal(await role(ip), 'guest', ip)
   for (const ip of ['8.8.8.8', '2001:db8::1', '', 'nonsense']) assert.equal(await role(ip), null, ip)
 })
 
@@ -30,6 +30,14 @@ test('if Tailscale can’t be asked, tailnet devices are guests', async () => {
   const role = createAccess({ api: async () => { throw new Error('socket missing') } })
   assert.equal(await role('100.64.0.1'), 'guest')
   assert.equal(await createAccess({ api: fake, owner: '2' })('100.64.0.2'), 'owner') // TAILNET_OWNER override
+})
+
+test('only a loopback request with no proxy header counts as from inside the container', () => {
+  const req = (remote, xff) => ({ headers: xff ? { 'x-forwarded-for': xff } : {}, socket: { remoteAddress: remote } })
+  assert.equal(isDirect(req('127.0.0.1')), true)
+  assert.equal(isDirect(req('::ffff:127.0.0.1')), true)
+  assert.equal(isDirect(req('127.0.0.1', '192.168.0.20')), false) // through the proxy
+  assert.equal(isDirect(req('::ffff:172.18.0.1')), false) // Docker's port mapping or another container
 })
 
 test('the client address is the proxy’s last X-Forwarded-For entry', () => {

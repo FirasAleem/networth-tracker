@@ -38,14 +38,29 @@ before the first start; Docker would otherwise create it as root).
 
 ### Who can open it
 
-The app answers the LAN (private addresses, loopback, Docker networks) and, on
-the tailnet, only devices that belong to the Tailscale account that owns the
-server. It asks Tailscale through the socket mounted in `docker-compose.yml`
-(see `server/access.js`); everyone else on the tailnet gets the demo data,
-read-only (writes are refused). Set `TAILNET_OWNER` to a Tailscale user ID if the server is a
-tagged node. Without the socket, tailnet requests are refused. Anything else
-(public addresses) is refused too; keep the port behind a proxy that sets
-`X-Forwarded-For`, since that header is how the app sees the real address.
+Your real numbers go to **paired browsers** and to your own devices on the tailnet.
+Everything else the proxy lets in (other devices on the LAN, friends on a shared
+tailnet) gets the demo data, read-only (writes are refused). Public addresses are
+refused.
+
+- **Pair a browser** with a one-time link (expires after the hours you give, 1 by
+  default; at most 72), made inside the container:
+
+  ```bash
+  docker exec -e PUBLIC_URL=https://your.host networth-tracker node server/pair.js "iPhone Chrome" 24
+  ```
+
+  Open it in that browser and press *Pair this browser*: it gets an HttpOnly cookie,
+  refreshed on every visit (Chrome caps cookies at 400 days). Only a hash of the token
+  is stored (`devices` table). Clearing the browser's site data unpairs it; so does
+  `node server/pair.js --remove <id>` (ids from `--list`).
+- **Tailnet**: the app asks Tailscale through the socket mounted in `docker-compose.yml`
+  (`server/access.js`) whether the device belongs to the account that owns the server.
+  Set `TAILNET_OWNER` to a Tailscale user ID if the server is a tagged node. Without
+  the socket, tailnet devices are guests unless paired.
+- Keep the port behind a proxy that sets `X-Forwarded-For`; that header is how the app
+  sees the real address. Requests from inside the container (loopback, no proxy) are
+  the owner, which is what `pair.js` and local development rely on.
 
 ### Day-to-day commands
 

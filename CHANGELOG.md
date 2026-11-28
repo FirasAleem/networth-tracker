@@ -2,6 +2,9 @@
 
 ## 2026-11-28
 
+- Only your paired browsers see real numbers on the LAN: a one-time pairing link
+  (`server/pair.js`) sets a long-lived cookie. Other LAN devices get the read-only demo, like
+  friends on the tailnet.
 - Friends on the tailnet now get the demo instead of a refusal: read-only, forced on, no Demo or AI
   button. Demo money is scaled by a random factor each start (tens of millions) and its chart draws.
 - AI handoff (the AI button): export everything as one Markdown file for an AI, then load

@@ -1,10 +1,10 @@
 import http from 'node:http'
 import net from 'node:net'
 
-// Who is asking. The proxy in front only lets in the LAN and the tailnet. The tailnet is shared
-// with friends, so a tailnet device is the owner only when Tailscale says it belongs to the account
-// that owns this server (or to TAILNET_OWNER, a Tailscale user ID, when set — needed if the server
-// is a tagged node). Every other tailnet device, or any if Tailscale can't be asked, is a guest.
+// Who is asking, by address. The proxy in front only lets in the LAN and the tailnet. A tailnet
+// device is the owner when Tailscale says it belongs to the account that owns this server (or to
+// TAILNET_OWNER, a Tailscale user ID, when set — needed if the server is a tagged node). Everything
+// else the proxy lets in is a guest until it shows a paired-browser cookie (devices.js).
 
 const tailnet = new net.BlockList()
 tailnet.addSubnet('100.64.0.0', 10)
@@ -37,13 +37,17 @@ export function clientIp(req) {
   return (fwd || req.socket.remoteAddress || '').replace(/^::ffff:(?=\d+\.)/, '')
 }
 
+// A request from inside the container itself (docker exec, or local development): loopback with no
+// proxy in between. Through the proxy or Docker's port mapping a request never looks like this.
+export const isDirect = req => !req.headers['x-forwarded-for'] && /^(127\.|::1$|::ffff:127\.)/.test(req.socket.remoteAddress || '')
+
 export function createAccess({ api = localApi, owner = process.env.TAILNET_OWNER || undefined, ttlMs = 60_000 } = {}) {
   const seen = new Map() // tailnet ip → { role, until }; only answers Tailscale gave are kept
-  // 'owner' (LAN, or your own tailnet device), 'guest' (anyone else on the tailnet), or null (refuse).
+  // 'owner' (your own tailnet device), 'guest' (the LAN, anyone else on the tailnet), or null (refuse).
   return async function role(ip) {
     const family = net.isIP(ip) === 6 ? 'ipv6' : 'ipv4'
     if (!net.isIP(ip)) return null
-    if (!tailnet.check(ip, family)) return local.check(ip, family) ? 'owner' : null
+    if (!tailnet.check(ip, family)) return local.check(ip, family) ? 'guest' : null
     const hit = seen.get(ip)
     if (hit && hit.until > Date.now()) return hit.role
     try {

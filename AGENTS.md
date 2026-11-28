@@ -10,8 +10,9 @@ Local invariants:
   Card rows are evidence until counted; never add them to the total directly.
 - Debt routes are alternatives; only the chosen one counts. Trips use the stored `fx_ref`
   rates, debts the live/manual EUR/USD.
-- Access (`server/access.js`): LAN, or tailnet devices owned by the server's Tailscale account.
-  The tailnet is shared with friends; never let tailnet addresses through without that check.
+- Access (`server/access.js`, `server/devices.js`): the owner is a paired browser (cookie) or a
+  tailnet device owned by the server's Tailscale account; the LAN and friends on the shared tailnet
+  are read-only demo guests. Never make an address range the owner by itself.
 - AI handoff (`server/handoff.js`, `server/handoff.md`): a new table or column is exported and
   importable automatically; add allowed values to `ENUMS` and a rule to `handoff.md` if the AI
   needs to know how to fill it.
