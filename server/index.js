@@ -9,21 +9,31 @@ import { parseCSV, parseDate, csvToTransactions, splitNew } from './csv.js'
 import { riyadhToday, accountValue, installmentState, debtSummary, forecastEvents, projectDividends } from './calc.js'
 import { computeTrips } from './trips.js'
 import { fillDemo } from './demo-data.js'
-import { createAccess, clientIp } from './access.js'
+import { createAccess, clientIp, isDirect } from './access.js'
+import { COOKIE, COOKIE_DAYS, createCode, peekCode, consumeCode, deviceFor, cookieToken, listDevices, removeDevice } from './devices.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const app = express()
 const PORT = process.env.PORT || 2307
 const upload = multer({ storage: multer.memoryStorage() })
 
-// LAN and your own tailnet devices get everything. Anyone else on the tailnet (it's shared with
-// friends) is a guest: the demo data below, read-only. Everything else is refused (see access.js).
+// Your paired browsers (devices.js) and your own tailnet devices get everything. Anything else the
+// proxy lets in (other devices on the LAN, friends on the shared tailnet) is a guest: the demo data
+// below, read-only. The internet is refused (access.js). Requests from inside the container are you.
 const access = createAccess()
+const setDeviceCookie = (res, t) => res.cookie(COOKIE, t, { httpOnly: true, secure: true, sameSite: 'lax', maxAge: COOKIE_DAYS * 86_400_000 })
 app.use(async (req, res, next) => {
-  const role = await access(clientIp(req))
+  let role = isDirect(req) ? 'owner' : await access(clientIp(req))
   if (!role) return res.status(403).type('text').send('Not available from this device.')
+  const t = cookieToken(req)
+  if (t && deviceFor(t)) {
+    role = 'owner'
+    if (req.method === 'GET' && !req.path.startsWith('/api')) setDeviceCookie(res, t) // slide the expiry on page loads
+  }
   req.guest = role === 'guest'
-  if (req.guest && !['GET', 'HEAD'].includes(req.method)) return res.status(403).json({ error: 'This is a read-only sample.' })
+  if (req.guest && !['GET', 'HEAD'].includes(req.method) && !req.path.startsWith('/pair/')) {
+    return res.status(403).json({ error: 'This is a read-only sample.' })
+  }
   next()
 })
 
@@ -747,6 +757,34 @@ async function recordSnapshot() {
        ON CONFLICT(date) DO UPDATE SET total=excluded.total, breakdown=excluded.breakdown`,
       [riyadhToday(), s.gross, breakdown])
 }
+
+// ── Pairing (server/devices.js; links made with server/pair.js inside the container) ──
+
+const inside = (req, res, next) => (isDirect(req) ? next() : res.status(404).end())
+app.post('/internal/pair', inside, (req, res) => {
+  const hours = Math.min(Math.max(Number(req.body.hours) || 1, 0.1), 72)
+  res.json({ path: `/pair/${createCode(req.body.name, hours)}`, hours })
+})
+app.get('/internal/devices', inside, (req, res) => res.json(listDevices()))
+app.delete('/internal/devices/:id', inside, (req, res) => { removeDevice(req.params.id); res.json({ ok: true }) })
+
+const esc = s => s.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`)
+const pairPage = body => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Pair browser</title>
+<style>body{margin:0;min-height:100vh;display:grid;place-items:center;padding:16px;background:#0a0a0f;color:#e2e8f0;font:16px/1.5 system-ui,sans-serif}main{max-width:22rem;text-align:center}button{font:inherit;font-weight:600;background:#6366f1;color:#fff;border:0;border-radius:12px;padding:.75rem 1.5rem;margin-top:.5rem;cursor:pointer}</style></head><body><main>${body}</main></body></html>`
+const usedUp = '<p>This pairing link has expired or was already used.</p>'
+// A page with a button rather than pairing on GET, so a link preview can't use the code up.
+app.get('/pair/:code', (req, res) => {
+  const c = peekCode(req.params.code)
+  res.set('Cache-Control', 'no-store').status(c ? 200 : 410).type('html').send(pairPage(c
+    ? `<p>Pair this browser as <b>${esc(c.name)}</b>? It will show your real numbers from now on.</p><form method="post"><button>Pair this browser</button></form>`
+    : usedUp))
+})
+app.post('/pair/:code', (req, res) => {
+  const t = consumeCode(req.params.code)
+  if (!t) return res.set('Cache-Control', 'no-store').status(410).type('html').send(pairPage(usedUp))
+  setDeviceCookie(res, t)
+  res.redirect(303, '/')
+})
 
 // ── AI handoff (server/handoff.js) ──
 

@@ -221,6 +221,10 @@ function migrate(d) {
   `)
   // Confirmed or expected cash movements that haven't happened yet. amount: + money in, − money out.
   // installment_id: paying this also pays that plan's next installment (e.g. a card statement).
+  // Browsers paired with a one-time link (devices.js); only a hash of each token is kept.
+  d.run(`CREATE TABLE IF NOT EXISTS devices (
+    id TEXT PRIMARY KEY, name TEXT NOT NULL, token_hash TEXT NOT NULL UNIQUE, created_at TEXT DEFAULT (datetime('now'))
+  )`)
   d.run(`
     CREATE TABLE IF NOT EXISTS pending_items (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
