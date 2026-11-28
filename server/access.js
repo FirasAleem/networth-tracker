@@ -1,10 +1,10 @@
 import http from 'node:http'
 import net from 'node:net'
 
-// Who may use the app. The proxy in front only lets in the LAN and the tailnet. The tailnet is
-// shared with friends, so a tailnet address gets in only when Tailscale says the device belongs to
-// the account that owns this server (or to TAILNET_OWNER, a Tailscale user ID, when set — needed if
-// the server is a tagged node). If Tailscale can't be asked, tailnet requests are refused.
+// Who is asking. The proxy in front only lets in the LAN and the tailnet. The tailnet is shared
+// with friends, so a tailnet device is the owner only when Tailscale says it belongs to the account
+// that owns this server (or to TAILNET_OWNER, a Tailscale user ID, when set — needed if the server
+// is a tagged node). Every other tailnet device, or any if Tailscale can't be asked, is a guest.
 
 const tailnet = new net.BlockList()
 tailnet.addSubnet('100.64.0.0', 10)
@@ -38,22 +38,23 @@ export function clientIp(req) {
 }
 
 export function createAccess({ api = localApi, owner = process.env.TAILNET_OWNER || undefined, ttlMs = 60_000 } = {}) {
-  const seen = new Map() // tailnet ip → { ok, until }; only answers Tailscale gave are kept
-  return async function allowed(ip) {
+  const seen = new Map() // tailnet ip → { role, until }; only answers Tailscale gave are kept
+  // 'owner' (LAN, or your own tailnet device), 'guest' (anyone else on the tailnet), or null (refuse).
+  return async function role(ip) {
     const family = net.isIP(ip) === 6 ? 'ipv6' : 'ipv4'
-    if (!net.isIP(ip)) return false
-    if (!tailnet.check(ip, family)) return local.check(ip, family)
+    if (!net.isIP(ip)) return null
+    if (!tailnet.check(ip, family)) return local.check(ip, family) ? 'owner' : null
     const hit = seen.get(ip)
-    if (hit && hit.until > Date.now()) return hit.ok
+    if (hit && hit.until > Date.now()) return hit.role
     try {
       owner ??= String((await api('status')).Self.UserID)
       const who = await api(`whois?addr=${encodeURIComponent(ip)}`)
-      const ok = String(who?.UserProfile?.ID) === String(owner)
-      seen.set(ip, { ok, until: Date.now() + ttlMs })
-      return ok
+      const role = String(who?.UserProfile?.ID) === String(owner) ? 'owner' : 'guest'
+      seen.set(ip, { role, until: Date.now() + ttlMs })
+      return role
     } catch (e) {
       console.warn(`tailnet check failed for ${ip}: ${e.message}`)
-      return false
+      return 'guest'
     }
   }
 }

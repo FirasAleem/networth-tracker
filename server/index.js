@@ -16,9 +16,16 @@ const app = express()
 const PORT = process.env.PORT || 2307
 const upload = multer({ storage: multer.memoryStorage() })
 
-// LAN, or your own devices on the tailnet (see access.js).
-const allowed = createAccess()
-app.use(async (req, res, next) => ((await allowed(clientIp(req))) ? next() : res.status(403).type('text').send('Not available from this device.')))
+// LAN and your own tailnet devices get everything. Anyone else on the tailnet (it's shared with
+// friends) is a guest: the demo data below, read-only. Everything else is refused (see access.js).
+const access = createAccess()
+app.use(async (req, res, next) => {
+  const role = await access(clientIp(req))
+  if (!role) return res.status(403).type('text').send('Not available from this device.')
+  req.guest = role === 'guest'
+  if (req.guest && !['GET', 'HEAD'].includes(req.method)) return res.status(403).json({ error: 'This is a read-only sample.' })
+  next()
+})
 
 app.use(express.json({ limit: '5mb' })) // handoff files can be large
 
@@ -27,7 +34,7 @@ const USD_TO_SAR = 3.75
 // Demo mode (cookie nw_demo=1): every /api request runs against an in-memory sample database, so
 // none of the real figures leave the server and nothing a demo viewer does is saved.
 let demoDb = null
-const isDemo = req => /(?:^|;\s*)nw_demo=1(?:;|$)/.test(req.headers.cookie || '')
+const isDemo = req => req.guest || /(?:^|;\s*)nw_demo=1(?:;|$)/.test(req.headers.cookie || '')
 app.use('/api', (req, res, next) => (demoDb && isDemo(req) ? useDb(demoDb, next) : next()))
 // Multer finishes in a stream callback that can lose the demo binding, so uploads are refused in demo.
 const noDemo = (req, res, next) => (isDemo(req) ? res.status(403).json({ error: 'Not available in demo mode' }) : next())
@@ -566,7 +573,7 @@ async function computeSummary() {
 }
 
 app.get('/api/summary', async (req, res) => {
-  res.json(await computeSummary())
+  res.json({ ...(await computeSummary()), guest: !!req.guest })
 })
 
 app.get('/api/forecast', async (req, res) => {

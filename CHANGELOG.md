@@ -2,6 +2,8 @@
 
 ## 2026-11-28
 
+- Friends on the tailnet now get the demo instead of a refusal: read-only, forced on, no Demo or AI
+  button. Demo money is scaled by a random factor each start (tens of millions) and its chart draws.
 - AI handoff (the AI button): export everything as one Markdown file for an AI, then load
   the JSON changes it sends back, preview each before → after, and apply them in one
   transaction after a backup copy.
