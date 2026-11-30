@@ -167,18 +167,19 @@ CSVs in `seed/`, then reset the DB (see above) to re-seed.
 
 ## Using the app
 
-- **Dashboard** — the headline is **net worth**: counted cash + savings/deposits
+- **Dashboard**: the headline is **net worth**: bank + physical cash + savings/deposits
   + investments, with no debts subtracted. Beside it: **after pending** (once the
-  confirmed pending items go through) and **after debts** (after pending, minus
-  money owed to people). Installment plans are tracked but not counted as
-  debt, since the devices they pay for aren't counted as assets. Cards for cash /
-  savings & deposits / investments / owed; an allocation pie; a
+  confirmed pending items go through), **after debts** (after pending, minus
+  money owed to people) and **after everything** (net worth minus friends and
+  everything used on your cards, plans and pending authorisations included, with no
+  pending money either way). Cards for bank / physical cash / savings & deposits /
+  investments / owed; an allocation pie; a
   **net-worth chart** drawn from daily snapshots with a time-range selector
-  (1D…Max) that also shows the period P&L; travel and pending teasers; and a
+  (1D…Max) that also shows the period P&L; the pending teaser; and a
   **holdings list** with live value and P&L per position.
   The server records a snapshot of net worth every hour, whether or not the
   page is open, keyed by the Riyadh calendar date (the last one of the day wins);
-  debts and the after-debts figure ride along in its breakdown. History from 8 Apr 2025 to
+  debts and the after-debts figure ride along in its breakdown. History from 18 Jan 2022 to
   26 Nov 2026 was rebuilt from the ledgers, bank statements and price history
   (`backfilled` in the breakdown; the original stale rows are kept under `old`). A write is
   skipped when a live price is unavailable rather than recording a value at
@@ -186,17 +187,16 @@ CSVs in `seed/`, then reset the DB (see above) to re-seed.
   **Transactions** tab.
 - **Copy to Notes** (top-right) — copies a plain-text snapshot in the original
   notes format (`x=… y=… 100x+y+z+3.75(s+a) = total`), regenerated from live
-  data (accounts you've unticked are left out). The eye icon
+  data. The eye icon
   previews exactly what will be copied. Works over plain http on a LAN (falls
   back to `execCommand` when the Clipboard API is unavailable).
 - **Holdings** — add/edit/delete positions. Live price, market value, and P&L
   update every 60s. Pick currency (USD auto-converts to SAR). An account holding
-  both Tadawul and US stocks splits into Saudi market / US market sections. Free shares (cost 0)
+  both Tadawul and US stocks splits into Saudi market / US market sections (the US one totalled
+  in dollars with riyals in brackets). Free shares (cost 0)
   show a **FREE** badge and **∞%** return.
-- **Cash & Bank** — edit balances inline. The second field is a *pending* amount
-  held for someone else and subtracted from the balance. Untick **Count** for a
-  balance you haven't verified: it stays visible but out of every total (and out
-  of Copy to Notes).
+- **Cash & Bank**: the pencil edits a balance and any amount in it **held for others**,
+  which stays out of your totals (savings accounts have the same field).
 - **Savings & Deposits** — accounts that earn a profit. Type it in: usually a
   yearly rate (% p.a.) paid monthly or daily, sometimes a fixed expected amount per
   month instead. Only the balance counts toward net worth; paid profit shows up
@@ -213,27 +213,32 @@ CSVs in `seed/`, then reset the DB (see above) to re-seed.
   (child trips) whose costs roll up once. Drill from the total to categories to
   each item: your share of every Splitwise/Splid bill (at the group's own rate,
   never today's), the funding transfers and the card top-ups behind them, and
-  every posted card transaction as evidence. "Unallocated" is funded money not yet
-  tied to a named purchase; tick **Count** on a card row (optionally with a partial
-  share) to move it into a category — the total never changes. Every edit can be
+  the posted card transactions (folded away). **Not itemised** is money you put towards
+  the trip that no item explains yet; tick a card transaction (optionally with a partial
+  share) to move it into its category. The total never changes. Every edit can be
   reset. Export a trip as CSV or JSON.
-- **Debts** — money owed to people, per creditor. A creditor with two ways to
-  settle (e.g. a carried balance in EUR or its original USD) gets a toggle; only
-  the chosen route counts, valued at the live EUR/USD (or your bank's rate), with
-  the break-even rate and what the other route would cost. **Pending** lists
-  confirmed/expected money in or out (card statements, reimbursements); a
-  statement can be linked to an installment plan so paying it (mark done) ticks
-  that installment. The **forecast** runs the next 12 months — pending items,
-  every scheduled installment, expected savings profit (with a rate: rate × days /
-  360 on the balance so far, so it compounds; plus any monthly rewards set on the
-  account, e.g. loyalty points) and dividends — and warns
-  when your current accounts would run short. Dividends repeat last year's
+- **Debts**: each person you owe is a section that folds down to the amount. A creditor
+  with two ways to settle (e.g. a carried balance in EUR or its original USD) shows both;
+  only the chosen one counts, valued at the live EUR/USD (or your bank's rate), with the
+  rate at which they'd cost the same. **Cards**: each card's limit and latest available
+  credit (used = limit − available, so plans and pending authorisations are in it), its
+  installment plans, any billed statement (forecast on its due date) and **refunds due**
+  onto it, which raise its available credit but are never counted as bank cash; plus
+  loyalty points, shown with a value but never counted as money. **Pending** lists money
+  in or out of the bank (reimbursements, statements); a payment can be linked to an
+  installment plan so marking it done ticks that installment. The **forecast** runs the
+  next 12 months in two layers, the bank (which pays the bills) and bank + savings: dated
+  pending items, every scheduled installment and billed statement, expected savings profit
+  (with a rate: rate × days / 360 on the balance so far, so it compounds; plus any monthly
+  rewards set on the account) and dividends. It says when the bank dips below zero and how
+  much would need moving in from savings, and warns only if bank and savings together run
+  short. Items with no date are listed apart instead of being placed on today. Dividends repeat last year's
   ex-dates (from Yahoo) at the latest rate per share, paid 10 days after the
   ex-date; once a dividend goes ex it shows as confirmed. A holding's **extra
   dividend shares** counts dividends you receive on shares you don't own.
 - **Demo mode** (flask button) — sets a cookie so every API call is answered from an
   in-memory sample database (`server/demo-data.js`): no real figure leaves the
-  server, edits are thrown away on restart, and uploads are refused.
+  server, edits are thrown away (the sample resets daily and on restart), and uploads are refused.
 - **Installments** (on the Debts tab) — a credit-card purchase, by default a **balloon** plan like
   the SNB Smart Payment Plan (5% of the purchase a month for 12 months, or 3 or
   6, at 0%, then the rest as one balloon payment the month after; the balloon is
