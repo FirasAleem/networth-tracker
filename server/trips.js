@@ -11,7 +11,7 @@
 // named purchase. Counting or un-counting a card row moves money between a category and
 // Unallocated; it never changes the total. Group FX is the trip's reference rate (`fx`), never today's.
 
-export const UNALLOCATED = 'Unallocated'
+export const UNALLOCATED = 'Not itemised' // money put towards the trip that no item explains
 export const ROUNDING = 'Rounding vs group balances'
 
 const sum = (xs, f) => xs.reduce((s, x) => s + f(x), 0)

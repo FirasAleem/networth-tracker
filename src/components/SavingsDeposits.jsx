@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from 'react'
-import { Plus, Save, Trash2, X, Check, Pencil } from 'lucide-react'
+import { Plus, Trash2, X, Check, Pencil } from 'lucide-react'
 import RiyalSymbol from './RiyalSymbol'
 import { fmtMoney } from '../lib/format'
 import { today, toLocalDate, fmtDate } from '../lib/dates'
@@ -101,31 +101,17 @@ function CountsLine({ value, usd }) {
   )
 }
 
-function SavingsBody({ row, usd, value, dirty, onChange, onSave }) {
+function SavingsBody({ row, usd }) {
   const notMine = !!row.profit_only
   return (
     <>
       <div className="flex items-center gap-2">
         <Cur usd={usd} />
-        <input
-          type="number"
-          step="any"
-          value={value}
-          onChange={e => onChange(e.target.value)}
-          onKeyDown={e => e.key === 'Enter' && onSave()}
-          aria-label={`${row.name} balance`}
-          className={`flex-1 min-w-0 bg-transparent text-2xl font-semibold focus:outline-none ${notMine ? 'text-slate-400' : 'text-white'}`}
-        />
-        {dirty && (
-          <button
-            onClick={onSave}
-            aria-label="Save balance"
-            className="p-1.5 text-accent hover:text-accent-light transition-colors"
-          >
-            <Save size={16} />
-          </button>
-        )}
+        <span className={`text-2xl font-semibold ${notMine ? 'text-slate-400' : 'text-white'}`}>{fmtMoney(row.amount)}</span>
       </div>
+      {!notMine && row.pending > 0 && (
+        <div className="mt-1 text-xs text-slate-500"><Amt value={row.effective} usd={usd} /> yours · <Amt value={row.pending} usd={usd} /> held for others</div>
+      )}
       <Detail parts={[
         row.profit_rate != null && `${row.profit_rate}% p.a.`,
         row.payout && `paid ${row.payout}`,
@@ -166,7 +152,7 @@ function DepositBody({ row, usd }) {
       {row.matured ? (
         <div className="mt-2">
           <span className="inline-block text-xs px-2 py-0.5 rounded bg-amber-500/15 text-amber-400 font-medium">
-            {notMine ? 'Matured — move the profit to cash' : 'Matured — move it to cash'}
+            {notMine ? 'Matured: move the profit to cash' : 'Matured: move it to cash'}
           </span>
         </div>
       ) : row.daysLeft != null && (
@@ -190,7 +176,6 @@ export default function SavingsDeposits({ summary, onUpdate }) {
   const [form, setForm] = useState(null) // null = closed; else the add/edit form (id set when editing)
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
-  const [draft, setDraft] = useState({}) // unsaved inline balance edits, by row id
   const formRef = useRef(null)
 
   const cash = summary?.cash || []
@@ -219,16 +204,6 @@ export default function SavingsDeposits({ summary, onUpdate }) {
     setSaving(false)
     if (err) return setError(err)
     setForm(null)
-    onUpdate()
-  }
-
-  async function saveBalance(row) {
-    const amount = parseFloat(draft[row.id])
-    if (Number.isNaN(amount)) return alert('Enter a valid balance.')
-    // The whole row goes back; profit_only is stored as 0/1 but the API takes a boolean.
-    const err = await send('PUT', `/api/cash/${row.id}`, { ...row, amount, profit_only: !!row.profit_only })
-    if (err) return alert(err)
-    setDraft(prev => { const n = { ...prev }; delete n[row.id]; return n })
     onUpdate()
   }
 
@@ -389,7 +364,7 @@ export default function SavingsDeposits({ summary, onUpdate }) {
               onChange={e => set({ profit_only: e.target.checked })}
               className="w-4 h-4 rounded accent-accent"
             />
-            Not my money — count only the profit
+            Not my money (count only the profit)
           </label>
 
           <div className="flex flex-wrap items-center gap-3">
@@ -417,7 +392,6 @@ export default function SavingsDeposits({ summary, onUpdate }) {
                 <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 mb-2">
                   <span className="min-w-0 grow basis-36 text-sm text-slate-300 truncate">{row.name}</span>
                   <div className="ml-auto flex items-center gap-1 shrink-0">
-                    <span className="text-xs text-slate-500 px-2 py-0.5 bg-dark-600 rounded">{row.currency}</span>
                     {row.profit_only ? (
                       <span className="text-xs text-slate-500 px-2 py-0.5 border border-dark-500 rounded whitespace-nowrap">not mine</span>
                     ) : null}
@@ -440,14 +414,7 @@ export default function SavingsDeposits({ summary, onUpdate }) {
                 {row.type === 'deposit' ? (
                   <DepositBody row={row} usd={usd} />
                 ) : (
-                  <SavingsBody
-                    row={row}
-                    usd={usd}
-                    value={draft[row.id] ?? row.amount}
-                    dirty={row.id in draft}
-                    onChange={v => setDraft(prev => ({ ...prev, [row.id]: v }))}
-                    onSave={() => saveBalance(row)}
-                  />
+                  <SavingsBody row={row} usd={usd} />
                 )}
               </div>
             )

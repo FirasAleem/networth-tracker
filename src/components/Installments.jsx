@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from 'react'
 import { Plus, Trash2, X, Check, Pencil } from 'lucide-react'
 import RiyalSymbol from './RiyalSymbol'
+import Section from './Section'
 import { fmtMoney } from '../lib/format'
 import { today, fmtDate } from '../lib/dates'
 import { send } from '../lib/api'
@@ -94,17 +95,13 @@ export default function Installments({ summary, onUpdate }) {
     onUpdate()
   }
 
+  const cards = summary?.cards || []
   return (
-    <div className="glass rounded-2xl p-6">
-      <div className="flex items-center justify-between gap-3 mb-4">
-        <div className="min-w-0 flex flex-wrap items-center gap-x-3 gap-y-0.5">
-          <h3 className="text-sm font-medium text-slate-400 uppercase tracking-wider">Installments</h3>
-          {owed > 0 && (
-            <span className="inline-flex items-center gap-1 whitespace-nowrap text-xs sm:text-sm font-medium text-slate-300">
-              <RiyalSymbol size={12} />{fmtMoney(owed)} left
-            </span>
-          )}
-        </div>
+    <Section
+      id="installments"
+      title="Installments"
+      summary={owed > 0 ? <><Sar value={owed} /> <span className="font-normal text-slate-400">left</span></> : null}
+      actions={
         <button
           onClick={() => (form ? setForm(null) : openForm({ ...EMPTY }))}
           className="shrink-0 flex items-center gap-1 text-xs text-accent hover:text-accent-light transition-colors"
@@ -112,7 +109,8 @@ export default function Installments({ summary, onUpdate }) {
           {form ? <X size={14} /> : <Plus size={14} />}
           {form ? 'Cancel' : 'Add'}
         </button>
-      </div>
+      }
+    >
 
       {form && (
         <form ref={formRef} onSubmit={handleSubmit} className="mb-4 p-4 bg-dark-700 rounded-lg space-y-3 scroll-mt-4 animate-fade-in">
@@ -138,7 +136,7 @@ export default function Installments({ summary, onUpdate }) {
                 type="text"
                 value={form.name}
                 onChange={e => set({ name: e.target.value })}
-                placeholder="iPhone — card"
+                placeholder="iPhone"
                 required
                 className={INPUT}
               />
@@ -235,6 +233,7 @@ export default function Installments({ summary, onUpdate }) {
                 <div className="flex items-center justify-between gap-2">
                   <div className="min-w-0 flex items-center gap-2">
                     <span className="text-sm text-slate-300 truncate">{plan.name}</span>
+                    {cards.find(c => c.id === plan.card_id) && <span className="shrink-0 text-xs text-slate-500">on {cards.find(c => c.id === plan.card_id).name}</span>}
                     {plan.paidOff && (
                       <span className="shrink-0 text-[10px] px-1.5 py-0.5 rounded bg-gain/10 text-gain font-medium">
                         Paid off
@@ -305,6 +304,6 @@ export default function Installments({ summary, onUpdate }) {
           })}
         </div>
       )}
-    </div>
+    </Section>
   )
 }

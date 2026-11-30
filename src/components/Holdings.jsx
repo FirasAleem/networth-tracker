@@ -204,7 +204,7 @@ export default function Holdings({ summary, onUpdate, onSelect }) {
           </div>
           {lotManaged && (
             <p className="text-xs text-slate-500">
-              Quantity, cost and date come from this holding's purchase lots — open the holding to change them.
+              Quantity, cost and date come from this holding's purchase lots. Open the holding to change them.
             </p>
           )}
         </form>
@@ -246,8 +246,10 @@ export default function Holdings({ summary, onUpdate, onSelect }) {
                           <span className="inline-flex items-center gap-2">
                             {mkt}
                             <span className="normal-case tracking-normal text-slate-400 inline-flex items-center gap-1">
+                              {rows.every(h => h.currency === 'USD') && <>${fmtMoney(rows.reduce((s, h) => s + (h.marketValue || 0), 0))} (</>}
                               <RiyalSymbol size={10} className="opacity-70" />
                               {fmtMoney(rows.reduce((s, h) => s + (h.marketValueSAR || 0), 0))}
+                              {rows.every(h => h.currency === 'USD') && ')'}
                             </span>
                           </span>
                         </td>
@@ -266,7 +268,7 @@ export default function Holdings({ summary, onUpdate, onSelect }) {
                             <span className="font-medium text-white inline-flex items-center gap-1.5">
                               {h.name || h.ticker}
                               {h.priceMissing && (
-                                <span title="No live price — valued at cost" className="shrink-0">
+                                <span title="No live price, valued at cost" className="shrink-0">
                                   <AlertTriangle size={12} className="text-amber-400" />
                                 </span>
                               )}

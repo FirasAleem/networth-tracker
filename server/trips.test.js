@@ -127,15 +127,14 @@ test('forecast: confirmed items move cash only; expected income moves net worth 
     accounts: [{ name: 'Saver', type: 'savings', monthlyProfit: 40, payout: 'monthly', currency: 'SAR' }],
     months: 3
   })
-  const refund = ev.find(e => e.label === 'Refund')
-  assert.deepEqual([refund.date, refund.cash, refund.net], ['2026-03-20', 200, 0])
+  assert.equal(ev.some(e => e.label === 'Refund'), false) // no date: listed apart, not placed on today
   const bonus = ev.find(e => e.label === 'Bonus')
   assert.deepEqual([bonus.cash, bonus.net], [500, 500])
   assert.equal(ev.some(e => e.label === 'Old'), false)
   // Paid 2, the card bill pays the 3rd, so the forecast starts at the 4th (due 15 Apr).
   const inst = ev.filter(e => e.kind === 'installment')
   assert.deepEqual(inst.map(e => e.date), ['2026-04-15', '2026-05-15', '2026-06-15'])
-  assert.equal(inst[0].label, 'Laptop — installment 4/12')
+  assert.equal(inst[0].label, 'Laptop installment 4 of 12')
   near(inst[0].cash, -50)
   near(inst[0].net, -50) // installments aren't a counted debt, so paying one lowers net worth
   const profit = ev.filter(e => e.kind === 'profit')
@@ -150,8 +149,8 @@ test('forecast: an overdue installment shows as due today, and the balloon comes
     plans: [{ ...plan, paid: 11 }]
   })
   assert.deepEqual(ev.map(e => [e.date, e.label]), [
-    ['2027-01-20', 'Laptop — installment 12/12'],
-    ['2027-01-20', 'Laptop — balloon']
+    ['2027-01-20', 'Laptop installment 12 of 12'],
+    ['2027-01-20', 'Laptop balloon']
   ])
   near(ev[1].cash, -400)
 })
@@ -175,7 +174,7 @@ test('dividends repeat last year’s dates at the latest rate, on owned + extra 
 
 test('a dividend that has gone ex but not been paid yet is confirmed, once', () => {
   const ev = projectDividends({ today: '2026-11-20', holdings: hold, history: { 'X.SR': aramco } })
-  assert.deepEqual(ev[0], { date: '2026-11-27', label: 'Co — dividend', kind: 'dividend', status: 'confirmed', cash: 0.3393 * 150, savings: 0, net: 0.3393 * 150 })
+  assert.deepEqual(ev[0], { date: '2026-11-27', label: 'Co dividend', kind: 'dividend', status: 'confirmed', cash: 0.3393 * 150, savings: 0, net: 0.3393 * 150 })
   assert.equal(ev.filter(e => e.date.slice(5, 7) === '11').length, 1) // last year's November isn't projected again
 })
 
@@ -189,8 +188,17 @@ test('forecast: a savings rate compounds monthly on a 360-day year, plus monthly
     today: '2026-11-28', pending: [], plans: [], months: 2,
     accounts: [{ name: 'Saver', type: 'savings', amount: 360000, profit_rate: 5, expected_profit: null, payout: 'monthly', currency: 'SAR', reward_monthly: 250 }]
   })
-  const profit = ev.filter(e => e.label === 'Saver — profit')
+  const profit = ev.filter(e => e.label === 'Saver profit')
   near(profit[0].savings, 360000 * 0.05 * 30 / 360) // November: 30 days → 1,500
   near(profit[1].savings, 361500 * 0.05 * 31 / 360) // December earns on November's profit too
-  assert.deepEqual(ev.filter(e => e.label === 'Saver — rewards').map(e => [e.date, e.net]), [['2026-12-01', 250], ['2027-01-01', 250]])
+  assert.deepEqual(ev.filter(e => e.label === 'Saver rewards').map(e => [e.date, e.net]), [['2026-12-01', 250], ['2027-01-01', 250]])
+})
+
+test('forecast: card refunds never count as bank cash; a billed statement is paid on its due date', () => {
+  const ev = forecastEvents({
+    today: '2026-12-01', plans: [], accounts: [], months: 2,
+    pending: [{ id: 1, label: 'M&S refund', amount: 100, status: 'confirmed', date: '2026-12-05', kind: 'card_credit', card_id: 1 }],
+    cards: [{ name: 'Gold', statement_due: 500, statement_due_date: '2026-12-10' }, { name: 'Elite', statement_due: 0 }]
+  })
+  assert.deepEqual(ev.map(e => [e.date, e.label, e.cash]), [['2026-12-10', 'Gold statement', -500]])
 })

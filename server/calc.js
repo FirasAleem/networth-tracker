@@ -134,7 +134,7 @@ export function projectDividends({ today, holdings, history, months = 12, lagDay
     const add = (date, amount, status) => {
       taken.push(date)
       const v = amount * perShare
-      if (v >= minSar) out.push({ date, label: `${h.name || h.ticker} — dividend`, kind: 'dividend', status, cash: v, savings: 0, net: v })
+      if (v >= minSar) out.push({ date, label: `${h.name || h.ticker} dividend`, kind: 'dividend', status, cash: v, savings: 0, net: v })
     }
     for (const d of divs) {
       const pay = plusDays(d.date, lagDays)
@@ -166,15 +166,23 @@ export function paidAfterPending(plans, pending) {
 // counted as debt, so each payment lowers cash and net worth alike. Expected items (savings profit,
 // unconfirmed receipts, deposit maturities) are new money and move both. Undated pending items and
 // past-due installments are treated as due today.
-export function forecastEvents({ today, pending, plans, accounts, months = 12 }) {
+export function forecastEvents({ today, pending, plans, accounts, cards = [], months = 12 }) {
   const end = addMonths(today, months)
   const events = []
   const push = (date, e) => { if (date <= end) events.push({ cash: 0, savings: 0, net: 0, ...e, date: date < today ? today : date }) }
 
+  // Undated items stay out of the timeline (the caller lists them); card refunds are never bank cash.
   for (const p of pending) {
-    if (p.status === 'done') continue
+    if (p.status === 'done' || !p.date || (p.kind || 'cash') !== 'cash') continue
     const confirmed = p.status === 'confirmed'
-    push(p.date || today, { label: p.label, kind: 'pending', status: p.status, cash: p.amount, net: confirmed ? 0 : p.amount, id: p.id })
+    push(p.date, { label: p.label, kind: 'pending', status: p.status, cash: p.amount, net: confirmed ? 0 : p.amount, id: p.id })
+  }
+
+  // A billed card statement is paid from the bank on its due date.
+  for (const c of cards) {
+    if (c.statement_due > 0 && c.statement_due_date) {
+      push(c.statement_due_date, { label: `${c.name} statement`, kind: 'card', status: 'scheduled', cash: -c.statement_due, net: -c.statement_due })
+    }
   }
 
   for (const p of paidAfterPending(plans, pending)) {
@@ -182,7 +190,7 @@ export function forecastEvents({ today, pending, plans, accounts, months = 12 })
     const s = installmentState(p)
     for (let k = p.paid; k < s.payments; k++) {
       const amount = k < p.count ? s.perInstallment : s.balloon
-      const label = k < p.count ? `${p.name} — installment ${k + 1}/${p.count}` : `${p.name} — balloon`
+      const label = k < p.count ? `${p.name} installment ${k + 1} of ${p.count}` : `${p.name} balloon`
       push(addMonths(p.first_due, k), { label, kind: 'installment', status: 'scheduled', cash: -amount, net: -amount })
     }
   }
@@ -200,13 +208,13 @@ export function forecastEvents({ today, pending, plans, accounts, months = 12 })
       for (let d = addMonths(today.slice(0, 8) + '01', 1); d <= end; d = addMonths(d, 1)) {
         const p = r != null && num(a.expected_profit) == null ? balance * r / 100 * days(addMonths(d, -1), d) / 360 : a.monthlyProfit || 0
         balance += p
-        if (p > 0) push(d, { label: `${a.name} — profit`, kind: 'profit', status: 'expected', savings: p * rate, net: p * rate })
-        if (a.reward_monthly > 0) push(d, { label: `${a.name} — rewards`, kind: 'profit', status: 'expected', savings: a.reward_monthly * rate, net: a.reward_monthly * rate })
+        if (p > 0) push(d, { label: `${a.name} profit`, kind: 'profit', status: 'expected', savings: p * rate, net: p * rate })
+        if (a.reward_monthly > 0) push(d, { label: `${a.name} rewards`, kind: 'profit', status: 'expected', savings: a.reward_monthly * rate, net: a.reward_monthly * rate })
       }
     }
     if (a.type === 'deposit' && !a.profit_only && !a.matured && a.maturity_date && a.expectedProfit > 0) {
       const v = a.expectedProfit * rate
-      push(a.maturity_date, { label: `${a.name} — matures`, kind: 'profit', status: 'expected', savings: v, net: v })
+      push(a.maturity_date, { label: `${a.name} matures`, kind: 'profit', status: 'expected', savings: v, net: v })
     }
   }
   return events.sort((a, b) => a.date.localeCompare(b.date))

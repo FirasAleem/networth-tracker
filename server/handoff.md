@@ -50,7 +50,12 @@ every change before it's applied.
    change the lots; the holding is recomputed from them. Prices are live; never enter them.
 5. **Pending items** are money still to move: `amount` positive in, negative out. `confirmed` =
    amount and date are certain, `expected` = likely. Mark them `done` once they happen.
-6. **Installments**: raise `paid` when a payment shows on a statement.
+6. **Installments**: raise `paid` when a payment shows on a statement. `card_id` is the card the plan is on.
+   **Cards**: `credit_limit`, and `available` (the available credit the bank app shows) with its date in
+   `available_as_of`; used = limit − available, which already includes installment plans and pending
+   authorisations. `statement_due` is the billed amount still unpaid (0 once paid) with `statement_due_date`.
+   A refund due onto a card is a pending item with `"kind": "card_credit"`, a positive amount and `card_id`;
+   it is never bank cash. **Rewards** (points, miles) are balances with `as_of`; never money.
 7. **Debts** are money owed to people. Rows with a `route` are alternative ways to settle the
    same balance (only the chosen one counts); keep the alternatives consistent with each other.
 8. **Trips**: cost = `funding` items (money put towards the trip) + what's still owed to the trip's
@@ -60,6 +65,8 @@ every change before it's applied.
 9. `settings.value` is JSON text. Leave out tables and rows you have no new evidence for;
    the history chart is computed, so never send snapshots.
 10. No secrets: no card or account numbers, IBANs or passwords.
+11. Keep it plain. `why`, `note` and `questions` are a few words each. No commentary on verification,
+    assumptions, confidence or versions ("final", "corrected", "verified"); just the change and its source.
 
 ## Tables
 
