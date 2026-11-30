@@ -125,7 +125,7 @@ app.delete('/api/lots/:id', (req, res) => {
   if (!lot) return res.status(404).json({ error: 'No such lot' })
   // recomputeHolding no-ops on zero lots, so the holding would keep the deleted lot's quantity.
   if (get('SELECT COUNT(*) AS c FROM lots WHERE holding_id = ?', [lot.holding_id]).c === 1) {
-    return res.status(400).json({ error: "Can't delete a holding's last lot — edit or delete the holding instead" })
+    return res.status(400).json({ error: "Can't delete a holding's last lot. Edit or delete the holding instead." })
   }
   run('DELETE FROM lots WHERE id = ?', [req.params.id])
   recomputeHolding(lot.holding_id)
@@ -220,7 +220,7 @@ function installmentParams(b) {
     return { error: 'monthly_pct must be a number greater than 0, or empty for an equal split' }
   }
   if (pct !== null && pct * count >= 100) {
-    return { error: 'monthly % × months must be under 100 — use an equal plan to split the whole amount' }
+    return { error: 'monthly % × months must be under 100. Use an equal plan to split the whole amount.' }
   }
   const payments = count + (pct === null ? 0 : 1) // the balloon is the last payment
   if (!Number.isInteger(paid) || paid < 0 || paid > payments) return { error: `paid must be a whole number from 0 to ${payments}` }
@@ -434,7 +434,7 @@ app.post('/api/transactions/import', noDemo, upload.single('file'), (req, res) =
   if (txns.length === 0) {
     return res.status(400).json({
       error: invalid
-        ? `No rows with a readable date (${invalid} skipped) — dates must be YYYY-MM-DD or DD/MM/YYYY`
+        ? `No rows with a readable date (${invalid} skipped). Dates must be YYYY-MM-DD or DD/MM/YYYY.`
         : 'CSV must have a date and a value/amount column'
     })
   }
@@ -536,6 +536,7 @@ async function computeSummary() {
   const sumSAR = rows => rows.reduce((sum, c) => sum + c.effectiveSAR, 0)
   const isSavings = c => c.type === 'savings' || c.type === 'deposit'
   const cashTotal = sumSAR(counted.filter(c => !isSavings(c)))
+  const physicalTotal = sumSAR(counted.filter(c => c.type === 'physical'))
   const savingsTotal = sumSAR(counted.filter(isSavings))
 
   // Installment plans: open first, then by id (sorted on the computed paidOff: a balloon plan still
@@ -560,23 +561,33 @@ async function computeSummary() {
   })
 
   const gross = cashTotal + savingsTotal + investmentTotal
-  const pendingNet = pending.filter(p => p.status === 'confirmed').reduce((s, p) => s + p.amount, 0)
+  // Only bank-cash items count here; a refund due onto a card (kind card_credit) shows under its card.
+  const pendingNet = pending.filter(p => p.status === 'confirmed' && (p.kind || 'cash') === 'cash').reduce((s, p) => s + p.amount, 0)
   const afterPending = gross + pendingNet
   const debts = debtSummary(all('SELECT * FROM debts ORDER BY sort, id'), routeChoices(), fx.sar)
-  const { trips } = tripData()
+
+  // Cards: used = limit − available (installment plans and pending authorisations included), so the
+  // strict figure subtracts each card once and never the plans on top.
+  const cards = all('SELECT * FROM cards ORDER BY sort, id').map(c => {
+    const plans = installments.filter(p => p.card_id === c.id && !p.paidOff).map(p => ({ id: p.id, name: p.name, remaining: p.remaining }))
+    const credits = pending.filter(p => p.kind === 'card_credit' && p.card_id === c.id && p.status !== 'done')
+    const creditsTotal = credits.reduce((s, p) => s + p.amount, 0)
+    return {
+      ...c, used: c.available == null ? null : c.credit_limit - c.available,
+      plans, planRemaining: plans.reduce((s, p) => s + p.remaining, 0), credits, creditsTotal,
+      availableAfter: c.available == null ? null : c.available + creditsTotal
+    }
+  })
+  const cardsUsed = cards.reduce((s, c) => s + (c.used || 0), 0)
 
   return {
     gross, afterPending, pendingNet,
     netWorth: afterPending - debts.total,
+    strict: gross - debts.total - cardsUsed, // no pending money in or out, everything on the cards off
     total: gross, // the Copy-to-Notes figure
-    cashTotal, savingsTotal, investmentTotal, installmentsTotal,
+    cashTotal, physicalTotal, savingsTotal, investmentTotal, installmentsTotal,
     holdings: holdingDetails, cash: cashDetails, installments, pending, debts, fx, usdToSar: USD_TO_SAR,
-    travel: {
-      total: trips.reduce((s, t) => s + t.total, 0),
-      owed: trips.reduce((s, t) => s + t.owed, 0),
-      funded: trips.reduce((s, t) => s + t.funded, 0),
-      trips: trips.map(t => ({ id: t.id, name: t.name, start_date: t.start_date, end_date: t.end_date, total: t.total, owed: t.owed }))
-    }
+    cards, cardsUsed, rewards: all('SELECT * FROM rewards ORDER BY id')
   }
 }
 
@@ -591,12 +602,18 @@ app.get('/api/forecast', async (req, res) => {
   const tickers = [...new Set(s.holdings.map(h => h.ticker))]
   const history = Object.fromEntries(await Promise.all(tickers.map(async t => [t, await fetchDividends(t)])))
   const events = [
-    ...forecastEvents({ today, pending: s.pending, plans: s.installments, accounts: s.cash, months }),
+    ...forecastEvents({ today, pending: s.pending, plans: s.installments, accounts: s.cash, cards: s.cards, months }),
     ...projectDividends({ today, holdings: s.holdings, history, months })
   ].sort((a, b) => a.date.localeCompare(b.date))
+  // Two layers: `cash` is the bank (current accounts) that pays the bills; savings can top it up.
   res.json({
-    start: { cash: s.cashTotal, savings: s.savingsTotal, investments: s.investmentTotal, gross: s.gross, net: s.netWorth },
-    events
+    start: {
+      cash: s.cashTotal - s.physicalTotal, physical: s.physicalTotal, savings: s.savingsTotal,
+      investments: s.investmentTotal, gross: s.gross, net: s.netWorth
+    },
+    events,
+    undated: s.pending.filter(p => p.status !== 'done' && !p.date && (p.kind || 'cash') === 'cash')
+      .map(p => ({ id: p.id, label: p.label, amount: p.amount, status: p.status }))
   })
 })
 
@@ -685,15 +702,21 @@ function pendingParams(b) {
   if (!Number.isFinite(amount) || amount === 0) return { error: 'amount must be a non-zero number (+ in, − out)' }
   if (!PENDING_STATUS.includes(status)) return { error: `status must be one of: ${PENDING_STATUS.join(', ')}` }
   if (badDate(b.date)) return { error: 'date must be a date (YYYY-MM-DD) or empty' }
-  const plan = blank(b.installment_id) ? null : Number(b.installment_id)
+  const kind = b.kind || 'cash'
+  if (!['cash', 'card_credit'].includes(kind)) return { error: 'kind must be cash or card_credit' }
+  const card = kind === 'card_credit' ? Number(b.card_id) : null
+  if (kind === 'card_credit' && (amount < 0 || !get('SELECT id FROM cards WHERE id = ?', [card]))) {
+    return { error: 'A card refund needs a positive amount and the card it goes to' }
+  }
+  const plan = blank(b.installment_id) || kind !== 'cash' ? null : Number(b.installment_id)
   if (plan !== null && !get('SELECT id FROM installments WHERE id = ?', [plan])) return { error: 'No such installment plan' }
-  return { params: [label, amount, parseDate(b.date), status, plan, blank(b.note) ? null : String(b.note).trim()] }
+  return { params: [label, amount, parseDate(b.date), status, plan, blank(b.note) ? null : String(b.note).trim(), kind, card] }
 }
 
 app.post('/api/pending', (req, res) => {
   const { error, params } = pendingParams(req.body)
   if (error) return res.status(400).json({ error })
-  const r = run('INSERT INTO pending_items (label, amount, date, status, installment_id, note) VALUES (?, ?, ?, ?, ?, ?)', params)
+  const r = run('INSERT INTO pending_items (label, amount, date, status, installment_id, note, kind, card_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', params)
   res.json(get('SELECT * FROM pending_items WHERE id = ?', [r.lastInsertRowid]))
 })
 
@@ -704,7 +727,7 @@ app.put('/api/pending/:id', (req, res) => {
   if (!prev) return res.status(404).json({ error: 'No such item' })
   const { error, params } = pendingParams(req.body)
   if (error) return res.status(400).json({ error })
-  run('UPDATE pending_items SET label=?, amount=?, date=?, status=?, installment_id=?, note=? WHERE id=?', [...params, req.params.id])
+  run('UPDATE pending_items SET label=?, amount=?, date=?, status=?, installment_id=?, note=?, kind=?, card_id=? WHERE id=?', [...params, req.params.id])
   const [, , , status, planId] = params
   const plan = planId && get('SELECT * FROM installments WHERE id = ?', [planId])
   if (plan && (prev.status === 'done') !== (status === 'done')) {
@@ -718,6 +741,24 @@ app.delete('/api/pending/:id', (req, res) => {
   run('DELETE FROM pending_items WHERE id = ?', [req.params.id])
   res.json({ ok: true })
 })
+
+// ── Cards and rewards: plain row edits, validated like a handoff change (server/handoff.js) ──
+
+function rowChange(req, res, change) {
+  if (!['cards', 'rewards'].includes(req.params.table)) return res.status(404).json({ error: 'No such table' })
+  const doc = { changes: [{ table: req.params.table, ...change }] }
+  const [check] = applyHandoff(doc)
+  if (check.error) return res.status(400).json({ error: check.error })
+  const [r] = applyHandoff(doc, { commit: true })
+  if (r.action === 'delete' && req.params.table === 'cards') { // nothing left pointing at a deleted card
+    run('UPDATE installments SET card_id = NULL WHERE card_id = ?', [change.id])
+    run("DELETE FROM pending_items WHERE kind = 'card_credit' AND card_id = ?", [change.id])
+  }
+  res.json(r)
+}
+app.post('/api/rows/:table', (req, res) => rowChange(req, res, { set: req.body }))
+app.put('/api/rows/:table/:id', (req, res) => rowChange(req, res, { id: Number(req.params.id), set: req.body }))
+app.delete('/api/rows/:table/:id', (req, res) => rowChange(req, res, { id: Number(req.params.id), delete: true }))
 
 // Only these settings are writable from the UI: a manual EUR/USD rate and each creditor's route.
 app.put('/api/settings/:key', (req, res) => {

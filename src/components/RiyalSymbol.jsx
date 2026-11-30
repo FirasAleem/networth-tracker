@@ -5,8 +5,10 @@ const ASPECT = 1124.14 / 1256.39 // width / height ≈ 0.895
 const RIYAL_UNICODE = '\u{20C1}' // SAUDI RIYAL SIGN
 const EM_HEIGHT = 0.706 // the glyph is ~0.71 em tall, so font-size = size / 0.706 matches the SVG's height
 
-// Draw the sign once: if it differs from an unassigned code point in the same block (which falls back
-// to the same placeholder, even macOS's per-block Last Resort glyph), a real font has it.
+// Draw the sign once and compare it with an unassigned code point in the same block. Most systems
+// draw every missing character the same way (macOS's Last Resort glyph is per block), so a different
+// drawing means a real font has it. Some (Linux) draw a box with the code inside, different for every
+// character: there two unassigned code points also differ, so compare widths instead.
 let native
 function hasGlyph() {
   if (native === undefined) {
@@ -15,7 +17,10 @@ function hasGlyph() {
       ctx.canvas.width = ctx.canvas.height = 32
       ctx.font = `24px ${getComputedStyle(document.body).fontFamily}`
       const draw = ch => { ctx.clearRect(0, 0, 32, 32); ctx.fillText(ch, 2, 26); return ctx.getImageData(0, 0, 32, 32).data.join() }
-      native = draw(RIYAL_UNICODE) !== draw('\u{20CF}')
+      const width = ch => ctx.measureText(ch).width
+      native = draw('\u{20CE}') === draw('\u{20CF}')
+        ? draw(RIYAL_UNICODE) !== draw('\u{20CF}')
+        : width(RIYAL_UNICODE) !== width('\u{20CF}')
     } catch {
       native = false
     }

@@ -12,7 +12,7 @@ import HistoryChart from './components/HistoryChart'
 import Transactions from './components/Transactions'
 import Trips from './components/Trips'
 import Debts from './components/Debts'
-import { TravelCard, PendingCard } from './components/DashboardCards'
+import { PendingCard } from './components/DashboardCards'
 import Handoff from './components/Handoff'
 
 const TABS = [
@@ -59,7 +59,6 @@ export default function App() {
   }, [fetchSummary])
 
   const open = id => { setTab(id); window.scrollTo({ top: 0 }) }
-  const openTrip = id => { setTrip(id); setSub('trips'); open('transactions') }
 
   if (loading) {
     return (
@@ -73,7 +72,7 @@ export default function App() {
     <div className="min-h-screen overflow-x-hidden">
       {demo && (
         <div className="bg-amber-500/15 border-b border-amber-500/30 text-amber-300 text-xs sm:text-sm text-center px-4 py-2">
-          {guest ? 'Sample data — play around, it resets daily' : 'Demo mode — sample data'}
+          {guest ? 'Sample data: play around, it resets daily' : 'Demo mode: sample data'}
         </div>
       )}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6">
@@ -131,7 +130,6 @@ export default function App() {
             <DashboardHoldings summary={summary} onSelect={setSelected} />
             <CashAccounts summary={summary} onUpdate={fetchSummary} />
             <SavingsDeposits summary={summary} onUpdate={fetchSummary} />
-            <TravelCard summary={summary} onOpenTrip={openTrip} />
           </div>
         )}
 

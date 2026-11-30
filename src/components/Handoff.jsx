@@ -4,7 +4,7 @@ import { Sparkles, Download, Upload, X } from 'lucide-react'
 // AI handoff: export everything for an AI with your new statements; load the JSON it answers with,
 // preview every change, then apply. Format: server/handoff.md.
 const BADGE = { add: ['Add', 'text-gain bg-gain/10'], change: ['Change', 'text-accent-light bg-accent/10'], delete: ['Delete', 'text-loss bg-loss/10'] }
-const show = v => (v == null || v === '' ? '—' : typeof v === 'number' ? v.toLocaleString('en-US', { maximumFractionDigits: 4 }) : String(v))
+const show = v => (v == null || v === '' ? '(empty)' : typeof v === 'number' ? v.toLocaleString('en-US', { maximumFractionDigits: 4 }) : String(v))
 const name = r => {
   const row = { ...r.row, ...r.before, ...r.after }
   return row.name || row.label || row.title || row.description || row.ticker || row.creditor || (r.id != null ? `#${r.id}` : '')

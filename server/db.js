@@ -123,7 +123,7 @@ function migrate(d) {
       created_at TEXT DEFAULT (datetime('now'))
     )
   `)
-  addColumns(d, 'installments', { monthly_pct: 'REAL' })
+  addColumns(d, 'installments', { monthly_pct: 'REAL', card_id: 'INTEGER' })
   d.run(`
     CREATE TABLE IF NOT EXISTS snapshots (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -221,6 +221,19 @@ function migrate(d) {
   `)
   // Confirmed or expected cash movements that haven't happened yet. amount: + money in, − money out.
   // installment_id: paying this also pays that plan's next installment (e.g. a card statement).
+  // Credit cards: the limit, and the latest available credit you saw (used = limit − available,
+  // which includes installment plans and pending authorisations). statement_due is the billed amount
+  // still to pay (0 once paid); it goes into the forecast on statement_due_date.
+  d.run(`CREATE TABLE IF NOT EXISTS cards (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, last4 TEXT, credit_limit REAL NOT NULL DEFAULT 0,
+    available REAL, available_as_of TEXT, statement_due REAL NOT NULL DEFAULT 0, statement_due_date TEXT,
+    annual_fee REAL, note TEXT, sort INTEGER NOT NULL DEFAULT 0
+  )`)
+  // Loyalty balances (points, miles). Never counted as money; value_per_unit only for display.
+  d.run(`CREATE TABLE IF NOT EXISTS rewards (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, card_id INTEGER, unit TEXT NOT NULL DEFAULT 'points',
+    balance REAL NOT NULL DEFAULT 0, value_per_unit REAL, as_of TEXT, note TEXT
+  )`)
   // Browsers paired with a one-time link (devices.js); only a hash of each token is kept.
   d.run(`CREATE TABLE IF NOT EXISTS devices (
     id TEXT PRIMARY KEY, name TEXT NOT NULL, token_hash TEXT NOT NULL UNIQUE, created_at TEXT DEFAULT (datetime('now'))
@@ -237,6 +250,8 @@ function migrate(d) {
       created_at TEXT DEFAULT (datetime('now'))
     )
   `)
+  // kind 'card_credit': a refund due onto card_id. It lowers what that card owes and is never bank cash.
+  addColumns(d, 'pending_items', { kind: "TEXT NOT NULL DEFAULT 'cash'", card_id: 'INTEGER' })
 }
 
 // Load seed data from the gitignored seed-data.js (real portfolio) if present,

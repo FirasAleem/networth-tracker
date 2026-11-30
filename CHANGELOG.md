@@ -1,5 +1,19 @@
 # Changelog
 
+## 2026-12-01
+
+- Cards: limits, available credit, billed statements, refunds due onto them and loyalty points.
+  New "after everything" figure: net worth minus friends and everything on the cards.
+- Forecast in two layers (bank, bank + savings); undated items listed apart; card refunds never
+  counted as bank cash.
+- Debts, Pending and Installments fold away, showing just the amount. Bank and physical cash are
+  separate dashboard cards; Travel left the dashboard; Cash & Bank and savings cards edit with a
+  pencil; no Count box. Trips say "Not itemised" and fold card transactions away. No em dashes
+  in labels; Dollarbird descriptions show the label with the details underneath. US holdings are
+  totalled in dollars with riyals in brackets.
+- Net worth history now starts on 18 Jan 2022.
+- `scripts/shot.sh`: screenshots of the app as the owner, run on the server.
+
 ## 2026-11-28
 
 - Guests can edit the sample (changes stay in the in-memory demo, reset daily); demo money now

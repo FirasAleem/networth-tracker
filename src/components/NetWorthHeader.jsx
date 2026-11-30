@@ -1,4 +1,4 @@
-import { TrendingUp, TrendingDown, Wallet, PiggyBank, BarChart3, CreditCard } from 'lucide-react'
+import { TrendingUp, TrendingDown, Wallet, Banknote, PiggyBank, BarChart3, CreditCard } from 'lucide-react'
 import RiyalSymbol from './RiyalSymbol'
 import Sar from './Sar'
 import { fmtMoney } from '../lib/format'
@@ -17,8 +17,9 @@ function SARValue({ amount, sign = '', symbolClass = 'text-slate-400' }) {
   )
 }
 
-// Headline: net worth = what you own today (cash + savings + investments; debts not taken off).
-// Beside it: after confirmed pending items, and after money owed to people.
+// Headline: net worth = what you own today (bank + physical cash + savings + investments; debts not
+// taken off). Beside it: after confirmed pending items, after money owed to people, and after that and
+// everything on the cards too.
 export default function NetWorthHeader({ summary, onOpen }) {
   if (!summary) return null
 
@@ -26,7 +27,8 @@ export default function NetWorthHeader({ summary, onOpen }) {
   const owedTotal = summary.debts.total
 
   const cards = [
-    { label: 'Cash', value: summary.cashTotal, icon: Wallet, color: 'text-emerald-400', bg: 'bg-emerald-500/10' },
+    { label: 'Bank', value: summary.cashTotal - summary.physicalTotal, icon: Wallet, color: 'text-emerald-400', bg: 'bg-emerald-500/10' },
+    { label: 'Physical cash', value: summary.physicalTotal, icon: Banknote, color: 'text-lime-400', bg: 'bg-lime-500/10' },
     { label: 'Savings & Deposits', value: summary.savingsTotal, icon: PiggyBank, color: 'text-cyan-400', bg: 'bg-cyan-500/10' },
     {
       label: 'Investments', value: summary.investmentTotal, icon: BarChart3, color: 'text-indigo-400', bg: 'bg-indigo-500/10',
@@ -34,7 +36,7 @@ export default function NetWorthHeader({ summary, onOpen }) {
     },
     {
       label: 'Owed', value: owedTotal, icon: CreditCard, color: 'text-rose-400', bg: 'bg-rose-500/10', owed: owedTotal > 0,
-      tab: 'debts'
+      tab: 'debts', wide: true
     }
   ]
 
@@ -73,17 +75,23 @@ export default function NetWorthHeader({ summary, onOpen }) {
             <span className="block text-[11px] uppercase tracking-wider text-slate-500">After debts</span>
             <span className="text-sm font-semibold text-white"><Sar value={summary.netWorth} /></span>
           </button>
+          {summary.cards?.length > 0 && (
+            <button onClick={() => onOpen?.('debts')} title="Minus friends and everything on your cards, before any pending money" className="px-4 py-2 rounded-xl bg-dark-700 hover:bg-dark-600 text-left transition-colors">
+              <span className="block text-[11px] uppercase tracking-wider text-slate-500">After everything</span>
+              <span className="text-sm font-semibold text-white"><Sar value={summary.strict} /></span>
+            </button>
+          )}
         </div>
       </div>
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4">
         {cards.map(card => {
           const Tag = card.tab ? 'button' : 'div'
           return (
             <Tag
               key={card.label}
               onClick={card.tab ? () => onOpen?.(card.tab) : undefined}
-              className="text-left glass glass-hover rounded-xl p-3 sm:p-5 transition-all"
+              className={`text-left glass glass-hover rounded-xl p-3 sm:p-5 transition-all ${card.wide ? 'col-span-2 lg:col-span-1' : ''}`}
             >
               <div className="flex items-center gap-2 sm:gap-3 mb-2 sm:mb-3">
                 <div className={`p-1.5 sm:p-2 rounded-lg shrink-0 ${card.bg}`}>

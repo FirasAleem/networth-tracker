@@ -14,7 +14,7 @@ const CATEGORIES = [
 const COLORS = {
   Flights: '#6366f1', 'Rail & ground transport': '#06b6d4', Accommodation: '#8b5cf6', Activities: '#ec4899',
   'Food & dining': '#22c55e', Groceries: '#14b8a6', 'Shopping & gifts': '#f97316', Health: '#e879f9',
-  'Fees & admin': '#94a3b8', Subscriptions: '#a3e635', Other: '#64748b', Unallocated: '#334155',
+  'Fees & admin': '#94a3b8', Subscriptions: '#a3e635', Other: '#64748b', 'Not itemised': '#334155',
   'Rounding vs group balances': '#475569'
 }
 const EXTRA = ['#f59e0b', '#38bdf8', '#fb7185', '#c084fc', '#facc15', '#2dd4bf']
@@ -83,7 +83,7 @@ export default function Trips({ onUpdate, initialTrip }) {
     return (
       <div className="glass rounded-2xl p-8 text-center text-slate-400">
         <Plane className="mx-auto mb-3 text-slate-600" />
-        No trips yet. Trips are imported with their funding, shared expenses and card evidence.
+        No trips yet. Trips are imported with their funding, shared expenses and card transactions.
       </div>
     )
   }
@@ -96,7 +96,7 @@ export default function Trips({ onUpdate, initialTrip }) {
   const sumOf = k => data.trips.reduce((s, t) => s + t[k], 0)
   const allCats = new Map()
   for (const t of data.trips) for (const c of t.categories) allCats.set(c.name, { name: c.name, amount: (allCats.get(c.name)?.amount || 0) + c.amount })
-  const cats = [...allCats.values()].sort((a, b) => (a.name === 'Unallocated') - (b.name === 'Unallocated') || b.amount - a.amount)
+  const cats = [...allCats.values()].sort((a, b) => (a.name === 'Not itemised') - (b.name === 'Not itemised') || b.amount - a.amount)
 
   return (
     <div className="space-y-6">
@@ -110,7 +110,7 @@ export default function Trips({ onUpdate, initialTrip }) {
           <Stat label="Funded by you" value={sumOf('funded')} />
           <Stat label="Still owed" value={sumOf('owed')} tone="text-loss" />
           <Stat label="Paid for friends" value={sumOf('paidIn')} />
-          <Stat label="Unallocated" value={sumOf('unallocated')} tone="text-slate-300" />
+          <span title="Money you put towards the trip that no item explains yet. Tick card transactions to itemise it."><Stat label="Not itemised" value={sumOf('unallocated')} tone="text-slate-300" /></span>
         </div>
         <div className="mt-5"><CategoryBar categories={cats} total={total} height="h-3" /></div>
         <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5">
@@ -142,7 +142,7 @@ export default function Trips({ onUpdate, initialTrip }) {
             <div className="mt-3 grid grid-cols-3 gap-2 text-xs">
               <div><p className="text-slate-500">Funded</p><p className="text-slate-200"><Sar value={t.funded} size={9} /></p></div>
               <div><p className="text-slate-500">Owed</p><p className={t.owed > 0 ? 'text-loss' : 'text-slate-200'}><Sar value={t.owed} size={9} /></p></div>
-              <div><p className="text-slate-500">Unallocated</p><p className="text-slate-300"><Sar value={t.unallocated} size={9} /></p></div>
+              <div title="Money you put towards the trip that no item explains yet. Tick card transactions to itemise it."><p className="text-slate-500">Not itemised</p><p className="text-slate-300"><Sar value={t.unallocated} size={9} /></p></div>
             </div>
             {t.legs.length > 0 && (
               <p className="mt-3 text-xs text-slate-500 truncate">{t.legs.map(l => l.name).join(' · ')}</p>
@@ -161,6 +161,7 @@ function TripDetail({ trip, data, categories, onBack, update, reset }) {
   const [query, setQuery] = useState('')
   const [cardCat, setCardCat] = useState('all')
   const [cardFilter, setCardFilter] = useState('all') // all | counted | evidence
+  const [showCards, setShowCards] = useState(false)
 
   const ids = useMemo(() => new Set([trip.id, ...trip.legs.map(l => l.id)]), [trip])
   const legName = useMemo(() => Object.fromEntries([[trip.id, 'Whole trip'], ...trip.legs.map(l => [l.id, l.name])]), [trip])
@@ -224,12 +225,12 @@ function TripDetail({ trip, data, categories, onBack, update, reset }) {
           <Stat label="Your group share" value={trip.share} />
           <Stat label="Paid into groups" value={trip.paidIn} />
           <Stat label="Still owed" value={trip.owed} tone={trip.owed > 0 ? 'text-loss' : 'text-white'} />
-          <Stat label="Named items" value={trip.named} />
-          <Stat label="Unallocated" value={trip.unallocated} tone="text-slate-300" />
+          <Stat label="Itemised" value={trip.named} />
+          <span title="Money you put towards the trip that no item explains yet. Tick card transactions to itemise it."><Stat label="Not itemised" value={trip.unallocated} tone="text-slate-300" /></span>
         </div>
         {trip.overAllocated && (
           <p className="mt-4 flex items-center gap-2 text-sm text-amber-400">
-            <AlertTriangle size={16} /> Named items exceed funding by <Sar value={-trip.unallocated} /> — likely counted twice
+            <AlertTriangle size={16} /> Itemised costs are <Sar value={-trip.unallocated} /> more than the money put in. Something may be counted twice.
           </p>
         )}
       </div>
@@ -338,12 +339,15 @@ function TripDetail({ trip, data, categories, onBack, update, reset }) {
         </div>
       </div>
 
-      {/* Card evidence */}
+      {/* Card transactions: folded away; open them to itemise Not itemised money. */}
       <div className="glass rounded-2xl p-5 sm:p-6">
-        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 mb-4">
+        <button onClick={() => setShowCards(s => !s)} aria-expanded={showCards} className="w-full flex flex-wrap items-center gap-x-3 gap-y-1 text-left">
+          <ChevronDown size={16} className={`text-slate-500 transition-transform ${showCards ? '' : '-rotate-90'}`} />
           <h3 className="text-sm font-medium text-slate-400 uppercase tracking-wider">Card transactions</h3>
-          <span className="text-xs text-slate-500">{cards.length} posted · <Sar value={cards.reduce((s, c) => s + (c.gross || 0), 0)} size={9} /> gross</span>
-        </div>
+          <span className="text-xs text-slate-500">{cards.length} · <Sar value={cards.reduce((s, c) => s + (c.gross || 0), 0)} size={9} /></span>
+        </button>
+        {showCards && <>
+        <p className="mt-3 mb-4 text-xs text-slate-500">Tick a transaction to move it out of Not itemised and into its category. Unticked ones change nothing.</p>
         <div className="flex flex-wrap items-center gap-2 mb-4">
           <label className="relative flex-1 min-w-[12rem]">
             <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-500" />
@@ -354,7 +358,7 @@ function TripDetail({ trip, data, categories, onBack, update, reset }) {
             {cardCats.map(c => <option key={c}>{c}</option>)}
           </select>
           <div className="flex gap-1 p-1 bg-dark-700 rounded-lg" role="group" aria-label="Filter by status">
-            {[['all', 'All'], ['counted', 'Counted'], ['evidence', 'Evidence']].map(([k, l]) => (
+            {[['all', 'All'], ['counted', 'Ticked'], ['evidence', 'Not ticked']].map(([k, l]) => (
               <button key={k} onClick={() => setCardFilter(k)} aria-pressed={cardFilter === k}
                 className={`px-2.5 py-1 rounded-md text-xs ${cardFilter === k ? 'bg-accent text-white' : 'text-slate-400 hover:text-white'}`}>{l}</button>
             ))}
@@ -364,6 +368,7 @@ function TripDetail({ trip, data, categories, onBack, update, reset }) {
           {shownCards.length === 0 && <p className="text-sm text-slate-500 py-4 text-center">No card transactions match.</p>}
           {shownCards.map(c => <ItemRow key={c.id} it={c} fx={fx} categories={categories} byId={byId} legName={trip.legs.length ? legName : null} update={update} reset={reset} />)}
         </div>
+        </>}
       </div>
     </div>
   )
@@ -396,8 +401,8 @@ function ItemRow({ it, fx, byId, legName, categories, update, reset }) {
             type="checkbox"
             checked={!!it.counts}
             onChange={e => update(it.id, { counts: e.target.checked })}
-            aria-label={`Count ${it.title} as a personal cost`}
-            title="Count as a named personal cost"
+            aria-label={`Itemise ${it.title}`}
+            title="Itemise: count it in its category"
             className="mt-1 accent-indigo-500 shrink-0"
           />
         )}

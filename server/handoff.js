@@ -8,7 +8,7 @@ import { all, get, run, batch } from './db.js'
 export const FORMAT = 'networth-handoff'
 // Snapshots are left out: the history is computed, not entered.
 export const TABLES = ['cash_accounts', 'holdings', 'lots', 'installments', 'transactions', 'debts',
-  'pending_items', 'trips', 'trip_groups', 'trip_items', 'settings']
+  'pending_items', 'cards', 'rewards', 'trips', 'trip_groups', 'trip_items', 'settings']
 const ENUMS = {
   'cash_accounts.type': ['bank', 'physical', 'other', 'savings', 'deposit'],
   'cash_accounts.currency': ['SAR', 'USD'],
@@ -17,10 +17,11 @@ const ENUMS = {
   'transactions.type': ['expense', 'income'],
   'debts.currency': ['SAR', 'USD', 'EUR'],
   'pending_items.status': ['confirmed', 'expected', 'done'],
+  'pending_items.kind': ['cash', 'card_credit'],
   'trip_items.kind': ['funding', 'transfer', 'shared', 'card']
 }
 const HIDDEN = ['original', 'created_at', 'updated_at', 'edited_at'] // trip_items.original: the imported values, for reset
-const isDateCol = c => /(^|_)date$|_due$/.test(c)
+const isDateCol = c => /(^|_)(date|as_of)$|^first_due$/.test(c)
 const columns = table => all(`PRAGMA table_info(${table})`) // { name, type, notnull, pk }
 
 export function exportMarkdown(today) {

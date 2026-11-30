@@ -9,7 +9,7 @@ export default function DashboardHoldings({ summary, onSelect }) {
     return (
       <div className="glass rounded-2xl p-6">
         <h3 className="text-sm font-medium text-slate-400 uppercase tracking-wider mb-4">Holdings</h3>
-        <p className="text-slate-500 text-sm">No holdings yet — add them on the Holdings tab.</p>
+        <p className="text-slate-500 text-sm">No holdings yet. Add them on the Holdings tab.</p>
       </div>
     )
   }
@@ -32,7 +32,7 @@ export default function DashboardHoldings({ summary, onSelect }) {
                 <div className="flex items-center gap-2">
                   <span className="font-medium text-white truncate">{h.name || h.ticker}</span>
                   {h.priceMissing && (
-                    <span title="No live price — valued at cost" className="shrink-0">
+                    <span title="No live price, valued at cost" className="shrink-0">
                       <AlertTriangle size={12} className="text-amber-400" />
                     </span>
                   )}

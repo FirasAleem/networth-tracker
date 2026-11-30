@@ -203,7 +203,7 @@ export default function HoldingDetail({ holding, usdToSar = 3.75, onClose, onUpd
                     {fmtQty(l.quantity)} @ {sar ? '' : '$'}{fmtMoney(l.cost_price)}{sar ? ' SAR' : ''}
                   </span>
                   <span className="inline-flex items-center gap-3">
-                    <span className="text-slate-500 text-xs">{l.purchase_date || '—'}</span>
+                    <span className="text-slate-500 text-xs">{l.purchase_date || ''}</span>
                     {lots.length > 1 && (
                       <button onClick={() => deleteLot(l)} className="text-slate-500 hover:text-loss"><Trash2 size={13} /></button>
                     )}
@@ -239,7 +239,7 @@ export default function HoldingDetail({ holding, usdToSar = 3.75, onClose, onUpd
               {trades.map(t => (
                 <div key={t.id} className="flex items-center justify-between gap-3 text-sm bg-dark-700/50 rounded-lg px-3 py-2">
                   <div className="min-w-0">
-                    <span className="text-slate-300">{t.category || '—'}</span>
+                    <span className="text-slate-300">{t.category || ''}</span>
                     {t.description && <span className="block text-xs text-slate-500 truncate">{t.description}</span>}
                   </div>
                   <span className="inline-flex items-center gap-3 shrink-0">

@@ -27,7 +27,7 @@ export function fillDemo() {
 
   const cash = [
     { name: 'Pocket money', amount: $(6240.5), pending: $(1500), type: 'bank', currency: 'SAR' },
-    { name: 'Gold bars in the safe', amount: $(410), type: 'physical', currency: 'SAR', include: 0 },
+    { name: 'Gold bars in the safe', amount: $(410), type: 'physical', currency: 'SAR' },
     { name: 'Rainy-day fund', amount: $(24500), type: 'savings', currency: 'SAR', profit_rate: 4.8, payout: 'monthly', reward_monthly: $(0.6) },
     { name: 'Spare change deposit', amount: $(8000), type: 'deposit', currency: 'SAR', profit_rate: 5.1, start_date: addMonths(today, -2), maturity_date: addMonths(today, 4) }
   ]
@@ -41,10 +41,13 @@ export function fillDemo() {
   ]
   holdings.forEach(h => ins('holdings', h))
 
-  ins('installments', { name: 'Private island — Card A', total: $(4800), count: 12, paid: 3, first_due: addMonths(today.slice(0, 8) + '15', -3), monthly_pct: 5 })
-  ins('installments', { name: 'Racehorse — Card B', total: $(1200), count: 6, paid: 2, first_due: addMonths(today.slice(0, 8) + '05', -2), monthly_pct: null })
+  ins('installments', { name: 'Private island', card_id: 1, total: $(4800), count: 12, paid: 3, first_due: addMonths(today.slice(0, 8) + '15', -3), monthly_pct: 5 })
+  ins('installments', { name: 'Racehorse', card_id: 2, total: $(1200), count: 6, paid: 2, first_due: addMonths(today.slice(0, 8) + '05', -2), monthly_pct: null })
 
-  ins('pending_items', { label: 'Card A statement', amount: $(-1840.25), date: addMonths(today, 0), status: 'confirmed', installment_id: 1 })
+  ins('cards', { name: 'Black Card', last4: '0001', credit_limit: $(30000), available: $(21400), available_as_of: today, statement_due: $(1840.25), statement_due_date: addMonths(today, 0).slice(0, 8) + '25', annual_fee: $(9) })
+  ins('cards', { name: 'Platinum', last4: '0002', credit_limit: $(12000), available: $(9100), available_as_of: today, statement_due: 0 })
+  ins('rewards', { name: 'Yacht Club points', unit: 'points', balance: 412 * K, value_per_unit: 0.01, as_of: today })
+  ins('pending_items', { label: 'Refund for the second yacht', amount: $(640), status: 'expected', kind: 'card_credit', card_id: 1 })
   ins('pending_items', { label: 'Refund from the butler', amount: $(650), status: 'confirmed' })
   ins('pending_items', { label: 'Royalties from a hit song', amount: $(2200), date: addMonths(today, 1), status: 'expected' })
 
@@ -62,7 +65,7 @@ export function fillDemo() {
   ins('trips', { id: 'city', name: 'Monaco Yacht Week', start_date: '2026-06-20', end_date: '2026-06-25', places: 'Monaco', sort: 2 })
 
   ins('trip_groups', { trip_id: 'alps_ski', name: 'Ski Crew', currency: 'USD', personal_share: $(594), user_paid: $(160), net_due: $(434) })
-  ins('trip_groups', { trip_id: 'alps_city', name: 'Ski Crew — city', currency: 'USD', personal_share: $(192.4), user_paid: 0, net_due: $(192.4) })
+  ins('trip_groups', { trip_id: 'alps_city', name: 'Ski Crew city', currency: 'USD', personal_share: $(192.4), user_paid: 0, net_due: $(192.4) })
   ins('trip_groups', { trip_id: 'city', name: 'Yacht Week', currency: 'EUR', personal_share: $(210), user_paid: $(180), net_due: $(30) })
 
   const item = (row) => ins('trip_items', { counts: 0, currency: 'SAR', ...row, original: JSON.stringify({ category: row.category, counts: row.counts ?? 0 }) })

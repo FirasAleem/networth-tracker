@@ -140,7 +140,7 @@ export default function Transactions() {
       {/* History chart for the selected account */}
       <HistoryChart
         account={filter}
-        title={filter === 'all' ? 'Balance History — Combined' : `Balance History — ${filter}`}
+        title={filter === 'all' ? 'Balance history' : `Balance history · ${filter}`}
         height={200}
       />
 
@@ -217,7 +217,7 @@ export default function Transactions() {
                 {transactions.map(t => (
                   <tr key={t.id} className="border-t border-dark-600 hover:bg-dark-700/50 transition-colors">
                     <td className="px-4 py-3 text-slate-300 whitespace-nowrap">{t.date}</td>
-                    <td className="px-4 py-3 text-slate-400 truncate" title={t.account}>{t.account || '—'}</td>
+                    <td className="px-4 py-3 text-slate-400 truncate" title={t.account}>{t.account}</td>
                     <td className="px-4 py-3">
                       <span className={`px-2 py-0.5 rounded text-xs font-medium ${
                         t.type === 'income' ? 'bg-gain/10 text-gain' : 'bg-loss/10 text-loss'
@@ -226,7 +226,13 @@ export default function Transactions() {
                       </span>
                     </td>
                     <td className="px-4 py-3 text-slate-400 truncate" title={t.category}>{t.category}</td>
-                    <td className="px-4 py-3 text-slate-300 truncate" title={t.description}>{t.description}</td>
+                    <td className="px-4 py-3 truncate" title={t.description}>
+                      {/* Dollarbird rows arrive as "Label — Description": show the label, the rest underneath. */}
+                      {(() => {
+                        const [head, ...rest] = (t.description || '').split(' — ')
+                        return <><span className="text-slate-300">{head}</span>{rest.length > 0 && <span className="block text-xs text-slate-500 truncate">{rest.join(', ')}</span>}</>
+                      })()}
+                    </td>
                     <td className={`px-4 py-3 font-medium whitespace-nowrap text-right ${t.type === 'income' ? 'text-gain' : 'text-loss'}`}>
                       <span className="inline-flex items-center gap-1 justify-end">
                         {t.type === 'income' ? '+' : '-'}<RiyalSymbol size={12} className="opacity-70" /> {fmtMoney(t.amount)}
