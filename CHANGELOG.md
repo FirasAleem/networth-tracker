@@ -2,6 +2,7 @@
 
 ## 2026-12-01
 
+- Full export for AI agents: every table, the computed summary and the forecast as one JSON file.
 - Cards: limits, available credit, billed statements, refunds due onto them and loyalty points.
   New "after everything" figure: after pending and debts, minus the card balances, plus refunds
   due back onto the cards.
