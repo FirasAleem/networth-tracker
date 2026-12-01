@@ -18,8 +18,7 @@ function SARValue({ amount, sign = '', symbolClass = 'text-slate-400' }) {
 }
 
 // Headline: net worth = what you own today (bank + physical cash + savings + investments; debts not
-// taken off). Beside it: after confirmed pending items, after money owed to people, and after that,
-// the card balances and the refunds due back onto the cards.
+// taken off). Beside it: after confirmed pending items, and after money owed to people.
 export default function NetWorthHeader({ summary, onOpen }) {
   if (!summary) return null
 
@@ -75,12 +74,6 @@ export default function NetWorthHeader({ summary, onOpen }) {
             <span className="block text-[11px] uppercase tracking-wider text-slate-500">After debts</span>
             <span className="text-sm font-semibold text-white"><Sar value={summary.netWorth} /></span>
           </button>
-          {summary.cards?.length > 0 && (
-            <button onClick={() => onOpen?.('debts')} title="After pending and debts, minus what's on your cards, plus refunds due back onto them" className="px-4 py-2 rounded-xl bg-dark-700 hover:bg-dark-600 text-left transition-colors">
-              <span className="block text-[11px] uppercase tracking-wider text-slate-500">After everything</span>
-              <span className="text-sm font-semibold text-white"><Sar value={summary.afterEverything} /></span>
-            </button>
-          )}
         </div>
       </div>
 

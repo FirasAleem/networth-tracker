@@ -170,8 +170,9 @@ CSVs in `seed/`, then reset the DB (see above) to re-seed.
 - **Dashboard**: the headline is **net worth**: bank + physical cash + savings/deposits
   + investments, with no debts subtracted. Beside it: **after pending** (once the
   confirmed pending items go through), **after debts** (after pending, minus
-  money owed to people) and **after everything** (after debts, minus everything used on
-  your cards, plans and pending authorisations included, plus refunds due back onto them). Cards for bank / physical cash / savings & deposits /
+  money owed to people). The Debts page adds **after everything** (after debts, minus
+  everything used on your cards, plans and pending authorisations included, plus refunds
+  due back onto them). Cards for bank / physical cash / savings & deposits /
   investments / owed; an allocation pie; a
   **net-worth chart** drawn from daily snapshots with a time-range selector
   (1D…Max) that also shows the period P&L; the pending teaser; and a
