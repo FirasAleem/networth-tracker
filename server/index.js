@@ -579,15 +579,17 @@ async function computeSummary() {
     }
   })
   const cardsUsed = cards.reduce((s, c) => s + (c.used || 0), 0)
+  const cardCredits = cards.reduce((s, c) => s + c.creditsTotal, 0)
 
   return {
     gross, afterPending, pendingNet,
     netWorth: afterPending - debts.total,
-    strict: gross - debts.total - cardsUsed, // no pending money in or out, everything on the cards off
+    // After pending and debts, minus everything used on the cards, plus refunds due back onto them.
+    afterEverything: afterPending - debts.total - cardsUsed + cardCredits,
     total: gross, // the Copy-to-Notes figure
     cashTotal, physicalTotal, savingsTotal, investmentTotal, installmentsTotal,
     holdings: holdingDetails, cash: cashDetails, installments, pending, debts, fx, usdToSar: USD_TO_SAR,
-    cards, cardsUsed, rewards: all('SELECT * FROM rewards ORDER BY id')
+    cards, cardsUsed, cardCredits, rewards: all('SELECT * FROM rewards ORDER BY id')
   }
 }
 

@@ -3,7 +3,8 @@
 ## 2026-12-01
 
 - Cards: limits, available credit, billed statements, refunds due onto them and loyalty points.
-  New "after everything" figure: net worth minus friends and everything on the cards.
+  New "after everything" figure: after pending and debts, minus the card balances, plus refunds
+  due back onto the cards.
 - Forecast in two layers (bank, bank + savings); undated items listed apart; card refunds never
   counted as bank cash.
 - Debts, Pending and Installments fold away, showing just the amount. Bank and physical cash are
