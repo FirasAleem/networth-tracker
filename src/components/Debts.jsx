@@ -43,7 +43,7 @@ export default function Debts({ summary, onUpdate }) {
         <div className="mt-5 grid grid-cols-3 gap-4 text-sm">
           <div><p className="text-xs uppercase tracking-wider text-slate-500">Friends</p><p className="mt-1 text-lg font-semibold text-white"><Sar value={summary.debts.total} size={13} /></p></div>
           <div><p className="text-xs uppercase tracking-wider text-slate-500">On cards</p><p className="mt-1 text-lg font-semibold text-white"><Sar value={summary.cardsUsed} size={13} /></p></div>
-          <div title="Net worth minus friends and everything on your cards, before any pending money"><p className="text-xs uppercase tracking-wider text-slate-500">After everything</p><p className="mt-1 text-lg font-semibold text-white"><Sar value={summary.strict} size={13} /></p></div>
+          <div title="After pending and debts, minus what's on your cards, plus refunds due back onto them"><p className="text-xs uppercase tracking-wider text-slate-500">After everything</p><p className="mt-1 text-lg font-semibold text-white"><Sar value={summary.afterEverything} size={13} /></p></div>
         </div>
       </div>
 
