@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { initSql, createMemoryDb, useDb, run, get, all } from './db.js'
-import { applyHandoff, checkEnvelope, exportMarkdown } from './handoff.js'
+import { applyHandoff, checkEnvelope, exportMarkdown, fullExport } from './handoff.js'
 
 await initSql()
 const fresh = () => createMemoryDb(() => {
@@ -80,5 +80,20 @@ test('the envelope is checked, and the export carries the data verbatim', () => 
     assert.match(md, /- `trips`: id, parent_id/)
     assert.match(md, /- `settings`: key \(id\), value/)
     assert.doesNotMatch(md, /"snapshots"/)
+  })
+})
+
+test('the full export has every table but the paired-browser tokens, plus the summary, forecast and rules', () => {
+  useDb(fresh(), () => {
+    run("INSERT INTO devices (id, name, token_hash) VALUES ('d1', 'Phone', 'secret-hash')")
+    run("INSERT INTO snapshots (date, total) VALUES ('2026-01-01', 5)")
+    const x = fullExport({ today: '2026-12-01', summary: { gross: 1 }, forecast: { events: [] } })
+    assert.equal(x.format, 'networth-full-export')
+    assert.deepEqual(x.tables.snapshots.map(r => r.total), [5])
+    assert.equal('devices' in x.tables || 'devices' in x.schema, false)
+    assert.ok(!JSON.stringify(x).includes('secret-hash'))
+    assert.equal(x.tables.trips[0].name, 'Ski — 5$&')
+    assert.match(x.rules, /^## Rules/)
+    assert.deepEqual([x.summary.gross, x.forecast.events], [1, []])
   })
 })

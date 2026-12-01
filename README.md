@@ -278,6 +278,10 @@ the lot (statements, SMS alerts, screenshots, exports) and let it work out the c
 The rules the AI follows (no duplicates, balances are point-in-time, transaction signs,
 trips) are in `server/handoff.md`; the validation is in `server/handoff.js`.
 
+**Full export** (same dialog, or `GET /api/export/full`) is the read-only version for an AI
+agent: one JSON file with every table and column (daily snapshots included; the paired-browser
+table never), the computed summary, the 12-month forecast, the column list and the field rules.
+
 The Riyal sign is the real Unicode character (U+20C1) wherever the device's fonts have it
 (current Apple OSes do), so it selects and copies like text; elsewhere it falls back to the
 official SVG with the character hidden beside it. Copied amounts keep the sign on the number

@@ -4,7 +4,7 @@ import path from 'path'
 import { fileURLToPath } from 'url'
 import multer from 'multer'
 import { initDb, all, get, run, useDb, createMemoryDb, getSetting, setSetting, backupCopy } from './db.js'
-import { exportMarkdown, checkEnvelope, applyHandoff } from './handoff.js'
+import { exportMarkdown, fullExport, checkEnvelope, applyHandoff } from './handoff.js'
 import { parseCSV, parseDate, csvToTransactions, splitNew } from './csv.js'
 import { riyadhToday, accountValue, installmentState, debtSummary, forecastEvents, projectDividends } from './calc.js'
 import { computeTrips } from './trips.js'
@@ -598,8 +598,10 @@ app.get('/api/summary', async (req, res) => {
 })
 
 app.get('/api/forecast', async (req, res) => {
-  const s = await computeSummary()
-  const months = Math.min(36, Math.max(1, Number(req.query.months) || 12))
+  res.json(await forecastData(await computeSummary(), Math.min(36, Math.max(1, Number(req.query.months) || 12))))
+})
+
+async function forecastData(s, months = 12) {
   const today = riyadhToday()
   const tickers = [...new Set(s.holdings.map(h => h.ticker))]
   const history = Object.fromEntries(await Promise.all(tickers.map(async t => [t, await fetchDividends(t)])))
@@ -608,7 +610,7 @@ app.get('/api/forecast', async (req, res) => {
     ...projectDividends({ today, holdings: s.holdings, history, months })
   ].sort((a, b) => a.date.localeCompare(b.date))
   // Two layers: `cash` is the bank (current accounts) that pays the bills; savings can top it up.
-  res.json({
+  return {
     start: {
       cash: s.cashTotal - s.physicalTotal, physical: s.physicalTotal, savings: s.savingsTotal,
       investments: s.investmentTotal, gross: s.gross, net: s.netWorth
@@ -616,7 +618,15 @@ app.get('/api/forecast', async (req, res) => {
     events,
     undated: s.pending.filter(p => p.status !== 'done' && !p.date && (p.kind || 'cash') === 'cash')
       .map(p => ({ id: p.id, label: p.label, amount: p.amount, status: p.status }))
-  })
+  }
+}
+
+// Everything, read-only, for an AI agent to analyse (see fullExport in handoff.js).
+app.get('/api/export/full', async (req, res) => {
+  const today = riyadhToday()
+  const summary = await computeSummary()
+  const forecast = await forecastData(summary)
+  res.attachment(`networth-full-${today}.json`).json(fullExport({ today, summary, forecast }))
 })
 
 // ── Trips ──

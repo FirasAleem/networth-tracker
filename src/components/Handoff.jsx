@@ -90,9 +90,15 @@ export default function Handoff({ demo, onApplied }) {
 
           <section className="space-y-2">
             <p className="text-sm text-slate-400">1. Give an AI this file with your new statements, screenshots or exports.</p>
-            <a href="/api/handoff/export" download className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-dark-700 hover:bg-dark-600 text-sm text-white">
-              <Download size={16} /> Export for AI
-            </a>
+            <div className="flex flex-wrap items-center gap-2">
+              <a href="/api/handoff/export" download className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-dark-700 hover:bg-dark-600 text-sm text-white">
+                <Download size={16} /> Export for AI
+              </a>
+              <a href="/api/export/full" download className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm text-slate-300 hover:text-white hover:bg-dark-700">
+                <Download size={16} /> Full export
+              </a>
+            </div>
+            <p className="text-xs text-slate-500">The full export is everything (daily history, computed figures, the forecast) as JSON, for an AI agent to read. It can't be loaded back in.</p>
           </section>
 
           <section className="space-y-2">

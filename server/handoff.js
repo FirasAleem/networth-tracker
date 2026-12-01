@@ -37,6 +37,29 @@ export function exportMarkdown(today) {
     .replace('{{data}}', () => data)
 }
 
+// The full export: every table (daily snapshots included, paired-browser tokens never), every column,
+// plus the computed summary and forecast, and the field rules from handoff.md. Read-only: changes go
+// through the handoff format above.
+export function fullExport({ today, summary, forecast }) {
+  const tables = all("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name != 'devices' ORDER BY name").map(r => r.name)
+  const md = fs.readFileSync(new URL('./handoff.md', import.meta.url), 'utf8')
+  return {
+    format: 'networth-full-export',
+    version: 1,
+    exported: today,
+    about: 'Everything in a personal net worth tracker: every table, including daily net-worth snapshots ' +
+      '(snapshots.total is net worth that day; breakdown is JSON), the computed summary (gross = net worth; ' +
+      'afterPending, netWorth = after debts, afterEverything; cards with used = limit − available) and the ' +
+      '12-month forecast. Amounts are SAR unless a currency is named. Read-only: to change data, use the ' +
+      'handoff format from the app\'s "Export for AI".',
+    rules: md.slice(md.indexOf('## Rules'), md.indexOf('## Tables')).trim(),
+    schema: Object.fromEntries(tables.map(t => [t, columns(t).map(c => ({ name: c.name, type: c.type, ...(c.pk ? { id: true } : {}) }))])),
+    summary,
+    forecast,
+    tables: Object.fromEntries(tables.map(t => [t, all(`SELECT * FROM ${t}`)]))
+  }
+}
+
 // One value for one column → what gets stored, or a thrown reason.
 function value(table, col, v) {
   if (v === undefined) throw new Error(`${col.name}: missing value`)
