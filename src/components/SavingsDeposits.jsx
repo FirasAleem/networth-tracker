@@ -109,14 +109,6 @@ function SavingsBody({ row, usd }) {
         <Cur usd={usd} />
         <span className={`text-2xl font-semibold ${notMine ? 'text-slate-400' : 'text-white'}`}>{fmtMoney(row.amount)}</span>
       </div>
-      {!notMine && row.pending > 0 && (
-        <div className="mt-1 text-xs text-slate-500"><Amt value={row.effective} usd={usd} /> yours · <Amt value={row.pending} usd={usd} /> held for others</div>
-      )}
-      <Detail parts={[
-        row.profit_rate != null && `${row.profit_rate}% p.a.`,
-        row.monthlyProfit != null && <>≈ <Amt value={row.monthlyProfit} usd={usd} />/mo{row.profit_rate == null && ' expected'}</>,
-        row.reward_monthly > 0 && <>+ <Amt value={row.reward_monthly} usd={usd} /> rewards</>
-      ]} />
       {notMine && <CountsLine value={row.effective} usd={usd} />}
     </>
   )
@@ -390,7 +382,7 @@ export default function SavingsDeposits({ summary, onUpdate }) {
             const usd = row.currency === 'USD'
             return (
               <div key={row.id} className="p-4 bg-dark-700/70 rounded-xl">
-                <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 mb-2">
+                <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 mb-1">
                   <span className="min-w-0 grow basis-36 text-sm text-slate-300 truncate">{row.name}</span>
                   <div className="ml-auto flex items-center gap-1 shrink-0">
                     {row.profit_only ? (
