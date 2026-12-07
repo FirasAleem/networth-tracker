@@ -57,13 +57,12 @@ function Stat({ label, value, hint, tone = 'text-white', sign }) {
   )
 }
 
-export default function Trips({ onUpdate, initialTrip }) {
+// The open trip lives in the URL (App's route), so back and refresh keep it.
+export default function Trips({ onUpdate, tripId: openId, onOpenTrip: setOpenId }) {
   const [data, setData] = useState(null)
-  const [openId, setOpenId] = useState(initialTrip || null)
 
   const load = useCallback(() => fetch('/api/trips').then(r => r.json()).then(setData).catch(() => {}), [])
   useEffect(() => { load() }, [load])
-  useEffect(() => { if (initialTrip) setOpenId(initialTrip) }, [initialTrip])
 
   async function update(id, patch) {
     const err = await send('PUT', `/api/trip-items/${encodeURIComponent(id)}`, patch)

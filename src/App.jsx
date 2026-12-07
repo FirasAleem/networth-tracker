@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import { FlaskConical } from 'lucide-react'
 import NetWorthHeader from './components/NetWorthHeader'
 import PieBreakdown from './components/PieBreakdown'
@@ -30,13 +30,30 @@ function setDemo(on) {
   window.location.reload()
 }
 
+// Where you are lives in the URL hash (#tab=transactions&sub=trips&trip=…, &holding=3), so the
+// browser's back and forward step through it and a refresh lands on the same view.
+const readRoute = () => Object.fromEntries(new URLSearchParams(window.location.hash.slice(1)))
+function go(patch) {
+  const next = { ...readRoute(), ...patch }
+  for (const k of Object.keys(next)) if (next[k] == null || next[k] === '') delete next[k]
+  window.location.hash = new URLSearchParams(next).toString()
+}
+
 export default function App() {
-  const [tab, setTab] = useState('dashboard')
+  const [route, setRoute] = useState(readRoute)
   const [summary, setSummary] = useState(null)
-  const [selected, setSelected] = useState(null)
   const [loading, setLoading] = useState(true)
-  const [sub, setSub] = useState('ledger') // Transactions: ledger | trips
-  const [trip, setTrip] = useState(null) // trip to open when jumping in from the dashboard
+  const openedHolding = useRef(false) // opened by a click here, so closing can just go back
+  useEffect(() => {
+    const onHash = () => setRoute(readRoute())
+    window.addEventListener('hashchange', onHash)
+    return () => window.removeEventListener('hashchange', onHash)
+  }, [])
+  const tab = TABS.some(t => t.id === route.tab) ? route.tab : 'dashboard'
+  const sub = route.sub === 'trips' ? 'trips' : 'ledger' // Transactions: ledger | trips
+  const selected = route.holding ? summary?.holdings.find(h => String(h.id) === route.holding) : null
+  const selectHolding = h => { openedHolding.current = true; go({ holding: h.id }) }
+  const closeHolding = () => (openedHolding.current ? window.history.back() : go({ holding: null }), (openedHolding.current = false))
   const guest = !!summary?.guest // someone else on the tailnet: always the read-only sample
   const demo = demoOn() || guest
 
@@ -58,7 +75,7 @@ export default function App() {
     return () => clearInterval(interval)
   }, [fetchSummary])
 
-  const open = id => { setTab(id); window.scrollTo({ top: 0 }) }
+  const open = id => { go({ tab: id === 'dashboard' ? null : id, sub: null, trip: null, holding: null }); window.scrollTo({ top: 0 }) }
 
   if (loading) {
     return (
@@ -127,7 +144,7 @@ export default function App() {
               </div>
             </div>
             <PendingCard summary={summary} onOpen={() => open('debts')} />
-            <DashboardHoldings summary={summary} onSelect={setSelected} />
+            <DashboardHoldings summary={summary} onSelect={selectHolding} />
             <CashAccounts summary={summary} onUpdate={fetchSummary} />
             <SavingsDeposits summary={summary} onUpdate={fetchSummary} />
           </div>
@@ -141,7 +158,7 @@ export default function App() {
 
         {tab === 'holdings' && (
           <div className="animate-fade-in">
-            <Holdings summary={summary} onUpdate={fetchSummary} onSelect={setSelected} />
+            <Holdings summary={summary} onUpdate={fetchSummary} onSelect={selectHolding} />
           </div>
         )}
 
@@ -151,7 +168,7 @@ export default function App() {
               {SUBTABS.map(([id, label]) => (
                 <button
                   key={id}
-                  onClick={() => { setTrip(null); setSub(id) }}
+                  onClick={() => go({ sub: id === 'ledger' ? null : id, trip: null })}
                   aria-pressed={sub === id}
                   className={`px-4 py-1.5 rounded-lg text-sm font-medium transition-colors ${
                     sub === id ? 'bg-dark-600 text-white' : 'text-slate-400 hover:text-white'
@@ -161,7 +178,7 @@ export default function App() {
                 </button>
               ))}
             </div>
-            {sub === 'trips' ? <Trips initialTrip={trip} onUpdate={fetchSummary} /> : <Transactions />}
+            {sub === 'trips' ? <Trips tripId={route.trip || null} onOpenTrip={id => go({ trip: id })} onUpdate={fetchSummary} /> : <Transactions />}
           </div>
         )}
       </div>
@@ -170,7 +187,7 @@ export default function App() {
         <HoldingDetail
           holding={selected}
           usdToSar={summary?.usdToSar}
-          onClose={() => setSelected(null)}
+          onClose={closeHolding}
           onUpdate={fetchSummary}
         />
       )}

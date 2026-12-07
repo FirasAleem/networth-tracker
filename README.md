@@ -167,6 +167,9 @@ CSVs in `seed/`, then reset the DB (see above) to re-seed.
 
 ## Using the app
 
+Where you are (tab, Ledger or Trips, the open trip, an open holding) is kept in the URL, so
+back and forward work, a refresh stays put, and any view can be bookmarked.
+
 - **Dashboard**: the headline is **net worth**: bank + physical cash + savings/deposits
   + investments, with no debts subtracted. Beside it: **after pending** (once the
   confirmed pending items go through), **after debts** (after pending, minus
