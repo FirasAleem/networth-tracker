@@ -20,8 +20,9 @@ Local invariants:
   needs to know how to fill it.
 - Cards: used = limit − available already includes installment plans; never subtract plans on top.
   A refund due onto a card is a `card_credit` pending item: never bank cash, never in the forecast.
-- To see a UI change with real data, run `scripts/shot.sh <views>` on the server (screenshots go
-  to /tmp/nw-shots; they hold real figures, so never commit or publish them).
+- To see a UI change with real data, run `scripts/shot.sh <views> [--mobile|--ipad|--mac]` on the server
+  (iPhone Pro Max, iPad Pro, MacBook sizes; screenshots go to /tmp/nw-shots; they hold real figures,
+  so never commit or publish them). Check all three sizes for layout work.
 - Demo mode serves `server/demo-data.js` from memory; keep it synthetic.
 - One-off private imports live in `data/import-*/` (excluded from both repos). Stop the app
   before writing the DB; sql.js would overwrite changes made under it.

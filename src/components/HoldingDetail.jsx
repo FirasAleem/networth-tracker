@@ -329,12 +329,12 @@ export default function HoldingDetail({ holding, usdToSar = 3.75, onClose, onUpd
                 </defs>
                 <XAxis
                   dataKey="date" axisLine={false} tickLine={false} minTickGap={40}
-                  tick={{ fontSize: 11, fill: '#64748b' }}
+                  tick={{ fontSize: 11, fill: '#7c8799' }}
                   tickFormatter={d => new Date(d).toLocaleDateString('en-SA', { month: 'short', year: '2-digit' })}
                 />
                 <YAxis
                   axisLine={false} tickLine={false} width={48}
-                  tick={{ fontSize: 11, fill: '#64748b' }}
+                  tick={{ fontSize: 11, fill: '#7c8799' }}
                   domain={['auto', 'auto']}
                   tickFormatter={v => v >= 1000 ? `${(v / 1000).toFixed(0)}k` : v.toFixed(0)}
                 />

@@ -1,8 +1,8 @@
-import { useState, useRef, useEffect } from 'react'
-import { Plus, Trash2, X, Check, Pencil } from 'lucide-react'
-import RiyalSymbol from './RiyalSymbol'
+import { useState } from 'react'
+import { Trash2, Check } from 'lucide-react'
+import Sar from './Sar'
 import Section from './Section'
-import { fmtMoney } from '../lib/format'
+import { Row, Pill, AddButton, dots } from './ui'
 import { today, fmtDate } from '../lib/dates'
 import { send } from '../lib/api'
 
@@ -23,16 +23,11 @@ function Field({ label, className = '', children }) {
   )
 }
 
-// Inline SAR amount for the small muted lines (never breaks between glyph and number).
-function Sar({ value }) {
-  return <span className="whitespace-nowrap"><RiyalSymbol size={10} />{' '}{fmtMoney(value)}</span>
-}
-
 export default function Installments({ summary, onUpdate }) {
   const [form, setForm] = useState(null) // null = closed; else the add/edit form (id set when editing)
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
-  const formRef = useRef(null)
+  const [openId, setOpenId] = useState(null)
 
   const plans = summary?.installments || []
   const owed = summary?.installmentsTotal || 0
@@ -45,11 +40,6 @@ export default function Installments({ summary, onUpdate }) {
   const pct = Number(form?.monthly_pct)
   const valid = total > 0 && Number.isInteger(count) && count >= 1 && (!balloon || (pct > 0 && pct * count < 100))
   const per = valid ? (balloon ? total * pct / 100 : total / count) : null
-
-  // A pencil on a plan far below the form should still bring the form into view.
-  useEffect(() => {
-    if (form?.id) formRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
-  }, [form?.id])
 
   const set = patch => setForm(f => ({ ...f, ...patch }))
 
@@ -96,24 +86,8 @@ export default function Installments({ summary, onUpdate }) {
   }
 
   const cards = summary?.cards || []
-  return (
-    <Section
-      id="installments"
-      title="Installments"
-      summary={owed > 0 ? <><Sar value={owed} /> <span className="font-normal text-slate-400">left</span></> : null}
-      actions={
-        <button
-          onClick={() => (form ? setForm(null) : openForm({ ...EMPTY }))}
-          className="shrink-0 flex items-center gap-1 text-xs text-accent hover:text-accent-light transition-colors"
-        >
-          {form ? <X size={14} /> : <Plus size={14} />}
-          {form ? 'Cancel' : 'Add'}
-        </button>
-      }
-    >
-
-      {form && (
-        <form ref={formRef} onSubmit={handleSubmit} className="mb-4 p-4 bg-dark-700 rounded-lg space-y-3 scroll-mt-4 animate-fade-in">
+  const formEl = form && (
+        <form onSubmit={handleSubmit} className="p-4 bg-dark-700 rounded-xl space-y-3 animate-fade-in">
           <div role="group" aria-label="Plan type" className="flex flex-col sm:flex-row gap-1 p-1 bg-dark-600 rounded-lg sm:w-fit">
             {KINDS.map(([kind, label]) => (
               <button
@@ -198,112 +172,106 @@ export default function Installments({ summary, onUpdate }) {
             </Field>
           </div>
 
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
             <button
               type="submit"
               disabled={saving}
-              className="flex items-center justify-center gap-2 px-4 py-2 bg-accent hover:bg-accent-light text-white rounded-lg text-sm font-medium transition-colors disabled:opacity-50"
+              className="inline-flex items-center gap-2 h-9 px-4 bg-accent hover:bg-accent-light text-white rounded-full text-[13px] font-medium transition-colors disabled:opacity-50"
             >
               <Check size={14} />
               {form.id ? 'Save' : 'Add'}
             </button>
+            <button type="button" onClick={() => setForm(null)} className="h-9 px-3 text-[13px] text-slate-400 hover:text-white">Cancel</button>
             {per != null && (
               <span className="text-xs text-slate-400">
                 {!balloon && 'Per installment '}<Sar value={per} /> × {count}
                 {balloon && <>, then <Sar value={total - per * count} /> balloon</>}
               </span>
             )}
-            {error && <p role="alert" className="text-xs text-loss">{error}</p>}
+            {form.id && <button type="button" onClick={() => handleDelete(form)} className="ml-auto inline-flex items-center gap-1.5 h-9 px-3 text-[13px] text-slate-400 hover:text-loss"><Trash2 size={13} />Delete</button>}
+            {error && <p role="alert" className="w-full text-xs text-loss">{error}</p>}
           </div>
         </form>
-      )}
+  )
+  const toForm = plan => ({
+    id: plan.id,
+    kind: plan.monthly_pct != null ? 'balloon' : 'equal',
+    name: plan.name,
+    total: plan.total,
+    monthly_pct: plan.monthly_pct ?? '',
+    count: plan.count,
+    paid: plan.paid,
+    first_due: plan.first_due || ''
+  })
 
-      {plans.length === 0 ? (
-        <p className="text-slate-500 text-sm">No installment plans yet.</p>
-      ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {plans.map(plan => {
-            const isBalloon = plan.balloon != null
-            const balloonNext = isBalloon && plan.paid === plan.count // only the balloon payment is left
-            return (
-              <div
-                key={plan.id}
-                className={`p-4 bg-dark-700 rounded-xl border border-dark-500 hover:border-dark-400 transition-colors ${plan.paidOff ? 'opacity-60' : ''}`}
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <div className="min-w-0 flex items-center gap-2">
-                    <span className="text-sm text-slate-300 truncate">{plan.name}</span>
-                    {cards.find(c => c.id === plan.card_id) && <span className="shrink-0 text-xs text-slate-500">on {cards.find(c => c.id === plan.card_id).name}</span>}
-                    {plan.paidOff && (
-                      <span className="shrink-0 text-[10px] px-1.5 py-0.5 rounded bg-gain/10 text-gain font-medium">
-                        Paid off
-                      </span>
-                    )}
+  return (
+    <Section
+      id="installments"
+      title="Installments"
+      summary={owed > 0 ? <><Sar value={owed} /> <span className="font-normal text-slate-400">left</span></> : null}
+    >
+      {plans.length === 0 && !form && <p className="text-slate-500 text-sm">No installment plans yet.</p>}
+      <div className="divide-y divide-dark-600">
+        {plans.map(plan => {
+          const isBalloon = plan.balloon != null
+          const balloonNext = isBalloon && plan.paid === plan.count // only the balloon payment is left
+          const card = cards.find(c => c.id === plan.card_id)
+          const open = openId === plan.id
+          return (
+            <Row
+              key={plan.id}
+              dim={plan.paidOff}
+              title={plan.name}
+              subtitle={dots([
+                card && `On ${card.name}`,
+                plan.paidOff ? 'Paid off' : plan.nextDue && <>{balloonNext ? 'Balloon' : 'Next'} {dueDate(plan.nextDue)}{plan.nextAmount != null && <>, <Sar value={plan.nextAmount} /></>}</>
+              ])}
+              value={<Sar value={plan.remaining} />}
+              valueSub="left"
+              open={open}
+              onToggle={() => { setOpenId(open ? null : plan.id); setForm(null) }}
+              below={
+                <div aria-hidden className="mt-3 flex gap-1">
+                  {Array.from({ length: plan.payments ?? plan.count }, (_, i) => (
+                    <span key={i} className={`h-1.5 rounded-full ${isBalloon && i === plan.count ? 'flex-[2.5]' : 'flex-1'} ${i < plan.paid ? 'bg-accent-light' : 'bg-dark-500'}`} />
+                  ))}
+                </div>
+              }
+            >
+              {form?.id === plan.id ? formEl : (
+                <div className="space-y-3">
+                  <p className="text-[13px] text-slate-400">
+                    <Sar value={plan.perInstallment} /> × {plan.count}
+                    {isBalloon && <> + <Sar value={plan.balloon} /> balloon</>}
+                    {' · '}{plan.paid} of {plan.payments ?? plan.count} paid
+                  </p>
+                  {/* Tap a payment to tick up to it, or tap a paid one to undo back to it. */}
+                  <div role="group" aria-label={`${plan.name} payments`} className="flex flex-wrap gap-1.5">
+                    {Array.from({ length: plan.payments ?? plan.count }, (_, i) => {
+                      const paid = i < plan.paid
+                      const last = isBalloon && i === plan.count // the balloon is the final payment
+                      return (
+                        <button
+                          key={i}
+                          onClick={() => setPaid(plan, i)}
+                          aria-label={last ? `Mark balloon payment ${paid ? 'unpaid' : 'paid'}` : `Mark installment ${i + 1} ${paid ? 'unpaid' : 'paid'}`}
+                          className={`h-8 rounded-full text-xs tabular-nums transition-colors ${last ? 'px-3' : 'w-8'} ${
+                            paid ? 'bg-accent text-white' : 'bg-dark-600 text-slate-400 hover:bg-dark-500'
+                          }`}
+                        >
+                          {last ? 'Balloon' : i + 1}
+                        </button>
+                      )
+                    })}
                   </div>
-                  <div className="flex items-center gap-1 shrink-0">
-                    <button
-                      onClick={() => openForm({
-                        id: plan.id,
-                        kind: plan.monthly_pct != null ? 'balloon' : 'equal',
-                        name: plan.name,
-                        total: plan.total,
-                        monthly_pct: plan.monthly_pct ?? '',
-                        count: plan.count,
-                        paid: plan.paid,
-                        first_due: plan.first_due || ''
-                      })}
-                      aria-label={`Edit ${plan.name}`}
-                      className="p-1.5 text-slate-500 hover:text-accent transition-colors"
-                    >
-                      <Pencil size={13} />
-                    </button>
-                    <button
-                      onClick={() => handleDelete(plan)}
-                      aria-label={`Delete ${plan.name}`}
-                      className="p-1.5 text-slate-500 hover:text-loss transition-colors"
-                    >
-                      <Trash2 size={13} />
-                    </button>
-                  </div>
+                  <Pill onClick={() => openForm(toForm(plan))}>Edit plan</Pill>
                 </div>
-                <div className="text-xs text-slate-500">
-                  <Sar value={plan.perInstallment} /> × {plan.count}
-                  {isBalloon && <> + <Sar value={plan.balloon} /> balloon</>}
-                </div>
-
-                <div className="mt-3 flex items-center gap-2">
-                  <RiyalSymbol size={18} className="text-slate-500" />
-                  <span className="text-2xl font-semibold text-white">{fmtMoney(plan.remaining)}</span>
-                  <span className="text-xs text-slate-500">remaining</span>
-                </div>
-                {plan.nextDue && (
-                  <div className="mt-1 text-xs text-slate-400">
-                    {balloonNext ? 'balloon due' : 'next due'} {dueDate(plan.nextDue)}
-                    {plan.nextAmount != null && <> · <Sar value={plan.nextAmount} /></>}
-                  </div>
-                )}
-
-                <div role="group" aria-label={`${plan.name} installments`} className="mt-3 flex flex-wrap gap-1.5">
-                  {Array.from({ length: plan.payments ?? plan.count }, (_, i) => {
-                    const paid = i < plan.paid
-                    const last = isBalloon && i === plan.count // the balloon is the final payment
-                    return (
-                      <button
-                        key={i}
-                        onClick={() => setPaid(plan, i)}
-                        aria-label={last ? `Mark balloon payment ${paid ? 'unpaid' : 'paid'}` : `Mark installment ${i + 1} ${paid ? 'unpaid' : 'paid'}`}
-                        className={`h-5 rounded-full border transition-colors ${last ? 'w-9' : 'w-5'} ${
-                          paid ? 'bg-accent border-accent' : 'border-slate-600 hover:border-accent'
-                        }`}
-                      />
-                    )
-                  })}
-                </div>
-              </div>
-            )
-          })}
-        </div>
-      )}
+              )}
+            </Row>
+          )
+        })}
+      </div>
+      {form && !form.id ? <div className="mt-3">{formEl}</div> : <AddButton onClick={() => { setOpenId(null); openForm({ ...EMPTY }) }}>Add a plan</AddButton>}
     </Section>
   )
 }

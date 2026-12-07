@@ -79,13 +79,15 @@ export default function HistoryChart({ account = 'all', title = 'Balance History
       </div>
 
       {/* Range selector */}
-      <div className="flex flex-wrap gap-1 mb-4">
+      {/* One line at every width: a segmented control that shares the width out on phones. */}
+      <div role="group" aria-label="Range" className="flex gap-0.5 p-0.5 mb-4 rounded-lg bg-dark-700/70 sm:w-fit">
         {RANGES.map(r => (
           <button
             key={r.key}
             onClick={() => setRange(r.key)}
-            className={`px-2.5 py-1 rounded-md text-xs font-medium transition-colors ${
-              range === r.key ? 'bg-accent text-white' : 'text-slate-400 hover:text-white hover:bg-dark-600'
+            aria-pressed={range === r.key}
+            className={`flex-1 sm:flex-none min-w-0 px-0 sm:px-2.5 h-7 rounded-md text-xs font-medium transition-colors ${
+              range === r.key ? 'bg-dark-500 text-white shadow-sm' : 'text-slate-400 hover:text-white'
             }`}
           >
             {r.key}
@@ -112,7 +114,7 @@ export default function HistoryChart({ account = 'all', title = 'Balance History
                 dataKey="date"
                 axisLine={false}
                 tickLine={false}
-                tick={{ fontSize: 11, fill: '#64748b' }}
+                tick={{ fontSize: 11, fill: '#7c8799' }}
                 minTickGap={40}
                 tickFormatter={d => {
                   const dt = new Date(d)
@@ -122,7 +124,7 @@ export default function HistoryChart({ account = 'all', title = 'Balance History
               <YAxis
                 axisLine={false}
                 tickLine={false}
-                tick={{ fontSize: 11, fill: '#64748b' }}
+                tick={{ fontSize: 11, fill: '#7c8799' }}
                 tickFormatter={v => `${(v / 1000).toFixed(0)}k`}
                 width={45}
               />

@@ -42,7 +42,7 @@ export default function CashAccounts({ summary, onUpdate }) {
       <div className="flex items-center justify-between mb-4">
         <h3 className="text-sm font-medium text-slate-400 uppercase tracking-wider">Cash & Bank</h3>
         <button onClick={() => setForm(form ? null : { name: '', amount: '', pending: '', type: 'bank', currency: 'SAR' })}
-          className="flex items-center gap-1 text-xs text-accent hover:text-accent-light transition-colors">
+          className="flex items-center gap-1 text-xs text-accent-light hover:text-white transition-colors">
           {form && !form.id ? <X size={14} /> : <Plus size={14} />}
           {form && !form.id ? 'Cancel' : 'Add account'}
         </button>
@@ -68,12 +68,12 @@ export default function CashAccounts({ summary, onUpdate }) {
         </form>
       )}
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         {accounts.map(a => {
           const usd = a.currency === 'USD'
           const money = v => (usd ? `$${fmtMoney(v)}` : <Sar value={v} size={8} />)
           return (
-            <div key={a.id} className="p-4 bg-dark-700 rounded-xl border border-dark-500 hover:border-dark-400 transition-colors">
+            <div key={a.id} className="p-4 bg-dark-700/70 rounded-xl">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-sm text-slate-300 truncate">{a.name}</span>
                 <button onClick={() => setForm({ ...a, pending: a.pending || '' })} aria-label={`Edit ${a.name}`} className="p-1.5 -mr-1.5 text-slate-500 hover:text-accent"><Pencil size={13} /></button>

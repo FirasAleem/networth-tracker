@@ -145,8 +145,10 @@ export default function App() {
             </div>
             <PendingCard summary={summary} onOpen={() => open('debts')} />
             <DashboardHoldings summary={summary} onSelect={selectHolding} />
-            <CashAccounts summary={summary} onUpdate={fetchSummary} />
-            <SavingsDeposits summary={summary} onUpdate={fetchSummary} />
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+              <CashAccounts summary={summary} onUpdate={fetchSummary} />
+              <SavingsDeposits summary={summary} onUpdate={fetchSummary} />
+            </div>
           </div>
         )}
 

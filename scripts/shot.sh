@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Screenshot the running app as its owner (see scripts/shot.cjs). Run on the server from the repo:
-#   scripts/shot.sh dashboard debts:open [--mobile]      → /tmp/nw-shots/*.png
+#   scripts/shot.sh dashboard debts debts:open [--mobile|--ipad|--mac]   → /tmp/nw-shots/*.png
 # Needs the official Playwright image and, once, playwright-core in ~/.cache/nw-shot:
 #   docker run --rm --user 1000 -e HOME=/tmp -v ~/.cache/nw-shot:/t -w /t mcr.microsoft.com/playwright:v1.64.0-noble npm i playwright-core@1.64.0
 set -euo pipefail
