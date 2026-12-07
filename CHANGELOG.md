@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-07
+
+- The current view lives in the URL: back and forward work, a refresh stays put, views can be bookmarked.
+
 ## 2026-12-01
 
 - Full export for AI agents: every table, the computed summary and the forecast as one JSON file.
