@@ -7,7 +7,7 @@ const read = (key, fallback) => {
 
 // A card whose body folds away. Folded, the header still shows `summary` (e.g. what's left to pay).
 // Open or closed is remembered per section on this device.
-export default function Section({ id, title, summary, actions, defaultOpen = true, children }) {
+export default function Section({ id, title, summary, defaultOpen = true, children }) {
   const key = `nw_open_${id}`
   const [open, setOpen] = useState(() => read(key, defaultOpen))
   const toggle = () => {
@@ -18,13 +18,12 @@ export default function Section({ id, title, summary, actions, defaultOpen = tru
 
   return (
     <div className="glass rounded-2xl">
-      <div className="flex items-center gap-3 px-5 sm:px-6 py-4">
+      <div className="flex items-center px-5 sm:px-6 py-4">
         <button onClick={toggle} aria-expanded={open} className="flex-1 min-w-0 flex items-center gap-2.5 text-left">
           <ChevronDown size={16} className={`shrink-0 text-slate-500 transition-transform ${open ? '' : '-rotate-90'}`} />
           <h3 className="text-sm font-medium text-slate-300 uppercase tracking-wider truncate">{title}</h3>
           {summary != null && <span className="ml-auto pl-2 text-sm font-semibold text-white whitespace-nowrap">{summary}</span>}
         </button>
-        {open && actions}
       </div>
       {open && <div className="px-5 sm:px-6 pb-5 sm:pb-6">{children}</div>}
     </div>

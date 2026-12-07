@@ -46,7 +46,7 @@ export default function CopyToNotes({ summary }) {
             <p className="text-xs text-slate-500 uppercase tracking-wider">Copy to Notes</p>
             <button
               onClick={handleCopy}
-              className={`text-xs font-medium ${copied ? 'text-gain' : 'text-accent hover:text-accent-light'}`}
+              className={`text-xs font-medium ${copied ? 'text-gain' : 'text-accent-light hover:text-white'}`}
             >
               {copied ? 'Copied!' : 'Copy'}
             </button>

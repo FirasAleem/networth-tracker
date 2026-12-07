@@ -2,6 +2,13 @@
 
 ## 2026-12-07
 
+- Calmer screens, following Apple's design guidelines: every list row is a name, one short line and
+  the amount; notes and actions (Edit, Mark received, It arrived) open on tap, and Delete moved
+  into the edit forms. No badge for the normal state, nothing shown just to say "none". The
+  forecast leads with two figures and one sentence, charts the two cash layers (net worth lines
+  on tap) and lists the next few events by month. Installments show a segmented progress bar.
+  Debts and the dashboard go two columns on iPad and Mac. Secondary text and links meet the
+  4.5:1 contrast minimum; keyboard focus is visible. Free shares say "Free" instead of ∞%.
 - The current view lives in the URL: back and forward work, a refresh stays put, views can be bookmarked.
 
 ## 2026-12-01

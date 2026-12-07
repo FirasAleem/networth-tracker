@@ -114,9 +114,8 @@ function SavingsBody({ row, usd }) {
       )}
       <Detail parts={[
         row.profit_rate != null && `${row.profit_rate}% p.a.`,
-        row.payout && `paid ${row.payout}`,
         row.monthlyProfit != null && <>≈ <Amt value={row.monthlyProfit} usd={usd} />/mo{row.profit_rate == null && ' expected'}</>,
-        row.reward_monthly > 0 && <>+ <Amt value={row.reward_monthly} usd={usd} />/mo rewards</>
+        row.reward_monthly > 0 && <>+ <Amt value={row.reward_monthly} usd={usd} /> rewards</>
       ]} />
       {notMine && <CountsLine value={row.effective} usd={usd} />}
     </>
@@ -221,7 +220,7 @@ export default function SavingsDeposits({ summary, onUpdate }) {
         <h3 className="text-sm font-medium text-slate-400 uppercase tracking-wider">Savings & Deposits</h3>
         <button
           onClick={() => (form ? setForm(null) : openForm({ ...EMPTY }))}
-          className="flex items-center gap-1 text-xs text-accent hover:text-accent-light transition-colors"
+          className="flex items-center gap-1 text-xs text-accent-light hover:text-white transition-colors"
         >
           {form ? <X size={14} /> : <Plus size={14} />}
           {form ? 'Cancel' : 'Add'}
@@ -376,7 +375,9 @@ export default function SavingsDeposits({ summary, onUpdate }) {
               <Check size={14} />
               {form.id ? 'Save' : 'Add'}
             </button>
-            {error && <p role="alert" className="text-xs text-loss">{error}</p>}
+            <button type="button" onClick={() => setForm(null)} className="px-3 py-2 text-sm text-slate-400 hover:text-white">Cancel</button>
+            {form.id && <button type="button" onClick={() => handleDelete(form)} className="ml-auto inline-flex items-center gap-1.5 px-3 py-2 text-sm text-slate-400 hover:text-loss"><Trash2 size={13} />Delete</button>}
+            {error && <p role="alert" className="w-full text-xs text-loss">{error}</p>}
           </div>
         </form>
       )}
@@ -384,11 +385,11 @@ export default function SavingsDeposits({ summary, onUpdate }) {
       {rows.length === 0 ? (
         <p className="text-slate-500 text-sm">No savings or deposits yet.</p>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           {rows.map(row => {
             const usd = row.currency === 'USD'
             return (
-              <div key={row.id} className="p-4 bg-dark-700 rounded-xl border border-dark-500 hover:border-dark-400 transition-colors">
+              <div key={row.id} className="p-4 bg-dark-700/70 rounded-xl">
                 <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 mb-2">
                   <span className="min-w-0 grow basis-36 text-sm text-slate-300 truncate">{row.name}</span>
                   <div className="ml-auto flex items-center gap-1 shrink-0">
@@ -401,13 +402,6 @@ export default function SavingsDeposits({ summary, onUpdate }) {
                       className="p-1.5 text-slate-500 hover:text-accent transition-colors"
                     >
                       <Pencil size={13} />
-                    </button>
-                    <button
-                      onClick={() => handleDelete(row)}
-                      aria-label={`Delete ${row.name}`}
-                      className="p-1.5 text-slate-500 hover:text-loss transition-colors"
-                    >
-                      <Trash2 size={13} />
                     </button>
                   </div>
                 </div>

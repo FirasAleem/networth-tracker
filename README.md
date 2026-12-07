@@ -197,7 +197,7 @@ back and forward work, a refresh stays put, and any view can be bookmarked.
   update every 60s. Pick currency (USD auto-converts to SAR). An account holding
   both Tadawul and US stocks splits into Saudi market / US market sections (the US one totalled
   in dollars with riyals in brackets). Free shares (cost 0)
-  show a **FREE** badge and **∞%** return.
+  show **Free** where the return would be.
 - **Cash & Bank**: the pencil edits a balance and any amount in it **held for others**,
   which stays out of your totals (savings accounts have the same field).
 - **Savings & Deposits** — accounts that earn a profit. Type it in: usually a
@@ -220,7 +220,9 @@ back and forward work, a refresh stays put, and any view can be bookmarked.
   the trip that no item explains yet; tick a card transaction (optionally with a partial
   share) to move it into its category. The total never changes. Every edit can be
   reset. Export a trip as CSV or JSON.
-- **Debts**: each person you owe is a section that folds down to the amount. A creditor
+- **Debts**: every list (cards, pending, installments, a person's items) shows each row as a name,
+  one short line and the amount; tap a row for its notes and actions (Edit, Mark received, It
+  arrived), and delete from inside the edit form. Each person you owe is a section that folds down to the amount. A creditor
   with two ways to settle (e.g. a carried balance in EUR or its original USD) shows both;
   only the chosen one counts, valued at the live EUR/USD (or your bank's rate), with the
   rate at which they'd cost the same. **Cards**: each card's limit and latest available
@@ -235,7 +237,8 @@ back and forward work, a refresh stays put, and any view can be bookmarked.
   (with a rate: rate × days / 360 on the balance so far, so it compounds; plus any monthly
   rewards set on the account) and dividends. It says when the bank dips below zero and how
   much would need moving in from savings, and warns only if bank and savings together run
-  short. Items with no date are listed apart instead of being placed on today. Dividends repeat last year's
+  short. The chart shows the two cash layers; tap Net worth or After debts to add those lines.
+  The next few events are listed by month (Show all for the rest). Items with no date are listed apart instead of being placed on today. Dividends repeat last year's
   ex-dates (from Yahoo) at the latest rate per share, paid 10 days after the
   ex-date; once a dividend goes ex it shows as confirmed. A holding's **extra
   dividend shares** counts dividends you receive on shares you don't own.
@@ -245,8 +248,8 @@ back and forward work, a refresh stays put, and any view can be bookmarked.
 - **Installments** (on the Debts tab) — a credit-card purchase, by default a **balloon** plan like
   the SNB Smart Payment Plan (5% of the purchase a month for 12 months, or 3 or
   6, at 0%, then the rest as one balloon payment the month after; the balloon is
-  the last dot you tick), or split into N equal monthly payments. Tick each one
-  off as you pay it. Plans aren't subtracted from anything (the devices aren't
+  the last payment you tick), or split into N equal monthly payments. Open a plan and
+  tap each payment as you make it. Plans aren't subtracted from anything (the devices aren't
   counted as assets either), but their payments are in the forecast.
   Only these plans are tracked, not the card's regular balance, and only in SAR.
 - **Transactions** — toggle between **Combined / Bank / Cash** to filter both the

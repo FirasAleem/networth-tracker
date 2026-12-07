@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Plus, Trash2, TrendingUp, TrendingDown, Pencil, X, Check, Sparkles, AlertTriangle } from 'lucide-react'
+import { Plus, Trash2, TrendingUp, TrendingDown, Pencil, X, Check, AlertTriangle } from 'lucide-react'
 import RiyalSymbol from './RiyalSymbol'
 import { fmtMoney, fmtQty } from '../lib/format'
 
@@ -272,11 +272,6 @@ export default function Holdings({ summary, onUpdate, onSelect }) {
                                   <AlertTriangle size={12} className="text-amber-400" />
                                 </span>
                               )}
-                              {h.isFree && (
-                                <span className="inline-flex items-center gap-0.5 text-[10px] px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-400">
-                                  <Sparkles size={9} /> FREE
-                                </span>
-                              )}
                             </span>
                             <span className="block text-xs text-slate-500">
                               {h.ticker}{h.dividend_extra > 0 && ` · dividends on +${fmtQty(h.dividend_extra)}`}
@@ -293,8 +288,8 @@ export default function Holdings({ summary, onUpdate, onSelect }) {
                             {isUp ? '+' : ''}<Money value={h.pnl} currency={h.currency} />
                           </span>
                         </td>
-                        <td className={`px-6 py-4 font-medium ${h.isFree ? 'text-amber-400' : isUp ? 'text-gain' : 'text-loss'}`}>
-                          {h.isFree ? '∞%' : `${isUp ? '+' : ''}${fmtMoney(h.pnlPercent)}%`}
+                        <td className={`px-6 py-4 font-medium ${h.isFree ? 'text-slate-400 font-normal' : isUp ? 'text-gain' : 'text-loss'}`}>
+                          {h.isFree ? 'Free' : `${isUp ? '+' : ''}${fmtMoney(h.pnlPercent)}%`}
                         </td>
                         <td className="px-6 py-4 text-right">
                           <div className="flex items-center justify-end gap-2">

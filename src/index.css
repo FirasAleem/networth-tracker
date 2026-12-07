@@ -11,12 +11,19 @@
   --color-accent-light: #818cf8;
   --color-gain: #22c55e;
   --color-loss: #ef4444;
+  /* Tertiary text. Tailwind's #64748b is 3.6:1 on these surfaces; this is 4.8:1 (HIG asks 4.5:1). */
+  --color-slate-500: #7c8799;
 }
 
 body {
   background-color: var(--color-dark-900);
   color: #e2e8f0;
   font-family: var(--font-sans);
+}
+
+:where(button, a, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--color-accent-light);
+  outline-offset: 2px;
 }
 
 input[type="number"]::-webkit-inner-spin-button,
