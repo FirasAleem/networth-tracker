@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { Plus, Trash2, X, Pencil, Check } from 'lucide-react'
 import RiyalSymbol from './RiyalSymbol'
-import Sar from './Sar'
 import { fmtMoney } from '../lib/format'
 import { send } from '../lib/api'
 
@@ -71,7 +70,6 @@ export default function CashAccounts({ summary, onUpdate }) {
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         {accounts.map(a => {
           const usd = a.currency === 'USD'
-          const money = v => (usd ? `$${fmtMoney(v)}` : <Sar value={v} size={8} />)
           return (
             <div key={a.id} className="p-4 bg-dark-700/70 rounded-xl">
               <div className="flex items-center justify-between gap-2">
@@ -82,7 +80,6 @@ export default function CashAccounts({ summary, onUpdate }) {
                 {usd ? <span className="text-2xl font-semibold text-slate-500">$</span> : <RiyalSymbol size={18} className="text-slate-500" />}
                 <span className="text-2xl font-semibold text-white">{fmtMoney(a.amount)}</span>
               </div>
-              {a.pending > 0 && <p className="mt-1 text-xs text-slate-500">{money(a.effective)} yours · {money(a.pending)} held for others</p>}
             </div>
           )
         })}

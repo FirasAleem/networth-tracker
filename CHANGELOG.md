@@ -4,7 +4,7 @@
 
 - Calmer screens, following Apple's design guidelines: every list row is a name, one short line and
   the amount; notes and actions (Edit, Mark received, It arrived) open on tap, and Delete moved
-  into the edit forms. No badge for the normal state, nothing shown just to say "none". The
+  into the edit forms. Savings and bank tiles show just the name and balance (rates and held-for-others live in the edit form). No badge for the normal state, nothing shown just to say "none". The
   forecast leads with two figures and one sentence, charts the two cash layers (net worth lines
   on tap) and lists the next few events by month. Installments show a segmented progress bar.
   Debts and the dashboard go two columns on iPad and Mac. Secondary text and links meet the
