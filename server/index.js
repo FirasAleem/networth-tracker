@@ -511,9 +511,10 @@ function tripData() {
 // ── Net Worth Summary ──
 // gross        = owned cash + savings + investments (counted accounts only): the headline
 // afterPending = gross once the confirmed pending items go through
-// netWorth     = afterPending − money owed to people
-// Installment plans are tracked but not counted as debt: the devices they pay for aren't counted
-// as assets either. Their payments still come out of cash (pending card statements, the forecast).
+// netWorth     = afterPending − money owed to people − card balances + refunds due onto cards
+// afterEverything = netWorth − the unbilled rest of the 0% installment plans
+// Unbilled installments aren't counted as debt in netWorth: the devices they pay for aren't counted
+// as assets either. Once billed they're part of the card balance; payments come out of cash (the forecast).
 
 async function computeSummary() {
   const holdings = all('SELECT h.*, (SELECT COUNT(*) FROM lots l WHERE l.holding_id = h.id) AS lot_count FROM holdings h')
@@ -580,11 +581,13 @@ async function computeSummary() {
   })
   const cardsUsed = cards.reduce((s, c) => s + (c.used || 0), 0)
   const cardCredits = cards.reduce((s, c) => s + c.creditsTotal, 0)
+  const planRemaining = cards.reduce((s, c) => s + c.planRemaining, 0)
 
   return {
     gross, afterPending, pendingNet,
-    netWorth: afterPending - debts.total,
-    // After pending and debts, minus everything used on the cards, plus refunds due back onto them.
+    // After pending, friends and card balances (not the unbilled 0% installments), plus refunds due onto cards.
+    netWorth: afterPending - debts.total - (cardsUsed - planRemaining) + cardCredits,
+    // The same, minus the unbilled installments too: everything used on the cards.
     afterEverything: afterPending - debts.total - cardsUsed + cardCredits,
     total: gross, // the Copy-to-Notes figure
     cashTotal, physicalTotal, savingsTotal, investmentTotal, installmentsTotal,

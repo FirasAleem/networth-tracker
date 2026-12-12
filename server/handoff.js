@@ -49,7 +49,7 @@ export function fullExport({ today, summary, forecast }) {
     exported: today,
     about: 'Everything in a personal net worth tracker: every table, including daily net-worth snapshots ' +
       '(snapshots.total is net worth that day; breakdown is JSON), the computed summary (gross = net worth; ' +
-      'afterPending, netWorth = after debts, afterEverything; cards with used = limit − available) and the ' +
+      'afterPending, netWorth = after friends and card balances but not the unbilled 0% installments, afterEverything = after those too; cards with used = limit − available) and the ' +
       '12-month forecast. Amounts are SAR unless a currency is named. Read-only: to change data, use the ' +
       'handoff format from the app\'s "Export for AI".',
     rules: md.slice(md.indexOf('## Rules'), md.indexOf('## Tables')).trim(),
