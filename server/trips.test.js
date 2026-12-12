@@ -157,6 +157,14 @@ test('forecast: an overdue installment shows as due today, and the balloon comes
   near(ev[1].cash, -400)
 })
 
+test('forecast: paying a billed card statement moves cash, not net worth (the balance is already a debt)', () => {
+  const ev = forecastEvents({
+    today: '2026-12-12', pending: [], accounts: [], plans: [], months: 1,
+    cards: [{ name: 'Gold', statement_due: 8000, statement_due_date: '2027-01-05' }]
+  })
+  assert.deepEqual(ev.map(e => [e.date, e.label, e.cash, e.net]), [['2027-01-05', 'Gold statement', -8000, 0]])
+})
+
 import { projectDividends } from './calc.js'
 
 const aramco = [

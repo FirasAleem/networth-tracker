@@ -162,8 +162,9 @@ export function paidAfterPending(plans, pending) {
 }
 
 // Dated movements over the next `months`, as deltas to cash (current accounts), savings and net worth.
-// Net worth already includes confirmed pending items, so those only move cash. Installments aren't
-// counted as debt, so each payment lowers cash and net worth alike. Expected items (savings profit,
+// Net worth already includes confirmed pending items and card balances, so those (and paying a billed
+// statement) only move cash. Unbilled installments aren't counted as debt, so each payment lowers cash
+// and net worth alike. Expected items (savings profit,
 // unconfirmed receipts, deposit maturities) are new money and move both. Undated pending items and
 // past-due installments are treated as due today.
 export function forecastEvents({ today, pending, plans, accounts, cards = [], months = 12 }) {
@@ -181,7 +182,7 @@ export function forecastEvents({ today, pending, plans, accounts, cards = [], mo
   // A billed card statement is paid from the bank on its due date.
   for (const c of cards) {
     if (c.statement_due > 0 && c.statement_due_date) {
-      push(c.statement_due_date, { label: `${c.name} statement`, kind: 'card', status: 'scheduled', cash: -c.statement_due, net: -c.statement_due })
+      push(c.statement_due_date, { label: `${c.name} statement`, kind: 'card', status: 'scheduled', cash: -c.statement_due, net: 0 })
     }
   }
 
