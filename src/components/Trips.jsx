@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useCallback } from 'react'
-import { ArrowLeft, ChevronDown, ChevronRight, Download, Search, RotateCcw, Link2, AlertTriangle, Plane } from 'lucide-react'
+import { ArrowLeft, ChevronDown, ChevronRight, Download, Search, RotateCcw, Link2, Plane } from 'lucide-react'
 import RiyalSymbol from './RiyalSymbol'
 import Sar from './Sar'
 import { fmtMoney, fmtCur, downloadCsv } from '../lib/format'
@@ -14,7 +14,7 @@ const CATEGORIES = [
 const COLORS = {
   Flights: '#6366f1', 'Rail & ground transport': '#06b6d4', Accommodation: '#8b5cf6', Activities: '#ec4899',
   'Food & dining': '#22c55e', Groceries: '#14b8a6', 'Shopping & gifts': '#f97316', Health: '#e879f9',
-  'Fees & admin': '#94a3b8', Subscriptions: '#a3e635', Other: '#64748b', 'Not itemised': '#334155',
+  'Fees & admin': '#94a3b8', Subscriptions: '#a3e635', Other: '#64748b', 'Not itemised': '#334155', 'Paid from other money': '#334155',
   'Rounding vs group balances': '#475569'
 }
 const EXTRA = ['#f59e0b', '#38bdf8', '#fb7185', '#c084fc', '#facc15', '#2dd4bf']
@@ -34,6 +34,13 @@ const range = t => {
 // SAR a row contributes to its category (mirrors server/trips.js itemSar), or what it is worth as evidence.
 const sarOf = (it, fx) => (it.kind === 'shared' ? (it.share || 0) * (fx[it.currency] ?? 1) : (it.share ?? it.gross ?? 0))
 const counts = it => it.kind === 'shared' || ((it.kind === 'funding' || it.kind === 'card') && it.counts)
+
+// Negative "Not itemised": itemised costs paid from outside the trip's money (server: OUTSIDE).
+const isLoose = name => name === 'Not itemised' || name === 'Paid from other money'
+const looseLabel = v => v < 0 ? 'Paid from other money' : 'Not itemised'
+const looseHint = v => v < 0
+  ? "Itemised costs that weren't paid from this trip's money: daily spending, Chase, or charges that never went through. The total leaves them out."
+  : 'Money you put towards the trip that no item explains yet. Tick card transactions to itemise it.'
 
 function CategoryBar({ categories, total, height = 'h-2.5' }) {
   const parts = categories.filter(c => c.amount > 0)
@@ -95,7 +102,7 @@ export default function Trips({ onUpdate, tripId: openId, onOpenTrip: setOpenId 
   const sumOf = k => data.trips.reduce((s, t) => s + t[k], 0)
   const allCats = new Map()
   for (const t of data.trips) for (const c of t.categories) allCats.set(c.name, { name: c.name, amount: (allCats.get(c.name)?.amount || 0) + c.amount })
-  const cats = [...allCats.values()].sort((a, b) => (a.name === 'Not itemised') - (b.name === 'Not itemised') || b.amount - a.amount)
+  const cats = [...allCats.values()].sort((a, b) => isLoose(a.name) - isLoose(b.name) || b.amount - a.amount)
 
   return (
     <div className="space-y-6">
@@ -109,7 +116,7 @@ export default function Trips({ onUpdate, tripId: openId, onOpenTrip: setOpenId 
           <Stat label="Funded by you" value={sumOf('funded')} />
           <Stat label="Still owed" value={sumOf('owed')} tone="text-loss" />
           <Stat label="Paid for friends" value={sumOf('paidIn')} />
-          <span title="Money you put towards the trip that no item explains yet. Tick card transactions to itemise it."><Stat label="Not itemised" value={sumOf('unallocated')} tone="text-slate-300" /></span>
+          <span title={looseHint(sumOf('unallocated'))}><Stat label={looseLabel(sumOf('unallocated'))} value={sumOf('unallocated')} tone="text-slate-300" /></span>
         </div>
         <div className="mt-5"><CategoryBar categories={cats} total={total} height="h-3" /></div>
         <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5">
@@ -141,7 +148,7 @@ export default function Trips({ onUpdate, tripId: openId, onOpenTrip: setOpenId 
             <div className="mt-3 grid grid-cols-3 gap-2 text-xs">
               <div><p className="text-slate-500">Funded</p><p className="text-slate-200"><Sar value={t.funded} size={9} /></p></div>
               <div><p className="text-slate-500">Owed</p><p className={t.owed > 0 ? 'text-loss' : 'text-slate-200'}><Sar value={t.owed} size={9} /></p></div>
-              <div title="Money you put towards the trip that no item explains yet. Tick card transactions to itemise it."><p className="text-slate-500">Not itemised</p><p className="text-slate-300"><Sar value={t.unallocated} size={9} /></p></div>
+              <div title={looseHint(t.unallocated)}><p className="text-slate-500">{looseLabel(t.unallocated)}</p><p className="text-slate-300"><Sar value={t.unallocated} size={9} /></p></div>
             </div>
             {t.legs.length > 0 && (
               <p className="mt-3 text-xs text-slate-500 truncate">{t.legs.map(l => l.name).join(' · ')}</p>
@@ -225,11 +232,11 @@ function TripDetail({ trip, data, categories, onBack, update, reset }) {
           <Stat label="Paid into groups" value={trip.paidIn} />
           <Stat label="Still owed" value={trip.owed} tone={trip.owed > 0 ? 'text-loss' : 'text-white'} />
           <Stat label="Itemised" value={trip.named} />
-          <span title="Money you put towards the trip that no item explains yet. Tick card transactions to itemise it."><Stat label="Not itemised" value={trip.unallocated} tone="text-slate-300" /></span>
+          <span title={looseHint(trip.unallocated)}><Stat label={looseLabel(trip.unallocated)} value={trip.unallocated} tone="text-slate-300" /></span>
         </div>
         {trip.overAllocated && (
-          <p className="mt-4 flex items-center gap-2 text-sm text-amber-400">
-            <AlertTriangle size={16} /> Itemised costs are <Sar value={-trip.unallocated} /> more than the money recorded for this trip: some was paid from money not recorded here, or something is counted twice.
+          <p className="mt-4 text-sm text-slate-400">
+            <Sar value={-trip.unallocated} /> of the itemised costs weren't paid from this trip's money (daily spending, Chase, or charges that never went through), so the total leaves them out.
           </p>
         )}
       </div>
