@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-12
+
+- Trips: when itemised costs exceed the money recorded for a trip, the warning says some may have
+  been paid from money not recorded there, instead of assuming double counting.
+
 ## 2026-12-07
 
 - Calmer screens, following Apple's design guidelines: every list row is a name, one short line and
