@@ -60,6 +60,59 @@ export function fullExport({ today, summary, forecast }) {
   }
 }
 
+// Everything as one plain Markdown file to paste into an AI: the computed figures (summary, forecast,
+// trip totals), then every table in full. Paired-browser tokens are never included; import-time copies
+// and row timestamps (HIDDEN) are left out; net-worth history lists only the days it changed.
+export function fullMarkdown({ today, summary, forecast, trips }) {
+  const md = fs.readFileSync(new URL('./handoff.md', import.meta.url), 'utf8')
+  const tables = all("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name != 'devices' ORDER BY name").map(r => r.name)
+  const rows = t => (t === 'snapshots' ? history() : all(`SELECT * FROM ${t}`).map(r => Object.fromEntries(Object.entries(r).filter(([k]) => !HIDDEN.includes(k)))))
+  return [
+    `# Net worth tracker: everything (${today})`,
+    'Amounts are SAR unless a currency is named. Computed figures come first (summary, forecast, trips), then every table in full. Read-only: to change data, use "Export for AI" in the app.',
+    md.slice(md.indexOf('## Rules'), md.indexOf('## Tables')).trim(),
+    mdBlock('Summary (computed)', summary, 2),
+    mdBlock('Forecast (computed)', forecast, 2),
+    mdBlock('Trips (computed)', trips, 2),
+    '## Tables',
+    ...tables.map(t => mdBlock(t === 'snapshots' ? 'snapshots (net-worth history: total = net worth; each row holds until the next)' : t, rows(t), 3))
+  ].join('\n\n') + '\n'
+}
+
+// Daily net worth, breakdown spread into columns, keeping only the days something changed.
+function history() {
+  const r2 = v => (typeof v === 'number' ? Math.round(v * 100) / 100 : v)
+  let prev
+  return all('SELECT date, total, breakdown FROM snapshots ORDER BY date')
+    .map(s => Object.fromEntries(Object.entries({ date: s.date, total: s.total, ...JSON.parse(s.breakdown || '{}') }).map(([k, v]) => [k, r2(v)])))
+    .filter(r => { const k = JSON.stringify({ ...r, date: 0 }); const keep = k !== prev; prev = k; return keep })
+}
+
+const isObj = x => x != null && typeof x === 'object' && !Array.isArray(x)
+const isRows = x => Array.isArray(x) && x.length > 0 && x.every(isObj)
+const num = v => (typeof v === 'number' && !Number.isInteger(v) ? Number(v.toPrecision(10)) : v)
+const cell = v => (v == null ? '' : Array.isArray(v) && !isRows(v) ? v.map(num).join(', ') : typeof v === 'object' ? JSON.stringify(v) : String(num(v)))
+  .replace(/\|/g, '\\|').replace(/\r?\n/g, '<br>')
+function mdTable(rows) {
+  const cols = [...new Set(rows.flatMap(Object.keys))].filter(c => rows.some(r => r[c] != null && r[c] !== ''))
+  if (!cols.length) return '_None._'
+  return [`| ${cols.join(' | ')} |`, `|${' --- |'.repeat(cols.length)}`, ...rows.map(r => `| ${cols.map(c => cell(r[c])).join(' | ')} |`)].join('\n')
+}
+// Any value as Markdown: plain fields as a list, lists of records as a table (or one section per
+// record when records hold lists of their own, like a trip's categories), nested objects as sub-sections.
+export function mdBlock(title, v, depth) {
+  const h = `${'#'.repeat(Math.min(depth, 6))} ${title}`
+  if (isRows(v)) {
+    return v.some(r => Object.values(r).some(isRows))
+      ? [h, ...v.map((r, i) => mdBlock(r.name || r.label || r.id || `#${i + 1}`, r, depth + 1))].join('\n\n')
+      : `${h}\n\n${mdTable(v)}`
+  }
+  if (!isObj(v)) return `${h}\n\n${cell(v) || '_None._'}`
+  const flat = Object.entries(v).filter(([, x]) => !isObj(x) && !isRows(x))
+  const deep = Object.entries(v).filter(([, x]) => isObj(x) || isRows(x))
+  return [h, flat.map(([k, x]) => `- ${k}: ${cell(x)}`).join('\n'), ...deep.map(([k, x]) => mdBlock(k, x, depth + 1))].filter(Boolean).join('\n\n')
+}
+
 // One value for one column → what gets stored, or a thrown reason.
 function value(table, col, v) {
   if (v === undefined) throw new Error(`${col.name}: missing value`)
