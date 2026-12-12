@@ -12,10 +12,14 @@
 // Unallocated; it never changes the total. Group FX is the trip's reference rate (`fx`), never today's.
 
 export const UNALLOCATED = 'Not itemised' // money put towards the trip that no item explains
+// Itemised costs beyond the trip's money: paid from elsewhere (daily spending, Chase) or never charged.
+// Only money from your own (Personal) ledgers counts towards a trip, so this is expected, not an error.
+export const OUTSIDE = 'Paid from other money'
 export const ROUNDING = 'Rounding vs group balances'
 
 const sum = (xs, f) => xs.reduce((s, x) => s + f(x), 0)
 const near0 = x => Math.abs(x) < 0.005
+const isLast = c => c.name === UNALLOCATED || c.name === OUTSIDE
 
 // What one item contributes, in SAR, to its category (0 for evidence that doesn't count).
 export function itemSar(it, fx) {
@@ -53,14 +57,14 @@ function totalsFor(tripIds, items, groups, fx, isLeg = false) {
   if (grp.length && !near0(share - sharedRows)) add(ROUNDING, share - sharedRows)
   // A leg draws on its parent's funding pool, so it has no Unallocated (or total) of its own.
   const unallocated = isLeg ? 0 : funded - paidIn - named
-  if (!near0(unallocated)) add(UNALLOCATED, unallocated)
+  if (!near0(unallocated)) add(unallocated < 0 ? OUTSIDE : UNALLOCATED, unallocated)
 
   const categories = [...cats.values()].sort((a, b) =>
-    (a.name === UNALLOCATED) - (b.name === UNALLOCATED) || (a.name === ROUNDING) - (b.name === ROUNDING) || b.amount - a.amount)
+    isLast(a) - isLast(b) || (a.name === ROUNDING) - (b.name === ROUNDING) || b.amount - a.amount)
   return {
     funded, share, paidIn, owed, named, unallocated,
     total: isLeg ? share + named : funded + owed,
-    overAllocated: unallocated < -0.005, // named items exceed the money funded: likely double counting
+    overAllocated: unallocated < -0.005, // itemised costs exceed the trip's money (see OUTSIDE)
     categories
   }
 }

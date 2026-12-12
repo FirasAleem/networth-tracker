@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { computeTrips, UNALLOCATED, ROUNDING } from './trips.js'
+import { computeTrips, UNALLOCATED, OUTSIDE, ROUNDING } from './trips.js'
 import { debtSummary, breakEven, paidAfterPending, forecastEvents } from './calc.js'
 
 const near = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-6, `${actual} is not ~${expected}`)
@@ -48,10 +48,12 @@ test('counting a card row moves money out of Unallocated; the total never change
   near(cat(computeTrips(trips, partial, groups, fx)[0], UNALLOCATED), 630)
 })
 
-test('named items beyond the funding are flagged, not hidden', () => {
+test('named items beyond the funding show as paid from other money, not hidden', () => {
   const heavy = [...items, { id: 'C3', trip_id: 'ski', kind: 'card', category: 'Gear', gross: 900, counts: 1 }]
   const [t] = computeTrips(trips, heavy, groups, fx)
-  near(cat(t, UNALLOCATED), -250)
+  near(cat(t, OUTSIDE), -250)
+  assert.equal(cat(t, UNALLOCATED), 0)
+  assert.equal(t.categories.at(-1).name, OUTSIDE)
   assert.equal(t.overAllocated, true)
 })
 
