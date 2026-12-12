@@ -229,7 +229,7 @@ function TripDetail({ trip, data, categories, onBack, update, reset }) {
         </div>
         {trip.overAllocated && (
           <p className="mt-4 flex items-center gap-2 text-sm text-amber-400">
-            <AlertTriangle size={16} /> Itemised costs are <Sar value={-trip.unallocated} /> more than the money put in. Something may be counted twice.
+            <AlertTriangle size={16} /> Itemised costs are <Sar value={-trip.unallocated} /> more than the money recorded for this trip: some was paid from money not recorded here, or something is counted twice.
           </p>
         )}
       </div>
