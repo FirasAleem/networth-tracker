@@ -4,7 +4,7 @@ import path from 'path'
 import { fileURLToPath } from 'url'
 import multer from 'multer'
 import { initDb, all, get, run, useDb, createMemoryDb, getSetting, setSetting, backupCopy } from './db.js'
-import { exportMarkdown, fullExport, checkEnvelope, applyHandoff } from './handoff.js'
+import { exportMarkdown, fullExport, fullMarkdown, checkEnvelope, applyHandoff } from './handoff.js'
 import { parseCSV, parseDate, csvToTransactions, splitNew } from './csv.js'
 import { riyadhToday, accountValue, installmentState, debtSummary, forecastEvents, projectDividends } from './calc.js'
 import { computeTrips } from './trips.js'
@@ -627,6 +627,15 @@ app.get('/api/export/full', async (req, res) => {
   const summary = await computeSummary()
   const forecast = await forecastData(summary)
   res.attachment(`networth-full-${today}.json`).json(fullExport({ today, summary, forecast }))
+})
+
+// The same as one Markdown file, to paste into an AI (the header's Export button).
+app.get('/api/export/full.md', async (req, res) => {
+  const today = riyadhToday()
+  const summary = await computeSummary()
+  const { fx, trips } = tripData()
+  const md = fullMarkdown({ today, summary, forecast: await forecastData(summary), trips: { fx, trips } })
+  res.attachment(`networth-everything-${today}.md`).type('text/markdown').send(md)
 })
 
 // ── Trips ──

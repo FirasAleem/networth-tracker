@@ -2,6 +2,7 @@
 
 ## 2026-12-12
 
+- Export button in the header downloads everything as one Markdown file for an AI: the computed summary, forecast and trip totals, then every table in full (net-worth history lists only the days it changed; paired-device tokens are never included).
 - Trips: when itemised costs exceed the money recorded for a trip, the gap now shows as "Paid from other money" (daily spending, Chase, or charges that never went through) instead of a warning. Only money from your own ledgers counts towards a trip total.
 - Trips: when itemised costs exceed the money recorded for a trip, the warning says some may have
   been paid from money not recorded there, instead of assuming double counting.

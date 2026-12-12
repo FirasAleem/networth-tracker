@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
-import { FlaskConical } from 'lucide-react'
+import { FlaskConical, Download } from 'lucide-react'
 import NetWorthHeader from './components/NetWorthHeader'
 import PieBreakdown from './components/PieBreakdown'
 import Holdings from './components/Holdings'
@@ -127,6 +127,16 @@ export default function App() {
                 <span className="hidden sm:inline">{demo ? 'Exit demo' : 'Demo'}</span>
               </button>
               <Handoff demo={demo} onApplied={fetchSummary} />
+              <a
+                href="/api/export/full.md"
+                download
+                title="Download everything as one Markdown file, for an AI"
+                aria-label="Download everything as Markdown"
+                className="flex items-center gap-1.5 p-3 glass rounded-xl text-sm text-slate-400 hover:text-white transition-colors"
+              >
+                <Download size={18} />
+                <span className="hidden sm:inline">Export</span>
+              </a>
             </>)}
             <CopyToNotes summary={summary} />
           </div>

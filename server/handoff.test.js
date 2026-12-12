@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { initSql, createMemoryDb, useDb, run, get, all } from './db.js'
-import { applyHandoff, checkEnvelope, exportMarkdown, fullExport } from './handoff.js'
+import { applyHandoff, checkEnvelope, exportMarkdown, fullExport, fullMarkdown, mdBlock } from './handoff.js'
 
 await initSql()
 const fresh = () => createMemoryDb(() => {
@@ -96,4 +96,16 @@ test('the full export has every table but the paired-browser tokens, plus the su
     assert.match(x.rules, /^## Rules/)
     assert.deepEqual([x.summary.gross, x.forecast.events], [1, []])
   })
+})
+
+test('the Markdown export has every table but the tokens, plus computed figures, in sections', () => {
+  useDb(fresh(), () => {
+    run("INSERT INTO devices (id, name, token_hash) VALUES ('d1', 'Phone', 'secret-hash')")
+    run(`INSERT INTO snapshots (date, total, breakdown) VALUES ('2026-01-01', 5, '{"cash":5}'), ('2026-01-02', 5, '{"cash":5}'), ('2026-01-03', 7.004, '{"cash":7}')`)
+    const md = fullMarkdown({ today: '2026-12-01', summary: { gross: 1 }, forecast: { events: [] }, trips: { trips: [{ name: 'Ski', total: 9, categories: [{ name: 'Food', amount: 9 }] }] } })
+    assert.ok(!md.includes('secret-hash') && !md.includes('## devices'))
+    for (const s of ['## Rules', '## Summary (computed)', '- gross: 1', '#### Ski', '| Food | 9 |', '### cash_accounts', '| Bank |', 'Ski — 5$&']) assert.ok(md.includes(s), s)
+    assert.match(md, /\| 2026-01-01 \| 5 \| 5 \|\n\| 2026-01-03 \| 7 \| 7 \|/) // unchanged day left out
+  })
+  assert.equal(mdBlock('T', [{ a: 'x|y', b: 'l1\nl2', c: [1, 2] }], 2), '## T\n\n| a | b | c |\n| --- | --- | --- |\n| x\\|y | l1<br>l2 | 1, 2 |')
 })
