@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-18
+
+- Trips: calmer overview and detail screens matching the rest of the app. Overview leads with three primary figures, a trimmed category legend, and two-stat trip cards (settled trips say "Settled" instead of 0.00). Trip detail moves reconciliation intermediates behind a collapsible "How this adds up" drawer, separates adjustments from spending categories without empty bars, folds Shared groups, Funding, and Card transactions into consistent collapsible sections, replaces browser alert popups with inline error banners, and brings controls, checkboxes, and contrast in line with WCAG AA and reduced-motion preferences.
+
 ## 2026-12-12
 
 - "After debts" now also takes off what's on your cards (but not the unbilled rest of 0% installment plans) and adds refunds due back onto cards. "After everything" still takes off the installments too. In the forecast, paying a billed statement moves cash only.

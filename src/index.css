@@ -15,6 +15,10 @@
   --color-slate-500: #7c8799;
 }
 
+:root {
+  color-scheme: dark;
+}
+
 body {
   background-color: var(--color-dark-900);
   color: #e2e8f0;
@@ -92,4 +96,14 @@ input[type="number"] {
 }
 .scrollbar-none::-webkit-scrollbar {
   display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-fade-in,
+  .animate-count {
+    animation: none;
+  }
+  *, *::before, *::after {
+    transition-duration: 0.01ms !important;
+  }
 }
