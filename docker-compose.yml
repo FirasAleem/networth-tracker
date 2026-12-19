@@ -9,13 +9,21 @@ services:
       # Lets the app ask Tailscale whose device a tailnet request is from (server/access.js).
       # Remove this line on a machine without Tailscale; tailnet requests are then refused.
       - /var/run/tailscale/tailscaled.sock:/var/run/tailscale/tailscaled.sock
+    networks:
+      - default
+      - dollarbird-autosync_default
     restart: unless-stopped
     environment:
       - NODE_ENV=production
       - PORT=2307
       - DB_PATH=/app/data/networth.db
+      - DBSYNC_URL=http://dollarbird-autosync:4310
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:2307/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
       interval: 60s
       timeout: 10s
       retries: 3
+
+networks:
+  dollarbird-autosync_default:
+    external: true

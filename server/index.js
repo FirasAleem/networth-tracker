@@ -13,6 +13,7 @@ import { COOKIE, COOKIE_DAYS, deviceFor, cookieToken } from './devices.js'
 import { holdingsRouter } from './routes/holdings.js'
 import { transactionsRouter } from './routes/transactions.js'
 import { adminRouter } from './routes/admin.js'
+import { syncDadClearing, getDadClearingSyncState } from './dbsync.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const app = express()
@@ -428,7 +429,18 @@ async function computeSummary() {
 }
 
 app.get('/api/summary', async (req, res) => {
-  res.json({ ...(await computeSummary()), guest: !!req.guest })
+  const demo = isDemo(req)
+  if (!demo) await syncDadClearing()
+  res.json({
+    ...(await computeSummary()),
+    dadClearingSync: demo ? null : getDadClearingSyncState(),
+    guest: !!req.guest,
+  })
+})
+
+app.post('/api/sync/dad-clearing', noDemo, async (req, res) => {
+  const sync = await syncDadClearing({ force: true, refresh: true })
+  res.json({ ok: Boolean(sync?.synced), sync, summary: await computeSummary() })
 })
 
 app.get('/api/forecast', async (req, res) => {

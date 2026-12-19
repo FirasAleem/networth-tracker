@@ -16,7 +16,13 @@ export function PendingCard({ summary, onOpen }) {
       <div className="mt-4 grid grid-cols-1 lg:grid-cols-2 gap-x-8">
         {open.slice(0, 8).map(p => (
           <div key={p.id} className="flex items-center justify-between gap-3 py-1.5 text-sm border-b border-dark-600">
-            <span className="text-slate-300 truncate">{p.label}{p.date && <span className="text-slate-500"> · {fmtDate(p.date, false)}</span>}</span>
+            <span className="text-slate-300 truncate inline-flex items-center gap-1.5">
+              <span className="truncate">{p.label}</span>
+              {summary.dadClearingSync?.synced && summary.dadClearingSync.pendingItemId === p.id && (
+                <span className="shrink-0 text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-[#30D158]/15 text-[#30D158] border border-[#30D158]/30">Live</span>
+              )}
+              {p.date && <span className="text-slate-500"> · {fmtDate(p.date, false)}</span>}
+            </span>
             <span className={p.amount > 0 ? 'text-gain' : 'text-loss'}><Sar value={p.amount} sign /></span>
           </div>
         ))}

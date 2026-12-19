@@ -404,6 +404,7 @@ function PendingItems({ summary, onUpdate }) {
   const [openId, setOpenId] = useState(null)
   const [error, setError] = useState('')
   const [showDone, setShowDone] = useState(false)
+  const [syncingDad, setSyncingDad] = useState(false)
   const items = summary.pending.filter(p => (p.kind || 'cash') === 'cash') // card refunds sit under their card
   const open = items.filter(p => p.status !== 'done')
   const done = items.filter(p => p.status === 'done')
@@ -464,18 +465,44 @@ function PendingItems({ summary, onUpdate }) {
     )
   )
 
+  async function syncDadNow() {
+    setSyncingDad(true)
+    try {
+      const err = await send('POST', '/api/sync/dad-clearing')
+      if (err) alert(err)
+      else onUpdate()
+    } finally {
+      setSyncingDad(false)
+    }
+  }
+
+  const dadSync = summary.dadClearingSync
   const row = p => {
     const plan = plans.find(x => x.id === p.installment_id)
     const isDone = p.status === 'done'
+    const isLiveDad = !isDone && dadSync?.pendingItemId === p.id
     return (
-      <Row key={p.id} dim={isDone} title={p.label}
-        subtitle={dots([p.status === 'expected' && 'Expected', p.date ? fmtDate(p.date) : !isDone && 'No date yet', plan && `Pays the ${plan.name} installment`])}
+      <Row key={p.id} dim={isDone}
+        title={isLiveDad ? (
+          <span className="inline-flex items-center gap-2 flex-wrap">
+            <span>{p.label}</span>
+            <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border ${dadSync.synced ? 'bg-[#30D158]/15 text-[#30D158] border-[#30D158]/30' : 'bg-[#FF9F0A]/15 text-[#FF9F0A] border-[#FF9F0A]/30'}`}>
+              {dadSync.synced ? 'Live · Dollarbird' : 'Sync offline'}
+            </span>
+          </span>
+        ) : p.label}
+        subtitle={dots([p.status === 'expected' && 'Expected', p.date ? fmtDate(p.date) : !isDone && (isLiveDad ? 'Auto-synced via dbsync' : 'No date yet'), plan && `Pays the ${plan.name} installment`])}
         value={<span className={p.amount > 0 ? 'text-gain' : 'text-loss'}><Sar value={p.amount} sign /></span>}
         open={openId === p.id} onToggle={() => { setOpenId(openId === p.id ? null : p.id); close() }}>
         {form?.id === p.id ? formEl : (
           <div className="space-y-3">
             {p.note && <p className="text-[13px] leading-relaxed text-slate-400 max-w-prose">{p.note}</p>}
             <div className="flex flex-wrap gap-2">
+              {isLiveDad && (
+                <Pill onClick={syncDadNow} disabled={syncingDad}>
+                  {syncingDad ? 'Syncing…' : 'Sync from Dollarbird'}
+                </Pill>
+              )}
               <Pill onClick={() => save(p, { status: isDone ? 'confirmed' : 'done' })} title={isDone ? undefined : 'Then update the account balance'}>
                 {isDone ? 'Not done after all' : p.amount > 0 ? 'Mark received' : 'Mark paid'}
               </Pill>

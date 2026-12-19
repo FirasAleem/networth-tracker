@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-19 (Live Dollarbird Clearing Sync)
+- Added `server/dbsync.js` and `POST /api/sync/dad-clearing` to auto-sync the open `Dad's card clearing` pending item directly from `dollarbird-autosync` (`GET /api/dad-clearing`) over the private Docker bridge network (60s TTL cache, graceful fallback when offline, disabled in guest/demo mode).
+- Added a subtle `Live · Dollarbird` badge and manual `Sync from Dollarbird` button on `Dad's card clearing` in Pending and Dashboard cards.
+
 ## 2026-12-19
 
 - Full Future Projection mode (`#future=1`): added a `Future` button right in the Dashboard hero that opens an interactive full-portfolio projection across 6M, 1Y, 2Y, and 3Y covering Bank, Physical Cash, Savings & Deposits (including daily-payout savings compounding), Investments, Dividends, Installments, and Card Statements — with Stacked Total vs Lines view, optional client-side what-if assumptions (investment return %, monthly cashflow, friend debt settlement), a "Where Your Money Earns" breakdown, and a filterable month-by-month timeline.
