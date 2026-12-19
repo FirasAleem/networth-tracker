@@ -14,7 +14,7 @@ ENV NODE_ENV=production
 ENV PORT=2307
 ENV DB_PATH=/app/data/networth.db
 
-# Install only production dependencies (express, multer, sql.js)
+# Install only production dependencies (express, multer; sqlite via built-in node:sqlite)
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev && npm cache clean --force
 

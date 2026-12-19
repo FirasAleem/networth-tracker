@@ -31,7 +31,7 @@ chmod 700 "$dir"
 # Copy to a hidden partial file first; only a verified copy gets its final name.
 tmp="$dir/.partial-$$"
 trap 'rm -f "$tmp"' EXIT
-cp "$src" "$tmp"
+sqlite3 "$src" ".backup '$tmp'"
 [[ "$(sqlite3 -readonly "$tmp" 'PRAGMA integrity_check')" == ok ]] || die "integrity check failed on the copy"
 
 out="$dir/networth-$(date +%F-%H%M%S).db"

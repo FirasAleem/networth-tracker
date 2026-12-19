@@ -2,7 +2,6 @@ import express from 'express'
 import fs from 'fs'
 import path from 'path'
 import { fileURLToPath } from 'url'
-import multer from 'multer'
 import { initDb, all, get, run, useDb, createMemoryDb, getSetting, setSetting, backupCopy } from './db.js'
 import { exportMarkdown, fullExport, fullMarkdown, checkEnvelope, applyHandoff } from './handoff.js'
 import { parseCSV, parseDate, csvToTransactions, splitNew } from './csv.js'
@@ -10,12 +9,14 @@ import { riyadhToday, accountValue, installmentState, debtSummary, forecastEvent
 import { computeTrips } from './trips.js'
 import { fillDemo } from './demo-data.js'
 import { createAccess, clientIp, isDirect } from './access.js'
-import { COOKIE, COOKIE_DAYS, createCode, peekCode, consumeCode, deviceFor, cookieToken, listDevices, removeDevice } from './devices.js'
+import { COOKIE, COOKIE_DAYS, deviceFor, cookieToken } from './devices.js'
+import { holdingsRouter } from './routes/holdings.js'
+import { transactionsRouter } from './routes/transactions.js'
+import { adminRouter } from './routes/admin.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const app = express()
 const PORT = process.env.PORT || 2307
-const upload = multer({ storage: multer.memoryStorage() })
 
 // Your paired browsers (devices.js) and your own tailnet devices get everything. Anything else the
 // proxy lets in (other devices on the LAN, friends on the shared tailnet) is a guest: the demo data
@@ -35,6 +36,7 @@ app.use(async (req, res, next) => {
   next()
 })
 
+app.get('/api/health', (req, res) => res.json({ ok: true }))
 app.use(express.json({ limit: '5mb' })) // handoff files can be large
 
 const USD_TO_SAR = 3.75
@@ -47,90 +49,7 @@ app.use('/api', (req, res, next) => (demoDb && isDemo(req) ? useDb(demoDb, next)
 // Multer finishes in a stream callback that can lose the demo binding, so uploads are refused in demo.
 const noDemo = (req, res, next) => (isDemo(req) ? res.status(403).json({ error: 'Not available in demo mode' }) : next())
 
-// ── Holdings ──
-
-app.get('/api/holdings', (req, res) => {
-  res.json(all('SELECT * FROM holdings ORDER BY account, ticker'))
-})
-
-const extraShares = v => Math.max(0, Number(v) || 0)
-
-app.post('/api/holdings', (req, res) => {
-  const { ticker, name, quantity, cost_price, purchase_date, account, currency, dividend_extra } = req.body
-  const result = run(
-    'INSERT INTO holdings (ticker, name, quantity, cost_price, purchase_date, account, currency, dividend_extra) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-    [ticker, name || '', quantity, cost_price, purchase_date || null, account || 'Default', currency || 'USD', extraShares(dividend_extra)]
-  )
-  res.json(get('SELECT * FROM holdings WHERE id = ?', [result.lastInsertRowid]))
-})
-
-app.put('/api/holdings/:id', (req, res) => {
-  const { ticker, name, quantity, cost_price, purchase_date, account, currency, dividend_extra } = req.body
-  run(
-    `UPDATE holdings SET ticker=?, name=?, quantity=?, cost_price=?, purchase_date=?, account=?, currency=?, dividend_extra=?, updated_at=datetime('now') WHERE id=?`,
-    [ticker, name || '', quantity, cost_price, purchase_date || null, account || 'Default', currency || 'USD', extraShares(dividend_extra), req.params.id]
-  )
-  // A holding with lots keeps its lot-derived quantity/cost/date; the other fields stay editable.
-  recomputeHolding(req.params.id)
-  res.json(get('SELECT * FROM holdings WHERE id = ?', [req.params.id]))
-})
-
-app.delete('/api/holdings/:id', (req, res) => {
-  run('DELETE FROM lots WHERE holding_id = ?', [req.params.id])
-  run('DELETE FROM holdings WHERE id = ?', [req.params.id])
-  res.json({ ok: true })
-})
-
-// ── Purchase lots ──
-
-// Recompute a holding's aggregate (qty, weighted-avg cost, earliest date) from
-// its lots. No-op if the holding has no lots, so manually-aggregated holdings
-// keep working until you start adding lots to them.
-function recomputeHolding(holdingId) {
-  const lots = all('SELECT * FROM lots WHERE holding_id = ?', [holdingId])
-  if (lots.length === 0) return
-  const qty = lots.reduce((s, l) => s + l.quantity, 0)
-  const totalCost = lots.reduce((s, l) => s + l.quantity * l.cost_price, 0)
-  const avg = qty ? totalCost / qty : 0
-  const dates = lots.map(l => l.purchase_date).filter(Boolean).sort()
-  run(`UPDATE holdings SET quantity=?, cost_price=?, purchase_date=?, updated_at=datetime('now') WHERE id=?`,
-      [qty, avg, dates[0] || null, holdingId])
-}
-
-app.get('/api/holdings/:id/lots', (req, res) => {
-  res.json(all('SELECT * FROM lots WHERE holding_id = ? ORDER BY purchase_date, id', [req.params.id]))
-})
-
-app.post('/api/holdings/:id/lots', (req, res) => {
-  const id = req.params.id
-  const h = get('SELECT * FROM holdings WHERE id = ?', [id])
-  if (!h) return res.status(404).json({ error: 'No such holding' })
-  const quantity = Number(req.body.quantity)
-  const cost_price = Number(req.body.cost_price) || 0
-  if (!Number.isFinite(quantity) || quantity <= 0) return res.status(400).json({ error: 'quantity must be > 0' })
-  // First lot for this holding? Seed one from the existing aggregate so the
-  // pre-lot quantity/cost isn't lost.
-  if (all('SELECT id FROM lots WHERE holding_id = ?', [id]).length === 0) {
-    run('INSERT INTO lots (holding_id, quantity, cost_price, purchase_date) VALUES (?, ?, ?, ?)',
-        [id, h.quantity, h.cost_price, h.purchase_date])
-  }
-  run('INSERT INTO lots (holding_id, quantity, cost_price, purchase_date) VALUES (?, ?, ?, ?)',
-      [id, quantity, cost_price, req.body.purchase_date || null])
-  recomputeHolding(id)
-  res.json(all('SELECT * FROM lots WHERE holding_id = ? ORDER BY purchase_date, id', [id]))
-})
-
-app.delete('/api/lots/:id', (req, res) => {
-  const lot = get('SELECT * FROM lots WHERE id = ?', [req.params.id])
-  if (!lot) return res.status(404).json({ error: 'No such lot' })
-  // recomputeHolding no-ops on zero lots, so the holding would keep the deleted lot's quantity.
-  if (get('SELECT COUNT(*) AS c FROM lots WHERE holding_id = ?', [lot.holding_id]).c === 1) {
-    return res.status(400).json({ error: "Can't delete a holding's last lot. Edit or delete the holding instead." })
-  }
-  run('DELETE FROM lots WHERE id = ?', [req.params.id])
-  recomputeHolding(lot.holding_id)
-  res.json(all('SELECT * FROM lots WHERE holding_id = ? ORDER BY purchase_date, id', [lot.holding_id]))
-})
+app.use(holdingsRouter())
 
 // ── Cash Accounts ──
 
@@ -376,95 +295,7 @@ app.get('/api/price-history/:ticker', async (req, res) => {
   }
 })
 
-// ── Snapshots ──
-
-app.get('/api/snapshots', (req, res) => {
-  const rows = all('SELECT * FROM snapshots ORDER BY date ASC')
-  const parse = (b) => { try { return b ? JSON.parse(b) : null } catch { return null } }
-  res.json(rows.map(r => ({ ...r, breakdown: parse(r.breakdown) })))
-})
-
-// ── Transactions ──
-
-app.get('/api/transactions', (req, res) => {
-  const { account } = req.query
-  if (account && account !== 'all') {
-    return res.json(all('SELECT * FROM transactions WHERE account = ? ORDER BY date DESC', [account]))
-  }
-  res.json(all('SELECT * FROM transactions ORDER BY date DESC'))
-})
-
-// Distinct account names that have transactions (for the filter toggle).
-app.get('/api/transactions/accounts', (req, res) => {
-  const rows = all("SELECT DISTINCT account FROM transactions WHERE account != '' ORDER BY account")
-  res.json(rows.map(r => r.account))
-})
-
-// Cumulative balance over time, built from the transaction history.
-// Returns [{ date, balance }] — a running net of income minus expenses.
-app.get('/api/history', (req, res) => {
-  const { account } = req.query
-  const rows = (account && account !== 'all')
-    ? all('SELECT date, amount, type FROM transactions WHERE account = ? ORDER BY date ASC', [account])
-    : all('SELECT date, amount, type FROM transactions ORDER BY date ASC')
-
-  const byDate = new Map()
-  let running = 0
-  for (const r of rows) {
-    running += r.type === 'income' ? r.amount : -r.amount
-    byDate.set(r.date, running) // last write per date wins → end-of-day balance
-  }
-  res.json([...byDate.entries()].map(([date, balance]) => ({ date, balance })))
-})
-
-app.post('/api/transactions', (req, res) => {
-  const { date, category, description, amount, type, account } = req.body
-  const result = run(
-    'INSERT INTO transactions (date, category, description, amount, type, account) VALUES (?, ?, ?, ?, ?, ?)',
-    [date, category || '', description || '', amount, type || 'expense', account || '']
-  )
-  res.json(get('SELECT * FROM transactions WHERE id = ?', [result.lastInsertRowid]))
-})
-
-app.post('/api/transactions/import', noDemo, upload.single('file'), (req, res) => {
-  if (!req.file) return res.status(400).json({ error: 'No file' })
-  const account = req.body.account || ''
-  const rows = parseCSV(req.file.buffer.toString('utf-8'))
-  const { txns, invalid } = csvToTransactions(rows)
-  if (txns.length === 0) {
-    return res.status(400).json({
-      error: invalid
-        ? `No rows with a readable date (${invalid} skipped). Dates must be YYYY-MM-DD or DD/MM/YYYY.`
-        : 'CSV must have a date and a value/amount column'
-    })
-  }
-  const existing = all('SELECT date, type, amount, description FROM transactions WHERE account = ?', [account])
-  const { fresh, skipped } = splitNew(existing, txns)
-  for (const t of fresh) {
-    run(
-      'INSERT INTO transactions (date, category, description, amount, type, account) VALUES (?, ?, ?, ?, ?, ?)',
-      [t.date, t.category, t.description, t.amount, t.type, account]
-    )
-  }
-  res.json({ imported: fresh.length, skipped: skipped.length, invalid })
-})
-
-app.get('/api/transactions/export', (req, res) => {
-  const rows = all('SELECT * FROM transactions ORDER BY date DESC')
-  const header = 'date,account,category,description,amount,type'
-  const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`
-  const csv = [header, ...rows.map(r =>
-    [r.date, r.account, r.category, r.description, r.amount, r.type].map(esc).join(',')
-  )].join('\n')
-  res.setHeader('Content-Type', 'text/csv')
-  res.setHeader('Content-Disposition', 'attachment; filename=transactions.csv')
-  res.send(csv)
-})
-
-app.delete('/api/transactions/:id', (req, res) => {
-  run('DELETE FROM transactions WHERE id = ?', [req.params.id])
-  res.json({ ok: true })
-})
+app.use(transactionsRouter({ noDemo }))
 
 // ── FX ──
 
@@ -821,62 +652,7 @@ async function recordSnapshot() {
       [riyadhToday(), s.gross, breakdown])
 }
 
-// ── Pairing (server/devices.js; links made with server/pair.js inside the container) ──
-
-const inside = (req, res, next) => (isDirect(req) ? next() : res.status(404).end())
-app.post('/internal/pair', inside, (req, res) => {
-  const hours = Math.min(Math.max(Number(req.body.hours) || 1, 0.1), 72)
-  res.json({ path: `/pair/${createCode(req.body.name, hours)}`, hours })
-})
-app.get('/internal/devices', inside, (req, res) => res.json(listDevices()))
-app.delete('/internal/devices/:id', inside, (req, res) => { removeDevice(req.params.id); res.json({ ok: true }) })
-
-const esc = s => s.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`)
-const pairPage = body => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Pair browser</title>
-<style>body{margin:0;min-height:100vh;display:grid;place-items:center;padding:16px;background:#0a0a0f;color:#e2e8f0;font:16px/1.5 system-ui,sans-serif}main{max-width:22rem;text-align:center}button{font:inherit;font-weight:600;background:#6366f1;color:#fff;border:0;border-radius:12px;padding:.75rem 1.5rem;margin-top:.5rem;cursor:pointer}</style></head><body><main>${body}</main></body></html>`
-const usedUp = '<p>This pairing link has expired or was already used.</p>'
-// A page with a button rather than pairing on GET, so a link preview can't use the code up.
-app.get('/pair/:code', (req, res) => {
-  const c = peekCode(req.params.code)
-  res.set('Cache-Control', 'no-store').status(c ? 200 : 410).type('html').send(pairPage(c
-    ? `<p>Pair this browser as <b>${esc(c.name)}</b>? It will show your real numbers from now on.</p><form method="post"><button>Pair this browser</button></form>`
-    : usedUp))
-})
-app.post('/pair/:code', (req, res) => {
-  const t = consumeCode(req.params.code)
-  if (!t) return res.set('Cache-Control', 'no-store').status(410).type('html').send(pairPage(usedUp))
-  setDeviceCookie(res, t)
-  res.redirect(303, '/')
-})
-
-// ── AI handoff (server/handoff.js) ──
-
-app.get('/api/handoff/export', (req, res) => {
-  const today = riyadhToday()
-  res.attachment(`networth-for-ai-${today}.md`).type('text/markdown').send(exportMarkdown(today))
-})
-
-// Dry run: every change with its before/after or its error; nothing is kept.
-app.post('/api/handoff/preview', (req, res) => {
-  const bad = checkEnvelope(req.body)
-  if (bad) return res.status(400).json({ error: bad })
-  res.json({ results: applyHandoff(req.body) })
-})
-
-app.post('/api/handoff/apply', noDemo, (req, res) => {
-  const bad = checkEnvelope(req.body)
-  if (bad) return res.status(400).json({ error: bad })
-  const backup = backupCopy(`pre-handoff-${new Date().toISOString().replace(/[:.]/g, '-')}.db`)
-  try {
-    const results = applyHandoff(req.body, { commit: true, afterLots: ids => ids.forEach(recomputeHolding) })
-    const changed = results.filter(r => r.action !== 'same').length
-    setSetting('handoff:last', `as of ${req.body.as_of || 'an unknown date'}, applied ${riyadhToday()} (${changed} changes)`)
-    recordSnapshot().catch(e => console.error('snapshot failed:', e))
-    res.json({ results, backup })
-  } catch (e) {
-    res.status(400).json({ error: e.message, backup })
-  }
-})
+app.use(adminRouter({ noDemo, setDeviceCookie, recordSnapshot }))
 
 // ── Serve frontend in production ──
 
