@@ -105,22 +105,16 @@ export default function HistoryChart({ account = 'all', title = 'Balance History
           <ResponsiveContainer width="100%" height="100%">
             <AreaChart data={series} margin={{ top: 4, right: 4, bottom: 0, left: 0 }}>
               <defs>
-                <linearGradient id="nwStroke" x1="0" y1="0" x2="1" y2="0">
-                  <stop offset="0%" stopColor="#818cf8" />
-                  <stop offset="55%" stopColor="#38bdf8" />
-                  <stop offset="100%" stopColor="#34d399" />
-                </linearGradient>
                 <linearGradient id="nwGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#38bdf8" stopOpacity={0.32} />
-                  <stop offset="65%" stopColor="#6366f1" stopOpacity={0.10} />
-                  <stop offset="100%" stopColor="#6366f1" stopOpacity={0} />
+                  <stop offset="0%" stopColor={isUp ? '#30D158' : '#FF453A'} stopOpacity={0.20} />
+                  <stop offset="100%" stopColor={isUp ? '#30D158' : '#FF453A'} stopOpacity={0} />
                 </linearGradient>
               </defs>
               <XAxis
                 dataKey="date"
                 axisLine={false}
                 tickLine={false}
-                tick={{ fontSize: 11, fill: '#8b95ab' }}
+                tick={{ fontSize: 11, fill: '#9898a6' }}
                 minTickGap={40}
                 tickFormatter={d => {
                   const dt = new Date(d)
@@ -130,12 +124,12 @@ export default function HistoryChart({ account = 'all', title = 'Balance History
               <YAxis
                 axisLine={false}
                 tickLine={false}
-                tick={{ fontSize: 11, fill: '#8b95ab' }}
+                tick={{ fontSize: 11, fill: '#9898a6' }}
                 tickFormatter={v => `${(v / 1000).toFixed(0)}k`}
                 width={45}
               />
               <Tooltip content={<CustomTooltip />} />
-              <Area type="monotone" dataKey="balance" stroke="url(#nwStroke)" strokeWidth={2.4} fill="url(#nwGrad)" isAnimationActive={false} />
+              <Area type="monotone" dataKey="balance" stroke={isUp ? '#30D158' : '#FF453A'} strokeWidth={2} fill="url(#nwGrad)" isAnimationActive={false} />
             </AreaChart>
           </ResponsiveContainer>
         </div>

@@ -10,6 +10,7 @@ export default function Transactions() {
   const [accounts, setAccounts] = useState([])
   const [filter, setFilter] = useState('all')
   const [showForm, setShowForm] = useState(false)
+  const [showChart, setShowChart] = useState(false)
   const [form, setForm] = useState({ date: today(), category: '', description: '', amount: '', type: 'expense', account: '' })
   const [importAccount, setImportAccount] = useState('')
   const [importing, setImporting] = useState(false)
@@ -137,12 +138,26 @@ export default function Transactions() {
         </div>
       )}
 
-      {/* History chart for the selected account */}
-      <HistoryChart
-        account={filter}
-        title={filter === 'all' ? 'Balance history' : `Balance history · ${filter}`}
-        height={200}
-      />
+      {/* History chart (collapsed by default to keep ledger uncluttered) */}
+      <div>
+        <button
+          type="button"
+          onClick={() => setShowChart(s => !s)}
+          aria-expanded={showChart}
+          className="text-xs font-medium text-slate-400 hover:text-white px-3 py-1.5 rounded-lg glass glass-hover transition-colors"
+        >
+          {showChart ? 'Hide balance history' : 'Show balance history'}
+        </button>
+        {showChart && (
+          <div className="mt-3">
+            <HistoryChart
+              account={filter}
+              title={filter === 'all' ? 'Balance history' : `Balance history · ${filter}`}
+              height={200}
+            />
+          </div>
+        )}
+      </div>
 
       {/* Summary */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">

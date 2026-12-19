@@ -39,7 +39,7 @@ export default function CashAccounts({ summary, onUpdate }) {
   return (
     <div className="glass rounded-2xl p-6">
       <div className="flex items-center justify-between mb-4">
-        <h3 className="text-sm font-medium text-slate-300 uppercase tracking-wider flex items-center gap-2"><span className="size-2 rounded-full bg-emerald-400" aria-hidden />Cash &amp; Bank</h3>
+        <h3 className="text-sm font-medium text-slate-300 uppercase tracking-wider flex items-center gap-2"><span className="size-2 rounded-full bg-[#30D158]" aria-hidden />Cash &amp; Bank</h3>
         <button onClick={() => setForm(form ? null : { name: '', amount: '', pending: '', type: 'bank', currency: 'SAR' })}
           className="flex items-center gap-1 text-xs text-accent-light hover:text-white transition-colors">
           {form && !form.id ? <X size={14} /> : <Plus size={14} />}
@@ -71,7 +71,7 @@ export default function CashAccounts({ summary, onUpdate }) {
         {accounts.map(a => {
           const usd = a.currency === 'USD'
           return (
-            <div key={a.id} className="p-4 bg-dark-700/70 rounded-xl border border-emerald-400/12 hover:border-emerald-400/30 transition-colors">
+            <div key={a.id} className="p-4 bg-dark-700/70 rounded-xl border border-white/[0.06] hover:border-white/[0.15] transition-colors">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-sm text-slate-300 truncate">{a.name}</span>
                 <button onClick={() => setForm({ ...a, pending: a.pending || '' })} aria-label={`Edit ${a.name}`} className="p-1.5 -mr-1.5 text-slate-500 hover:text-accent"><Pencil size={13} /></button>

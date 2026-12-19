@@ -209,7 +209,7 @@ export default function SavingsDeposits({ summary, onUpdate }) {
   return (
     <div className="glass rounded-2xl p-6">
       <div className="flex items-center justify-between mb-4">
-        <h3 className="text-sm font-medium text-slate-300 uppercase tracking-wider flex items-center gap-2"><span className="size-2 rounded-full bg-sky-400" aria-hidden />Savings &amp; Deposits</h3>
+        <h3 className="text-sm font-medium text-slate-300 uppercase tracking-wider flex items-center gap-2"><span className="size-2 rounded-full bg-[#32ADE6]" aria-hidden />Savings &amp; Deposits</h3>
         <button
           onClick={() => (form ? setForm(null) : openForm({ ...EMPTY }))}
           className="flex items-center gap-1 text-xs text-accent-light hover:text-white transition-colors"
@@ -381,7 +381,7 @@ export default function SavingsDeposits({ summary, onUpdate }) {
           {rows.map(row => {
             const usd = row.currency === 'USD'
             return (
-              <div key={row.id} className="p-4 bg-dark-700/70 rounded-xl border border-sky-400/14 hover:border-sky-400/32 transition-colors">
+              <div key={row.id} className="p-4 bg-dark-700/70 rounded-xl border border-white/[0.06] hover:border-white/[0.15] transition-colors">
                 <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 mb-1">
                   <span className="min-w-0 grow basis-36 text-sm text-slate-300 truncate">{row.name}</span>
                   <div className="ml-auto flex items-center gap-1 shrink-0">

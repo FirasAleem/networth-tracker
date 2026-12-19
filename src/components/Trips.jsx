@@ -14,10 +14,10 @@ const CATEGORIES = [
   'Shopping & gifts', 'Health', 'Fees & admin', 'Subscriptions', 'Other'
 ]
 const COLORS = {
-  Flights: '#6366f1', 'Rail & ground transport': '#06b6d4', Accommodation: '#8b5cf6', Activities: '#ec4899',
-  'Food & dining': '#22c55e', Groceries: '#14b8a6', 'Shopping & gifts': '#f97316', Health: '#e879f9',
-  'Fees & admin': '#94a3b8', Subscriptions: '#a3e635', Other: '#64748b', 'Not itemised': '#475569',
-  'Paid from other money': '#475569', 'Rounding vs group balances': '#475569'
+  Flights: '#FF9F0A', 'Rail & ground transport': '#32ADE6', Accommodation: '#BF5AF2', Activities: '#FF375F',
+  'Food & dining': '#30D158', Groceries: '#00C7BE', 'Shopping & gifts': '#FFD60A', Health: '#FF6961',
+  'Fees & admin': '#AC8E68', Subscriptions: '#5E5CE6', Other: '#8E8E93', 'Not itemised': '#48484A',
+  'Paid from other money': '#48484A', 'Rounding vs group balances': '#48484A'
 }
 const EXTRA = ['#f59e0b', '#38bdf8', '#fb7185', '#c084fc', '#facc15', '#2dd4bf']
 const color = c => COLORS[c] || EXTRA[[...String(c)].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 0) % EXTRA.length]
@@ -701,13 +701,7 @@ function ItemRow({ it, fx, byId, legName, categories, update, reset }) {
   return (
     <div className="py-0.5">
       <div className="flex items-center gap-1.5 py-2.5 px-1 rounded-xl hover:bg-white/[0.03] transition-colors">
-        {isCardCheck && (
-          <CountCheckbox
-            checked={!!it.counts}
-            onChange={v => update(it.id, { counts: v })}
-            label={`Count ${it.title}`}
-          />
-        )}
+
         <button
           type="button"
           onClick={() => setEdit(e => !e)}
@@ -766,13 +760,13 @@ function ItemRow({ it, fx, byId, legName, categories, update, reset }) {
             </p>
           )}
           <div className="flex flex-wrap items-end gap-3">
-            {isFundingToggle && (
+            {(isCardCheck || isFundingToggle) && (
               <label className="inline-flex items-center gap-2 min-h-[40px] sm:min-h-[36px] px-3 rounded-xl bg-dark-600 border border-dark-500 text-xs text-slate-200 cursor-pointer">
                 <input
                   type="checkbox"
                   checked={!!it.counts}
                   onChange={e => update(it.id, { counts: e.target.checked })}
-                  className="accent-indigo-500"
+                  className="accent-[#0A84FF]"
                 />
                 Count in category
               </label>

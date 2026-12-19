@@ -13,8 +13,6 @@ function SARValue({ amount, sign = '', symbolClass = 'text-slate-400' }) {
   )
 }
 
-// Headline is gross assets (cash + savings + investments; debts not taken off).
-// Beside it: after confirmed pending items, after debts, and the Future projection entry.
 export default function NetWorthHeader({ summary, onOpen, onOpenFuture }) {
   if (!summary) return null
 
@@ -22,17 +20,18 @@ export default function NetWorthHeader({ summary, onOpen, onOpenFuture }) {
   const owedTotal = summary.debts.total
   const bankTotal = summary.cashTotal - summary.physicalTotal
 
+  // Diverse full-spectrum Apple HIG system colors (Green, Gold, Sky, Orange, Red) in crisp iOS icon squircles
   const cards = [
-    { label: 'Bank', value: bankTotal, icon: Wallet, color: 'text-emerald-300', bg: 'bg-emerald-500/15', kpi: 'kpi-emerald' },
-    { label: 'Physical cash', value: summary.physicalTotal, icon: Banknote, color: 'text-lime-300', bg: 'bg-lime-500/15', kpi: 'kpi-lime' },
-    { label: 'Savings & Deposits', value: summary.savingsTotal, icon: PiggyBank, color: 'text-sky-300', bg: 'bg-sky-500/15', kpi: 'kpi-cyan' },
+    { label: 'Bank', value: bankTotal, icon: Wallet, squircle: 'bg-[#30D158] text-black' },
+    { label: 'Physical cash', value: summary.physicalTotal, icon: Banknote, squircle: 'bg-[#FFD60A] text-black' },
+    { label: 'Savings & Deposits', value: summary.savingsTotal, icon: PiggyBank, squircle: 'bg-[#32ADE6] text-black' },
     {
-      label: 'Investments', value: summary.investmentTotal, icon: BarChart3, color: 'text-indigo-300', bg: 'bg-indigo-500/15', kpi: 'kpi-indigo',
+      label: 'Investments', value: summary.investmentTotal, icon: BarChart3, squircle: 'bg-[#FF9F0A] text-black',
       note: `${holdingCount} ${holdingCount === 1 ? 'holding' : 'holdings'}`,
       tab: 'holdings',
     },
     {
-      label: 'Owed', value: owedTotal, icon: CreditCard, color: 'text-rose-300', bg: 'bg-rose-500/15', kpi: 'kpi-rose', owed: owedTotal > 0,
+      label: 'Owed to friends', value: owedTotal, icon: CreditCard, squircle: 'bg-[#FF453A] text-white', owed: owedTotal > 0,
       tab: 'debts', wide: true,
     },
   ]
@@ -43,46 +42,45 @@ export default function NetWorthHeader({ summary, onOpen, onOpenFuture }) {
   }, 0)
   const isPositive = totalPnL >= 0
 
-  // Asset composition segments for subtle visual mix bar inside hero
   const mixParts = [
-    { key: 'bank', label: 'Bank', val: Math.max(0, bankTotal), cls: 'bg-emerald-400' },
-    { key: 'physical', label: 'Physical', val: Math.max(0, summary.physicalTotal), cls: 'bg-lime-400' },
-    { key: 'savings', label: 'Savings', val: Math.max(0, summary.savingsTotal), cls: 'bg-sky-400' },
-    { key: 'investments', label: 'Investments', val: Math.max(0, summary.investmentTotal), cls: 'bg-indigo-400' },
+    { key: 'bank', label: 'Bank', val: Math.max(0, bankTotal), color: '#30D158' },
+    { key: 'physical', label: 'Physical', val: Math.max(0, summary.physicalTotal), color: '#FFD60A' },
+    { key: 'savings', label: 'Savings', val: Math.max(0, summary.savingsTotal), color: '#32ADE6' },
+    { key: 'investments', label: 'Investments', val: Math.max(0, summary.investmentTotal), color: '#FF9F0A' },
   ].filter(p => p.val > 0)
   const mixTotal = mixParts.reduce((s, p) => s + p.val, 0)
 
   return (
-    <div className="space-y-6">
-      <div className="hero-glass rounded-2xl p-6 sm:p-8 text-center">
-        <p className="text-xs sm:text-sm font-medium text-indigo-200/80 uppercase tracking-[0.18em] mb-2">Net worth</p>
-        <div className="flex items-center justify-center gap-4 animate-count">
-          <RiyalSymbol size={36} className="text-indigo-300/75" />
+    <div className="space-y-5">
+      <div className="glass rounded-2xl p-6 sm:p-8 text-center">
+        <p className="text-xs font-semibold text-slate-400 uppercase tracking-[0.16em] mb-2">Gross Assets</p>
+        <div className="flex items-center justify-center gap-3.5 animate-count">
+          <RiyalSymbol size={34} className="text-slate-500" />
           <span className="text-5xl sm:text-6xl font-bold tracking-tight text-white tabular-nums">
             {fmtMoney(summary.gross)}
           </span>
         </div>
+
         <div className="mt-3.5 flex justify-center">
           <div className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs sm:text-sm font-medium ${
             isPositive
-              ? 'bg-emerald-500/15 text-emerald-300 ring-1 ring-emerald-400/25'
-              : 'bg-rose-500/15 text-rose-300 ring-1 ring-rose-400/25'
+              ? 'bg-[#30D158]/15 text-[#30D158]'
+              : 'bg-[#FF453A]/15 text-[#FF6961]'
           }`}>
-            {isPositive ? <TrendingUp size={15} /> : <TrendingDown size={15} />}
+            {isPositive ? <TrendingUp size={14} /> : <TrendingDown size={14} />}
             <span className="tabular-nums">{isPositive ? '+' : ''}{fmtMoney(totalPnL)}</span>
-            <span className="text-slate-300/80 font-normal ml-0.5">unrealized P&amp;L</span>
+            <span className="text-slate-300/90 font-normal">investments vs cost</span>
           </div>
         </div>
 
-        {/* Subtle full-asset mix bar */}
         {mixTotal > 0 && (
           <div className="mt-5 max-w-md mx-auto">
-            <div className="h-1.5 rounded-full overflow-hidden flex gap-0.5 bg-dark-700/80" aria-hidden="true">
+            <div className="h-2 rounded-full overflow-hidden flex gap-0.5 bg-[#1c1c20]" aria-hidden="true">
               {mixParts.map(p => (
                 <div
                   key={p.key}
-                  className={`${p.cls} h-full first:rounded-l-full last:rounded-r-full`}
-                  style={{ width: `${(p.val / mixTotal) * 100}%` }}
+                  className="h-full first:rounded-l-full last:rounded-r-full"
+                  style={{ width: `${(p.val / mixTotal) * 100}%`, backgroundColor: p.color }}
                   title={`${p.label}: ${((p.val / mixTotal) * 100).toFixed(1)}%`}
                 />
               ))}
@@ -90,20 +88,22 @@ export default function NetWorthHeader({ summary, onOpen, onOpenFuture }) {
           </div>
         )}
 
-        <div className="mt-5 flex flex-wrap justify-center gap-2 sm:gap-3">
+        <div className="mt-5 flex flex-wrap justify-center gap-2.5">
           {Math.abs(summary.pendingNet) > 0.004 && (
-            <button onClick={() => onOpen?.('debts')} className="px-4 py-2 rounded-xl bg-dark-700/85 hover:bg-dark-600 border border-white/[0.06] hover:border-amber-400/30 text-left transition-colors">
-              <span className="block text-[11px] uppercase tracking-wider text-slate-400">After pending</span>
+            <button onClick={() => onOpen?.('debts')} className="px-4 py-2 rounded-xl bg-[#1c1c20] hover:bg-[#25252b] border border-white/[0.08] text-left transition-colors">
+              <span className="block text-[11px] uppercase tracking-wider text-slate-400">With pending</span>
               <span className="text-sm font-semibold text-white"><Sar value={summary.afterPending} /></span>
-              <span className={`ml-2 text-xs font-medium ${summary.pendingNet >= 0 ? 'text-emerald-300' : 'text-rose-300'}`}><Sar value={summary.pendingNet} size={9} sign /></span>
+              <span className={`ml-2 text-xs font-medium ${summary.pendingNet >= 0 ? 'text-[#30D158]' : 'text-[#FF6961]'}`}>
+                <Sar value={summary.pendingNet} size={9} sign />
+              </span>
             </button>
           )}
           <button
             onClick={() => onOpen?.('debts')}
-            title="After pending, minus what you owe friends and what's on your cards (not the unbilled rest of 0% installment plans), plus refunds due back onto cards"
-            className="px-4 py-2 rounded-xl bg-dark-700/85 hover:bg-dark-600 border border-white/[0.06] hover:border-rose-400/30 text-left transition-colors"
+            title="Gross assets + confirmed pending, minus money owed to friends and non-installment card balances, plus refunds due back onto cards"
+            className="px-4 py-2 rounded-xl bg-[#1c1c20] hover:bg-[#25252b] border border-white/[0.08] text-left transition-colors"
           >
-            <span className="block text-[11px] uppercase tracking-wider text-slate-400">After debts</span>
+            <span className="block text-[11px] uppercase tracking-wider text-slate-400">True Net (incl. pending &amp; debts)</span>
             <span className="text-sm font-semibold text-white"><Sar value={summary.netWorth} /></span>
           </button>
           {onOpenFuture && (
@@ -111,14 +111,14 @@ export default function NetWorthHeader({ summary, onOpen, onOpenFuture }) {
               type="button"
               onClick={onOpenFuture}
               title="Explore full net worth projections across bank, savings profit, investments, dividends, and installments"
-              className="px-4 py-2 rounded-xl bg-gradient-to-r from-indigo-500/22 via-sky-500/18 to-emerald-500/16 hover:from-indigo-500/32 hover:to-sky-500/28 border border-indigo-400/35 hover:border-sky-400/50 text-left transition-all"
+              className="px-4 py-2 rounded-xl bg-[#0A84FF]/15 hover:bg-[#0A84FF]/24 border border-[#0A84FF]/35 text-left transition-colors"
             >
-              <span className="flex items-center gap-1 text-[11px] uppercase tracking-wider text-sky-300 font-medium">
+              <span className="flex items-center gap-1 text-[11px] uppercase tracking-wider text-[#409CFF] font-semibold">
                 <Sparkles size={11} />
                 Future
               </span>
               <span className="inline-flex items-center gap-0.5 text-sm font-semibold text-white">
-                Projections <ChevronRight size={14} className="text-sky-300" />
+                Projections <ChevronRight size={14} className="text-[#409CFF]" />
               </span>
             </button>
           )}
@@ -132,19 +132,19 @@ export default function NetWorthHeader({ summary, onOpen, onOpenFuture }) {
             <Tag
               key={card.label}
               onClick={card.tab ? () => onOpen?.(card.tab) : undefined}
-              className={`text-left glass ${card.kpi} rounded-xl p-3 sm:p-4 xl:p-5 transition-all ${card.wide ? 'col-span-2 lg:col-span-1' : ''}`}
+              className={`text-left glass glass-hover rounded-xl p-3.5 sm:p-4 xl:p-5 transition-colors ${card.wide ? 'col-span-2 lg:col-span-1' : ''}`}
             >
-              <div className="flex items-center gap-2 sm:gap-3 mb-2 sm:mb-3">
-                <div className={`p-1.5 sm:p-2 rounded-lg shrink-0 ${card.bg}`}>
-                  <card.icon size={18} className={card.color} />
+              <div className="flex items-center gap-2.5 mb-2.5">
+                <div className={`w-7 h-7 sm:w-8 sm:h-8 rounded-lg shrink-0 flex items-center justify-center ${card.squircle}`}>
+                  <card.icon size={16} strokeWidth={2.2} />
                 </div>
-                <span className="text-xs sm:text-sm leading-tight text-slate-300">{card.label}</span>
+                <span className="text-xs sm:text-sm leading-tight text-slate-300 font-medium">{card.label}</span>
               </div>
-              <p className={`text-base sm:text-xl xl:text-2xl font-semibold ${card.owed ? 'text-rose-300' : 'text-white'}`}>
+              <p className={`text-base sm:text-xl xl:text-2xl font-semibold ${card.owed ? 'text-[#FF6961]' : 'text-white'}`}>
                 <SARValue
                   amount={card.value}
                   sign={card.owed ? '−' : ''}
-                  symbolClass={card.owed ? 'text-rose-300/75' : 'text-slate-400'}
+                  symbolClass={card.owed ? 'text-[#FF6961]/75' : 'text-slate-400'}
                 />
               </p>
               {card.note && <p className="mt-1 text-xs text-slate-400">{card.note}</p>}

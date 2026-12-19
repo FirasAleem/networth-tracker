@@ -13,9 +13,12 @@ export function addMonthsIso(date, n) {
 /**
  * Compute a full multi-bucket net worth projection over `months` months.
  *
- * Baseline (`investAnnualPct = 0`, `monthlyContribution = 0`, `settleDebts = false`)
- * uses strictly scheduled/expected events from `/api/forecast` so numbers stay
- * grounded in real accounts, rates, dividends, and installment schedules.
+ * Supports interactive client-side exploration:
+ * - `accountOverrides`: { [accountName]: { enabled?: boolean, balance?: number|null, rate?: number|null } }
+ *   lets the user toggle accounts like Vision Bank on/off or test moving balances/rates.
+ * - `autoSweep`: when true (default), bank checking shortfalls automatically sweep from savings
+ *   (matching real life when card bills hit SNB), keeping Bucket Shift intuitive while still
+ *   reporting total swept amount in `alerts.topUpNeeded`.
  */
 export function buildFutureProjection({
   forecast,
@@ -28,11 +31,14 @@ export function buildFutureProjection({
   includeProfit = true,
   includeDividends = true,
   settleDebts = false,
+  autoSweep = true,
+  accountOverrides = {},
 }) {
   if (!forecast || !summary) return null
 
   const startDate = today || new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Riyadh' })
   const endDate = addMonthsIso(startDate, months)
+  const usdToSar = Number(summary.usdToSar || 3.75)
 
   const start = {
     date: startDate,
@@ -46,6 +52,19 @@ export function buildFutureProjection({
   }
 
   const debtsTotal = Number(summary.debts?.total || 0)
+  const savingsAccountsByName = new Map()
+  for (const a of summary.cash || []) {
+    if (a.type === 'savings' || a.type === 'deposit') savingsAccountsByName.set(a.name, a)
+  }
+
+  // Names whose profit/reward events are overridden (either disabled or recomputed with custom balance/rate)
+  const overriddenNames = new Set()
+  for (const [name, ov] of Object.entries(accountOverrides || {})) {
+    if (!ov) continue
+    if (ov.enabled === false || ov.balance != null || ov.rate != null) {
+      overriddenNames.add(name)
+    }
+  }
 
   const baseEvents = (forecast.events || [])
     .filter(e => {
@@ -53,6 +72,10 @@ export function buildFutureProjection({
       if (!includeExpected && e.kind === 'pending' && e.status === 'expected') return false
       if (!includeProfit && e.kind === 'profit') return false
       if (!includeDividends && e.kind === 'dividend') return false
+      if (e.kind === 'profit') {
+        const baseName = e.label.replace(/ (profit|rewards|matures)$/i, '')
+        if (overriddenNames.has(baseName)) return false
+      }
       return true
     })
     .map(e => ({
@@ -64,6 +87,43 @@ export function buildFutureProjection({
     }))
 
   const synthetic = []
+
+  // Recompute profit/reward events for any enabled account with a custom balance/rate override
+  if (includeProfit) {
+    const firstNextMonth = addMonthsIso(startDate.slice(0, 8) + '01', 1)
+    for (const name of overriddenNames) {
+      const ov = accountOverrides[name]
+      if (!ov || ov.enabled === false) continue
+      const a = savingsAccountsByName.get(name)
+      if (!a || a.include === 0 || a.profit_only) continue
+      const fx = a.currency === 'USD' ? usdToSar : 1
+      const effRate = ov.rate != null ? Number(ov.rate) : (a.profit_rate != null ? Number(a.profit_rate) : null)
+      let bal = ov.balance != null ? Number(ov.balance) / fx : Number(a.amount || 0)
+      const isDaily = a.payout === 'daily'
+      if (a.type === 'savings') {
+        for (let d = firstNextMonth; d <= endDate; d = addMonthsIso(d, 1)) {
+          const nDays = daysBetween(addMonthsIso(d, -1), d)
+          const p = effRate != null
+            ? (isDaily ? bal * (Math.pow(1 + effRate / 100 / 365, nDays) - 1) : bal * effRate / 100 * nDays / 360)
+            : (a.monthlyProfit || 0)
+          bal += p
+          if (p > 0) {
+            synthetic.push({
+              date: d, label: `${a.name} profit`, kind: 'profit', status: 'modeled',
+              cash: 0, savings: p * fx, investments: 0, net: p * fx,
+            })
+          }
+          if (a.reward_monthly > 0 && bal > 0) {
+            synthetic.push({
+              date: d, label: `${a.name} rewards`, kind: 'profit', status: 'modeled',
+              cash: 0, savings: a.reward_monthly * fx, investments: 0, net: a.reward_monthly * fx,
+            })
+          }
+        }
+      }
+    }
+  }
+
   if (settleDebts && debtsTotal > 0.004) {
     synthetic.push({
       date: startDate,
@@ -111,11 +171,16 @@ export function buildFutureProjection({
 
   const combined = [...baseEvents, ...synthetic].sort((a, b) => a.date.localeCompare(b.date))
 
+  // Track both raw bank (to report exact sweep/top-up needed) AND auto-swept bank/savings
+  let rawCash = start.cash
   let cash = start.cash
   let savings = start.savings
   let investments = start.investments
   let net = start.net
   const physical = start.physical
+  let totalSwept = 0
+  let firstBankLow = null
+  let firstShort = null
 
   const totals = {
     savingsProfit: 0,
@@ -130,12 +195,29 @@ export function buildFutureProjection({
 
   const timeline = []
   for (const e of combined) {
+    rawCash += e.cash
     cash += e.cash
     savings += e.savings
     investments += e.investments
     net += e.net
+
+    if (rawCash < 0 && !firstBankLow) {
+      firstBankLow = { date: e.date, label: e.label }
+    }
+
+    // Auto-sweep from savings when bank checking dips below 0
+    if (autoSweep && cash < 0 && savings > 0) {
+      const sweep = Math.min(savings, -cash)
+      cash += sweep
+      savings -= sweep
+      totalSwept += sweep
+    }
+
     const liquid = cash + savings
     const gross = cash + physical + savings + investments
+    if (liquid < 0 && !firstShort) {
+      firstShort = { date: e.date, label: e.label }
+    }
 
     if (e.kind === 'profit') totals.savingsProfit += e.savings + e.cash
     else if (e.kind === 'dividend') totals.dividends += e.cash + e.savings
@@ -149,6 +231,7 @@ export function buildFutureProjection({
       ...e,
       deltaGross: e.cash + e.savings + e.investments,
       balCash: cash,
+      rawBalCash: rawCash,
       balSavings: savings,
       balInvestments: investments,
       balLiquid: liquid,
@@ -216,10 +299,8 @@ export function buildFutureProjection({
     investments: end.investments - start.investments,
   }
 
-  const firstShort = timeline.find(r => r.balLiquid < 0) || null
-  const firstBankLow = timeline.find(r => r.balCash < 0) || null
-  const minCash = timeline.reduce((m, r) => Math.min(m, r.balCash), start.cash)
-  const topUpNeeded = minCash < 0 ? Math.abs(minCash) : 0
+  const minRawCash = timeline.reduce((m, r) => Math.min(m, r.rawBalCash), start.cash)
+  const topUpNeeded = autoSweep ? totalSwept : (minRawCash < 0 ? Math.abs(minRawCash) : 0)
 
   const profitByLabel = new Map()
   for (const r of timeline) {
@@ -229,24 +310,30 @@ export function buildFutureProjection({
     }
   }
 
-  const usdToSar = Number(summary.usdToSar || 3.75)
   const yieldSources = []
   for (const a of summary.cash || []) {
     if (a.include === 0) continue
     if (a.type !== 'savings' && a.type !== 'deposit') continue
     const balSar = a.currency === 'USD' ? a.amount * usdToSar : a.amount
     const effSar = a.effectiveSAR != null ? Number(a.effectiveSAR) : balSar
-    const earned = profitByLabel.get(a.name) || 0
-    if (earned <= 0 && !a.profit_rate && !a.expectedProfit && !a.reward_monthly) continue
+    const ov = accountOverrides?.[a.name] || {}
+    const enabled = ov.enabled !== false
+    const modeledBase = ov.balance != null ? Number(ov.balance) : balSar
+    const earned = enabled ? (profitByLabel.get(a.name) || 0) : 0
+    if (!a.profit_rate && !a.expectedProfit && !a.reward_monthly && earned <= 0) continue
     const hasHeld = !a.profit_only && Math.abs(balSar - effSar) > 0.01
     yieldSources.push({
       kind: a.type,
       name: a.name,
+      interactive: a.type === 'savings',
+      enabled,
       balanceSar: effSar,
-      earningBaseSar: hasHeld ? balSar : null,
-      rateLabel: a.profit_rate != null
-        ? `${a.profit_rate}% p.a.${a.payout ? ` · ${a.payout}` : ''}${a.reward_monthly > 0 ? ' + rewards' : ''}`
-        : (a.maturity_date ? `Matures ${a.maturity_date}` : 'Fixed'),
+      earningBaseSar: hasHeld ? modeledBase : (ov.balance != null ? modeledBase : null),
+      defaultEarningBaseSar: balSar,
+      ratePct: ov.rate != null ? Number(ov.rate) : (a.profit_rate != null ? Number(a.profit_rate) : null),
+      rateLabel: (ov.rate != null ? `${ov.rate}% p.a.` : (a.profit_rate != null ? `${a.profit_rate}% p.a.` : (a.maturity_date ? `Matures ${a.maturity_date}` : 'Fixed')))
+        + (a.payout && a.type === 'savings' ? ` · ${a.payout}` : '')
+        + (a.reward_monthly > 0 ? ' + rewards' : ''),
       projectedSar: earned,
       projectedEndSar: a.profit_only ? earned : effSar + earned,
       profitOnly: !!a.profit_only,
@@ -261,6 +348,8 @@ export function buildFutureProjection({
     yieldSources.push({
       kind: 'holding',
       name,
+      interactive: false,
+      enabled: true,
       balanceSar: h.marketValueSAR,
       rateLabel: [
         divEarned > 0 ? 'Dividends' : null,
@@ -270,7 +359,7 @@ export function buildFutureProjection({
       projectedEndSar: h.marketValueSAR + divEarned + growthEarned,
     })
   }
-  yieldSources.sort((a, b) => b.projectedSar - a.projectedSar)
+  yieldSources.sort((a, b) => (b.interactive ? 1 : 0) - (a.interactive ? 1 : 0) || b.projectedSar - a.projectedSar)
 
   return {
     start,
@@ -281,6 +370,6 @@ export function buildFutureProjection({
     events: timeline,
     yieldSources,
     undated: forecast.undated || [],
-    alerts: { firstShort, firstBankLow, topUpNeeded },
+    alerts: { firstShort, firstBankLow, topUpNeeded, autoSweep },
   }
 }

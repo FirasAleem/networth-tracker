@@ -2,19 +2,17 @@ import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip } from 'recharts'
 import RiyalSymbol from './RiyalSymbol'
 import { fmtMoney } from '../lib/format'
 
-// Semantic Apple-HIG-inspired palette grouped by bucket:
-// Bank = emerald/teal, Physical = lime, Savings/Deposits = sky/cyan/blue, Investments = indigo/violet/fuchsia/amber
 const PALETTES = {
-  bank: ['#34d399', '#14b8a6', '#10b981'],
-  physical: ['#a3e635', '#84cc16'],
-  savings: ['#38bdf8', '#06b6d4', '#60a5fa', '#2dd4bf'],
-  investment: ['#818cf8', '#a78bfa', '#e879f9', '#fbbf24', '#f472b6', '#c084fc'],
+  physical: ['#FFD60A', '#F5C400'],
+  bank: ['#30D158', '#34C759'],
+  savings: ['#00C7BE', '#32ADE6', '#64D2FF', '#5AC8FA'],
+  investment: ['#FF9F0A', '#FF375F', '#BF5AF2', '#FF6961', '#AC8E68', '#5E5CE6'],
 }
 
 export default function PieBreakdown({ summary }) {
   if (!summary) return null
 
-  const counters = { bank: 0, physical: 0, savings: 0, investment: 0 }
+  const counters = { physical: 0, bank: 0, savings: 0, investment: 0 }
   const pickColor = bucket => {
     const arr = PALETTES[bucket] || PALETTES.investment
     const c = arr[counters[bucket] % arr.length]
@@ -60,10 +58,10 @@ export default function PieBreakdown({ summary }) {
     if (!active || !payload?.length) return null
     const d = payload[0]
     return (
-      <div className="glass rounded-lg px-3 py-2 text-sm shadow-lg border border-indigo-400/20">
+      <div className="rounded-lg bg-[#1c1c20] border border-white/15 px-3 py-2 text-sm shadow-xl">
         <p className="text-white font-medium">{d.name}</p>
-        <p className="text-slate-300 inline-flex items-center gap-1 tabular-nums">
-          <RiyalSymbol size={12} className="opacity-70" /> {fmtMoney(d.value)}
+        <p className="text-slate-200 inline-flex items-center gap-1 tabular-nums">
+          <RiyalSymbol size={12} className="opacity-75" /> {fmtMoney(d.value)}
         </p>
         <p className="text-slate-400">{pct(d.value)}%</p>
       </div>
@@ -72,10 +70,7 @@ export default function PieBreakdown({ summary }) {
 
   return (
     <div className="glass rounded-2xl p-6 h-full flex flex-col">
-      <h3 className="text-sm font-medium text-slate-300 uppercase tracking-wider mb-3 flex items-center gap-2">
-        <span className="size-2 rounded-full bg-gradient-to-r from-indigo-400 to-sky-400" aria-hidden />
-        Allocation
-      </h3>
+      <h3 className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-3">Allocation</h3>
       <div className="relative h-[220px]">
         <ResponsiveContainer width="100%" height="100%">
           <PieChart>
@@ -85,7 +80,7 @@ export default function PieBreakdown({ summary }) {
               cy="50%"
               innerRadius={60}
               outerRadius={90}
-              paddingAngle={3}
+              paddingAngle={2.5}
               cornerRadius={4}
               dataKey="value"
               stroke="none"
@@ -116,8 +111,8 @@ export default function PieBreakdown({ summary }) {
                 </div>
                 <span className="text-slate-300 font-medium tabular-nums ml-2">{share.toFixed(1)}%</span>
               </div>
-              <div className="mt-1 h-1 rounded-full bg-dark-700 overflow-hidden">
-                <div className="h-full rounded-full opacity-80" style={{ width: `${Math.max(2, share)}%`, backgroundColor: d.color }} />
+              <div className="mt-1 h-1 rounded-full bg-[#1c1c20] overflow-hidden">
+                <div className="h-full rounded-full" style={{ width: `${Math.max(2, share)}%`, backgroundColor: d.color }} />
               </div>
             </div>
           )
@@ -125,8 +120,8 @@ export default function PieBreakdown({ summary }) {
       </div>
 
       {summary.debts.total > 0 && (
-        <div className="flex items-center justify-between mt-auto pt-4 border-t border-dark-600 text-sm text-rose-300/90">
-          <span>Owed</span>
+        <div className="flex items-center justify-between mt-auto pt-4 border-t border-white/[0.08] text-sm text-[#FF6961]">
+          <span>Owed to friends</span>
           <span className="inline-flex items-center gap-1 font-medium tabular-nums">
             −<RiyalSymbol size={11} />{fmtMoney(summary.debts.total)}
           </span>

@@ -33,25 +33,40 @@ export default function Debts({ summary, onUpdate }) {
   const [adding, setAdding] = useState(false)
   if (!summary) return null
   const owed = summary.debts.total + summary.cardsUsed
+  const statementDue = (summary.cards || []).reduce((s, c) => s + (Number(c.statement_due) || 0), 0)
+  const nextDueDates = (summary.cards || []).filter(c => c.statement_due > 0 && c.statement_due_date).map(c => c.statement_due_date).sort()
+  const nextDueDate = nextDueDates[0] || null
+  const activePlans = (summary.installments || []).filter(p => !p.paidOff)
+  const monthlyPlans = activePlans.reduce((s, p) => s + (Number(p.perInstallment) || 0), 0)
+  const remainingPlans = activePlans.reduce((s, p) => s + (Number(p.remaining) || 0), 0)
+
   const stats = [
-    ['Friends', summary.debts.total],
-    ['On cards', summary.cardsUsed],
-    ['After everything', summary.afterEverything, "After pending and debts, minus what's on your cards, plus refunds due back onto them"]
+    ['Friends', summary.debts.total, null, null],
+    ['Monthly plans (0%)', monthlyPlans, remainingPlans > 0 ? `${fmtMoney(remainingPlans)} remaining total` : null, 'Monthly installment payments across active 0% plans'],
+    ['Total all-in', owed, `After everything: ${fmtMoney(summary.afterEverything)}`, "Friends + full card balances (including unbilled 0% installments)"],
   ]
 
   return (
     <div className="space-y-5 sm:space-y-6">
       <div className="glass rounded-2xl p-6 sm:p-8">
-        <p className="text-xs sm:text-sm text-slate-400 uppercase tracking-widest">Everything you owe</p>
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <p className="text-xs font-semibold text-slate-400 uppercase tracking-widest">
+            Due next statement{nextDueDate ? ` · ${fmtDate(nextDueDate, false)}` : ''}
+          </p>
+          <span className="text-xs text-slate-400">Billed on cards right now</span>
+        </div>
         <div className="mt-2 flex items-center gap-3">
           <RiyalSymbol size={30} className="text-slate-500" />
-          <span className="text-4xl sm:text-5xl font-bold tracking-tight text-loss tabular-nums">{fmtMoney(owed)}</span>
+          <span className="text-4xl sm:text-5xl font-bold tracking-tight text-white tabular-nums">{fmtMoney(statementDue)}</span>
         </div>
-        <dl className="mt-6 grid sm:grid-cols-3 sm:gap-4 divide-y divide-dark-600 sm:divide-y-0 border-t border-dark-600 sm:border-0">
-          {stats.map(([label, value, title]) => (
-            <div key={label} title={title} className="flex sm:block items-baseline justify-between gap-3 py-3 sm:py-0">
+        <dl className="mt-6 grid sm:grid-cols-3 sm:gap-4 divide-y divide-white/[0.08] sm:divide-y-0 border-t border-white/[0.08] sm:border-0">
+          {stats.map(([label, value, sub, title]) => (
+            <div key={label} title={title || undefined} className="flex sm:block items-baseline justify-between gap-3 py-3 sm:py-0">
               <dt className="text-[13px] sm:text-xs sm:uppercase sm:tracking-wider text-slate-400">{label}</dt>
-              <dd className="sm:mt-1 text-base sm:text-lg font-semibold text-white"><Sar value={value} size={13} /></dd>
+              <dd className="sm:mt-1 text-right sm:text-left">
+                <span className="text-base sm:text-lg font-semibold text-white"><Sar value={value} size={13} /></span>
+                {sub && <span className="block text-xs text-slate-400 mt-0.5">{sub}</span>}
+              </dd>
             </div>
           ))}
         </dl>
@@ -117,12 +132,17 @@ function Creditor({ c, fx, onUpdate }) {
           <div className="mt-4 grid grid-cols-1 md:grid-cols-2 gap-3">
             {c.routes.map(r => {
               const best = c.routes.every(o => o === r || r.sar <= o.sar + 0.005)
+              const savings = other ? Math.abs(sel.sar - other.sar) : 0
               return (
                 <button key={r.route} onClick={() => choose(r.route)} aria-pressed={r.route === c.route}
-                  className={`text-left p-4 rounded-xl border transition-colors ${r.route === c.route ? 'border-accent bg-accent/5' : 'border-transparent bg-dark-700 hover:border-dark-500'}`}>
+                  className={`text-left p-4 rounded-xl border transition-colors ${r.route === c.route ? 'border-[#0A84FF] bg-[#0A84FF]/10' : 'border-white/[0.06] bg-dark-700 hover:border-white/20'}`}>
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-sm font-medium text-slate-200">Settle in {r.route}</span>
-                    {best && <span className="text-xs text-gain">Cheaper now</span>}
+                    <span className="text-sm font-medium text-slate-100">Settle in {r.route}</span>
+                    {best && savings > 0.01 && (
+                      <span className="text-xs font-medium px-2 py-0.5 rounded-full bg-[#30D158]/15 text-[#30D158]">
+                        Saves <Sar value={savings} size={9} />
+                      </span>
+                    )}
                   </div>
                   <p className="mt-0.5 text-[13px] text-slate-400">{nativeText(r.native)}</p>
                   <p className="mt-2 text-xl font-semibold text-white"><Sar value={r.sar} size={14} /></p>
@@ -130,13 +150,6 @@ function Creditor({ c, fx, onUpdate }) {
               )
             })}
           </div>
-          {other && (
-            <p className="mt-3 text-sm text-slate-400">
-              {cheaper ? 'Saves ' : 'The other way saves '}
-              <span className={cheaper ? 'text-gain' : 'text-amber-400'}><Sar value={Math.abs(sel.sar - other.sar)} /></span>
-              {c.breakEven && <> · they cost the same at EUR/USD {c.breakEven.toFixed(4)}</>}
-            </p>
-          )}
           {editRate ? (
             <form onSubmit={e => { e.preventDefault(); saveRate(rate || null) }} className="mt-3 flex flex-wrap items-center gap-2">
               <input aria-label="Your bank’s EUR/USD rate" autoFocus type="number" step="any" min="0" value={rate} onChange={e => setRate(e.target.value)} placeholder={fx.eurusd.toFixed(4)} className={`${INPUT} w-32`} />
@@ -144,14 +157,20 @@ function Creditor({ c, fx, onUpdate }) {
               <button type="button" onClick={() => setEditRate(false)} className="h-9 px-3 text-[13px] text-slate-400 hover:text-white">Cancel</button>
             </form>
           ) : (
-            <p className="mt-2 text-sm text-slate-400">
-              EUR/USD <span className="text-white font-medium tabular-nums">{fx.eurusd.toFixed(4)}</span>
-              <span className="text-slate-500"> · {fx.source === 'live' ? `live, ${ago(fx.asOf)}` : fx.source === 'manual' ? 'your rate' : 'reference rate'}</span>
-              {' · '}
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
+              <div className="flex flex-wrap items-center gap-3">
+                <span title={fx.source === 'live' ? `Live rate updated ${ago(fx.asOf)}` : 'Manual/reference FX rate'}>
+                  EUR/USD <strong className="text-slate-200 font-medium tabular-nums">{fx.eurusd.toFixed(4)}</strong>
+                  {fx.source === 'manual' ? ' (custom)' : ''}
+                </span>
+                {c.breakEven && (
+                  <span>Break-even <strong className="text-slate-200 font-medium tabular-nums">{c.breakEven.toFixed(4)}</strong></span>
+                )}
+              </div>
               {fx.source === 'manual'
-                ? <button onClick={() => { setRate(''); saveRate(null) }} className="text-accent-light hover:text-white">Use live</button>
-                : <button onClick={() => setEditRate(true)} className="text-accent-light hover:text-white">Use your bank’s rate</button>}
-            </p>
+                ? <button onClick={() => { setRate(''); saveRate(null) }} className="text-[#409CFF] hover:text-white font-medium">Use live rate</button>
+                : <button onClick={() => setEditRate(true)} className="text-[#409CFF] hover:text-white font-medium">Set bank rate</button>}
+            </div>
           )}
         </>
       )}

@@ -3,7 +3,9 @@
 ## 2026-12-19
 
 - Full Future Projection mode (`#future=1`): added a `Future` button right in the Dashboard hero that opens an interactive full-portfolio projection across 6M, 1Y, 2Y, and 3Y covering Bank, Physical Cash, Savings & Deposits (including daily-payout savings compounding), Investments, Dividends, Installments, and Card Statements — with Stacked Total vs Lines view, optional client-side what-if assumptions (investment return %, monthly cashflow, friend debt settlement), a "Where Your Money Earns" breakdown, and a filterable month-by-month timeline.
-- Apple-HIG color refresh: added restrained ambient dark-mode depth, semantic bucket colors (emerald Bank, lime Physical, sky Savings, indigo Investments, rose Owed, amber Pending) across the hero mix bar, KPI cards, Allocation donut (with center gross total and share bars), Net Worth history gradient, and Holdings P&L pills while keeping all text and graphics WCAG AA compliant.
+- Debts & Trips polish: Debts hero now leads with "Due next statement" alongside Friends, Monthly 0% plans, and Total all-in; the route comparison puts savings badges on the cards with a clean single-line FX/break-even bar; Trips moves row checkboxes into the tap-to-open detail drawer and replaces cryptic card-statement codes with verified flight routes and merchant names; Transactions folds the Bank balance chart behind a toggle.
+- Future Projection interactive what-if: toggle individual savings accounts (e.g. Vision Bank) on/off or adjust earning balances client-side, with automatic savings sweep for intuitive bucket-shift figures.
+- Authentic OLED Apple Dark Mode refresh: added restrained ambient dark-mode depth, semantic bucket colors (emerald Bank, lime Physical, sky Savings, indigo Investments, rose Owed, amber Pending) across the hero mix bar, KPI cards, Allocation donut (with center gross total and share bars), Net Worth history gradient, and Holdings P&L pills while keeping all text and graphics WCAG AA compliant.
 
 ## 2026-12-18
 

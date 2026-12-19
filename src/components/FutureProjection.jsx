@@ -31,11 +31,11 @@ const KIND_FILTERS = [
 ]
 
 const LINE_SERIES = [
-  { key: 'gross', label: 'Total Net Worth', color: '#818cf8' },
-  { key: 'net', label: 'After Debts', color: '#fbbf24' },
-  { key: 'investments', label: 'Investments', color: '#c084fc' },
-  { key: 'liquid', label: 'Bank + Savings', color: '#38bdf8' },
-  { key: 'cash', label: 'Bank Only', color: '#34d399' },
+  { key: 'gross', label: 'Gross Assets', color: '#FFD60A' },
+  { key: 'net', label: 'True Net', color: '#FF375F' },
+  { key: 'investments', label: 'Investments', color: '#FF9F0A' },
+  { key: 'liquid', label: 'Bank + Savings', color: '#32ADE6' },
+  { key: 'cash', label: 'Bank Only', color: '#30D158' },
 ]
 
 function CustomTooltip({ active, payload, label, mode }) {
@@ -43,32 +43,30 @@ function CustomTooltip({ active, payload, label, mode }) {
   const pt = payload[0]?.payload
   if (!pt) return null
   return (
-    <div className="glass rounded-xl px-3.5 py-2.5 text-xs shadow-xl border border-indigo-400/25 min-w-[200px]">
-      <p className="text-slate-200 font-semibold mb-1.5">{fmtDate(label)}</p>
+    <div className="rounded-xl bg-[#1c1c20] border border-white/15 px-3.5 py-2.5 text-xs shadow-2xl min-w-[205px]">
+      <p className="text-white font-semibold mb-1.5">{fmtDate(label)}</p>
       <div className="space-y-1">
         {mode === 'stacked' ? (
           <>
             <div className="flex items-center justify-between gap-4">
-              <span className="inline-flex items-center gap-1.5 text-slate-300"><span className="size-2 rounded-full bg-indigo-400" />Investments</span>
+              <span className="inline-flex items-center gap-1.5 text-slate-300"><span className="size-2 rounded-full bg-[#FF9F0A]" />Investments</span>
               <span className="font-medium text-white tabular-nums">{fmtMoney(pt.investments)}</span>
             </div>
             <div className="flex items-center justify-between gap-4">
-              <span className="inline-flex items-center gap-1.5 text-slate-300"><span className="size-2 rounded-full bg-sky-400" />Savings</span>
+              <span className="inline-flex items-center gap-1.5 text-slate-300"><span className="size-2 rounded-full bg-[#32ADE6]" />Savings</span>
               <span className="font-medium text-white tabular-nums">{fmtMoney(pt.rawSavings ?? pt.savings)}</span>
             </div>
             <div className="flex items-center justify-between gap-4">
-              <span className="inline-flex items-center gap-1.5 text-slate-300"><span className="size-2 rounded-full bg-emerald-400" />Bank &amp; Cash</span>
-              <span className={`font-medium tabular-nums ${(pt.rawBankCash ?? pt.bankCash) < 0 ? 'text-rose-300' : 'text-white'}`}>
-                {fmtMoney(pt.rawBankCash ?? pt.bankCash)}
-              </span>
+              <span className="inline-flex items-center gap-1.5 text-slate-300"><span className="size-2 rounded-full bg-[#30D158]" />Bank &amp; Cash</span>
+              <span className="font-medium text-white tabular-nums">{fmtMoney(pt.rawBankCash ?? pt.bankCash)}</span>
             </div>
-            <div className="pt-1.5 mt-1.5 border-t border-dark-500 flex items-center justify-between gap-4">
-              <span className="text-slate-300 font-medium">Gross Total</span>
+            <div className="pt-1.5 mt-1.5 border-t border-white/10 flex items-center justify-between gap-4">
+              <span className="text-slate-300 font-medium">Gross Assets</span>
               <span className="font-semibold text-white tabular-nums">{fmtMoney(pt.gross)}</span>
             </div>
             <div className="flex items-center justify-between gap-4">
-              <span className="inline-flex items-center gap-1.5 text-amber-300"><span className="size-2 rounded-full bg-amber-400" />After Debts</span>
-              <span className="font-semibold text-amber-200 tabular-nums">{fmtMoney(pt.net)}</span>
+              <span className="inline-flex items-center gap-1.5 text-[#FF6482]"><span className="size-2 rounded-full bg-[#FF375F]" />True Net</span>
+              <span className="font-semibold text-[#FF6482] tabular-nums">{fmtMoney(pt.net)}</span>
             </div>
           </>
         ) : (
@@ -91,13 +89,14 @@ export default function FutureProjection({ summary, onBack }) {
   const [months, setMonths] = useState(12)
   const [forecast, setForecast] = useState(null)
   const [loading, setLoading] = useState(true)
-  const [chartMode, setChartMode] = useState('stacked') // stacked | lines
+  const [chartMode, setChartMode] = useState('stacked')
   const [investPct, setInvestPct] = useState(0)
   const [monthlyFlow, setMonthlyFlow] = useState(0)
   const [includeProfit, setIncludeProfit] = useState(true)
   const [includeDividends, setIncludeDividends] = useState(true)
   const [includeExpected, setIncludeExpected] = useState(true)
   const [settleDebts, setSettleDebts] = useState(false)
+  const [accountOverrides, setAccountOverrides] = useState({})
   const [kindFilter, setKindFilter] = useState('all')
   const [showAllEvents, setShowAllEvents] = useState(false)
 
@@ -129,9 +128,12 @@ export default function FutureProjection({ summary, onBack }) {
     includeProfit,
     includeDividends,
     settleDebts,
-  }), [forecast, summary, months, investPct, monthlyFlow, includeExpected, includeProfit, includeDividends, settleDebts])
+    autoSweep: true,
+    accountOverrides,
+  }), [forecast, summary, months, investPct, monthlyFlow, includeExpected, includeProfit, includeDividends, settleDebts, accountOverrides])
 
-  const isModeled = investPct !== 0 || monthlyFlow !== 0 || settleDebts || !includeProfit || !includeDividends || !includeExpected
+  const hasAccountChanges = Object.keys(accountOverrides).length > 0
+  const isModeled = investPct !== 0 || monthlyFlow !== 0 || settleDebts || !includeProfit || !includeDividends || !includeExpected || hasAccountChanges
 
   const resetModel = () => {
     setInvestPct(0)
@@ -140,6 +142,28 @@ export default function FutureProjection({ summary, onBack }) {
     setIncludeDividends(true)
     setIncludeExpected(true)
     setSettleDebts(false)
+    setAccountOverrides({})
+  }
+
+  const toggleAccount = (name, enabled) => {
+    setAccountOverrides(prev => {
+      const next = { ...prev }
+      const cur = { ...(next[name] || {}), enabled }
+      if (cur.enabled !== false && cur.balance == null && cur.rate == null) delete next[name]
+      else next[name] = cur
+      return next
+    })
+  }
+
+  const setAccountBalance = (name, valStr) => {
+    setAccountOverrides(prev => {
+      const next = { ...prev }
+      const bal = valStr === '' ? null : Math.max(0, Number(valStr) || 0)
+      const cur = { ...(next[name] || {}), balance: bal }
+      if (cur.enabled !== false && cur.balance == null && cur.rate == null) delete next[name]
+      else next[name] = cur
+      return next
+    })
   }
 
   const filteredEvents = useMemo(() => {
@@ -167,21 +191,20 @@ export default function FutureProjection({ summary, onBack }) {
   const totalOutflows = proj ? proj.totals.installmentsOut + proj.totals.cardsOut + proj.totals.debtSettlement : 0
 
   return (
-    <div className="space-y-6 animate-fade-in">
-      {/* Header Bar */}
+    <div className="space-y-5 animate-fade-in">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <button
             type="button"
             onClick={onBack}
-            className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-xl glass hover:border-indigo-400/40 text-sm text-slate-200 hover:text-white transition-colors"
+            className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-xl glass glass-hover text-sm text-slate-200 hover:text-white transition-colors"
           >
             <ArrowLeft size={15} />
             Dashboard
           </button>
           <div>
             <h1 className="text-lg sm:text-xl font-semibold text-white inline-flex items-center gap-2">
-              <Sparkles size={18} className="text-sky-400" />
+              <Sparkles size={18} className="text-[#409CFF]" />
               Future Projection
             </h1>
             <p className="text-xs text-slate-400">
@@ -190,7 +213,6 @@ export default function FutureProjection({ summary, onBack }) {
           </div>
         </div>
 
-        {/* Horizon segmented control */}
         <div role="group" aria-label="Projection horizon" className="flex gap-1 p-1 glass rounded-xl">
           {HORIZONS.map(h => (
             <button
@@ -198,10 +220,10 @@ export default function FutureProjection({ summary, onBack }) {
               type="button"
               onClick={() => setMonths(h.months)}
               aria-pressed={months === h.months}
-              className={`px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all ${
+              className={`px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-colors ${
                 months === h.months
-                  ? 'bg-gradient-to-r from-indigo-500 to-sky-500 text-white shadow-md shadow-indigo-500/25'
-                  : 'text-slate-400 hover:text-white hover:bg-dark-600/80'
+                  ? 'bg-[#0A84FF] text-white'
+                  : 'text-slate-400 hover:text-white hover:bg-[#1c1c20]'
               }`}
             >
               {h.label}
@@ -212,44 +234,43 @@ export default function FutureProjection({ summary, onBack }) {
 
       {loading && !proj ? (
         <div className="glass rounded-2xl p-12 flex items-center justify-center">
-          <div className="w-7 h-7 border-2 border-indigo-400 border-t-transparent rounded-full animate-spin" />
+          <div className="w-7 h-7 border-2 border-[#0A84FF] border-t-transparent rounded-full animate-spin" />
         </div>
       ) : proj && (
         <>
-          {/* 4 Headline KPI Cards */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-            <div className="glass kpi-indigo rounded-2xl p-4 sm:p-5">
+            <div className="glass rounded-2xl p-4 sm:p-5">
               <div className="flex items-center justify-between mb-2">
-                <span className="text-xs font-medium text-indigo-300 uppercase tracking-wider">Projected Gross ({horizonLabel})</span>
-                <TrendingUp size={16} className="text-indigo-300" />
+                <span className="text-xs font-semibold text-[#FFD60A] uppercase tracking-wider">Projected Gross ({horizonLabel})</span>
+                <TrendingUp size={16} className="text-[#FFD60A]" />
               </div>
               <p className="text-xl xl:text-2xl font-bold text-white tabular-nums">
                 <Sar value={proj.end.gross} size={16} />
               </p>
-              <p className={`mt-1.5 text-xs font-medium ${proj.deltas.gross >= 0 ? 'text-emerald-300' : 'text-rose-300'}`}>
+              <p className={`mt-1.5 text-xs font-medium leading-snug ${proj.deltas.gross >= 0 ? 'text-[#30D158]' : 'text-[#FF6961]'}`}>
                 <Sar value={proj.deltas.gross} size={10} sign /> ({proj.deltas.grossPct >= 0 ? '+' : ''}{proj.deltas.grossPct.toFixed(1)}%) vs today
               </p>
             </div>
 
-            <div className="glass kpi-amber rounded-2xl p-4 sm:p-5">
+            <div className="glass rounded-2xl p-4 sm:p-5">
               <div className="flex items-center justify-between mb-2">
-                <span className="text-xs font-medium text-amber-300 uppercase tracking-wider">After Debts ({horizonLabel})</span>
-                <Landmark size={16} className="text-amber-300" />
+                <span className="text-xs font-semibold text-[#FF6482] uppercase tracking-wider">True Net ({horizonLabel})</span>
+                <Landmark size={16} className="text-[#FF6482]" />
               </div>
               <p className="text-xl xl:text-2xl font-bold text-white tabular-nums">
                 <Sar value={proj.end.net} size={16} />
               </p>
-              <p className={`mt-1.5 text-xs font-medium ${proj.deltas.net >= 0 ? 'text-emerald-300' : 'text-rose-300'}`}>
+              <p className={`mt-1.5 text-xs font-medium leading-snug ${proj.deltas.net >= 0 ? 'text-[#30D158]' : 'text-[#FF6961]'}`}>
                 <Sar value={proj.deltas.net} size={10} sign /> ({proj.deltas.netPct >= 0 ? '+' : ''}{proj.deltas.netPct.toFixed(1)}%) net change
               </p>
             </div>
 
-            <div className="glass kpi-emerald rounded-2xl p-4 sm:p-5">
+            <div className="glass rounded-2xl p-4 sm:p-5">
               <div className="flex items-center justify-between mb-2">
-                <span className="text-xs font-medium text-emerald-300 uppercase tracking-wider">Yield &amp; Growth</span>
-                <PiggyBank size={16} className="text-emerald-300" />
+                <span className="text-xs font-semibold text-[#30D158] uppercase tracking-wider">Yield &amp; Growth</span>
+                <PiggyBank size={16} className="text-[#30D158]" />
               </div>
-              <p className="text-xl xl:text-2xl font-bold text-emerald-300 tabular-nums">
+              <p className="text-xl xl:text-2xl font-bold text-[#30D158] tabular-nums">
                 <Sar value={passiveGain} size={16} sign />
               </p>
               <p className="mt-1.5 text-xs text-slate-400 leading-snug">
@@ -259,10 +280,10 @@ export default function FutureProjection({ summary, onBack }) {
               </p>
             </div>
 
-            <div className="glass kpi-rose rounded-2xl p-4 sm:p-5">
+            <div className="glass rounded-2xl p-4 sm:p-5">
               <div className="flex items-center justify-between mb-2">
-                <span className="text-xs font-medium text-rose-300 uppercase tracking-wider">Scheduled Outflows</span>
-                <CalendarClock size={16} className="text-rose-300" />
+                <span className="text-xs font-semibold text-[#FF6961] uppercase tracking-wider">Scheduled Outflows</span>
+                <CalendarClock size={16} className="text-[#FF6961]" />
               </div>
               <p className="text-xl xl:text-2xl font-bold text-white tabular-nums">
                 <Sar value={totalOutflows} size={16} />
@@ -274,20 +295,19 @@ export default function FutureProjection({ summary, onBack }) {
             </div>
           </div>
 
-          {/* Main Interactive Projection Chart */}
           <div className="glass rounded-2xl p-5 sm:p-6">
             <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
               <div>
-                <h2 className="text-sm font-medium text-slate-300 uppercase tracking-wider">
+                <h2 className="text-xs font-semibold text-slate-300 uppercase tracking-wider">
                   Projected Portfolio Through {fmtDate(proj.end.date)}
                 </h2>
                 <p className="text-xs text-slate-400 mt-0.5">
                   {chartMode === 'stacked'
-                    ? 'Stacked Bank & Cash, Savings & Deposits, and Investments with After-Debts trajectory'
+                    ? 'Stacked Bank & Cash, Savings, and Investments with True Net line (card bills auto-swept from savings)'
                     : 'Compare individual buckets and total net worth lines'}
                 </p>
               </div>
-              <div role="group" aria-label="Chart style" className="flex gap-1 p-0.5 rounded-lg bg-dark-700/80">
+              <div role="group" aria-label="Chart style" className="flex gap-1 p-0.5 rounded-lg bg-[#1c1c20]">
                 {[['stacked', 'Stacked Total'], ['lines', 'Lines']].map(([id, lbl]) => (
                   <button
                     key={id}
@@ -295,7 +315,7 @@ export default function FutureProjection({ summary, onBack }) {
                     onClick={() => setChartMode(id)}
                     aria-pressed={chartMode === id}
                     className={`px-3 h-7 rounded-md text-xs font-medium transition-colors ${
-                      chartMode === id ? 'bg-dark-500 text-white' : 'text-slate-400 hover:text-white'
+                      chartMode === id ? 'bg-[#2c2c32] text-white' : 'text-slate-400 hover:text-white'
                     }`}
                   >
                     {lbl}
@@ -304,19 +324,19 @@ export default function FutureProjection({ summary, onBack }) {
               </div>
             </div>
 
-            {(proj.alerts.firstShort || proj.alerts.firstBankLow) && (
-              <div className={`mb-4 flex items-start gap-3 rounded-xl px-4 py-3 text-sm ${
+            {(proj.alerts.firstShort || proj.alerts.topUpNeeded > 0.01) && (
+              <div className={`mb-4 flex items-start gap-3 rounded-xl px-4 py-3 text-xs sm:text-sm ${
                 proj.alerts.firstShort
-                  ? 'bg-amber-500/12 border border-amber-400/25 text-amber-200'
-                  : 'bg-sky-500/10 border border-sky-400/20 text-sky-200'
+                  ? 'bg-[#FF9F0A]/12 border border-[#FF9F0A]/30 text-[#FFD60A]'
+                  : 'bg-[#1c1c20] border border-white/[0.08] text-slate-300'
               }`}>
                 {proj.alerts.firstShort
-                  ? <AlertTriangle size={16} className="shrink-0 mt-0.5 text-amber-300" />
-                  : <Info size={16} className="shrink-0 mt-0.5 text-sky-300" />}
-                <p className="leading-relaxed text-xs sm:text-sm">
+                  ? <AlertTriangle size={16} className="shrink-0 mt-0.5 text-[#FF9F0A]" />
+                  : <Info size={16} className="shrink-0 mt-0.5 text-[#32ADE6]" />}
+                <p className="leading-relaxed">
                   {proj.alerts.firstShort
                     ? <>Bank and savings together run short on {fmtDate(proj.alerts.firstShort.date)} ({proj.alerts.firstShort.label}).</>
-                    : <>Bank checking dips below zero on {fmtDate(proj.alerts.firstBankLow.date)} ({proj.alerts.firstBankLow.label}). Moving about <Sar value={proj.alerts.topUpNeeded} /> from savings over this window covers all bills.</>}
+                    : <>Bills exceed checking starting {fmtDate(proj.alerts.firstBankLow.date)} ({proj.alerts.firstBankLow.label}). About <Sar value={proj.alerts.topUpNeeded} /> auto-sweeps from savings across {horizonLabel} to cover them.</>}
                 </p>
               </div>
             )}
@@ -326,48 +346,48 @@ export default function FutureProjection({ summary, onBack }) {
                 <ComposedChart data={proj.chartSeries} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
                   <defs>
                     <linearGradient id="fpInv" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="#818cf8" stopOpacity={0.55} />
-                      <stop offset="100%" stopColor="#818cf8" stopOpacity={0.14} />
+                      <stop offset="0%" stopColor="#FF9F0A" stopOpacity={0.50} />
+                      <stop offset="100%" stopColor="#FF9F0A" stopOpacity={0.14} />
                     </linearGradient>
                     <linearGradient id="fpSav" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="#38bdf8" stopOpacity={0.52} />
-                      <stop offset="100%" stopColor="#38bdf8" stopOpacity={0.12} />
+                      <stop offset="0%" stopColor="#32ADE6" stopOpacity={0.48} />
+                      <stop offset="100%" stopColor="#32ADE6" stopOpacity={0.12} />
                     </linearGradient>
                     <linearGradient id="fpCash" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="#34d399" stopOpacity={0.52} />
-                      <stop offset="100%" stopColor="#34d399" stopOpacity={0.14} />
+                      <stop offset="0%" stopColor="#30D158" stopOpacity={0.48} />
+                      <stop offset="100%" stopColor="#30D158" stopOpacity={0.14} />
                     </linearGradient>
                   </defs>
                   <XAxis
                     dataKey="date"
                     tickFormatter={d => fmtDate(d, months > 12)}
-                    tick={{ fontSize: 11, fill: '#8b95ab' }}
+                    tick={{ fontSize: 11, fill: '#9898a6' }}
                     axisLine={false}
                     tickLine={false}
                     minTickGap={42}
                   />
                   <YAxis
                     tickFormatter={v => (v ? `${Math.round(v / 1000)}k` : '0')}
-                    tick={{ fontSize: 11, fill: '#8b95ab' }}
+                    tick={{ fontSize: 11, fill: '#9898a6' }}
                     axisLine={false}
                     tickLine={false}
                     width={44}
                     domain={chartMode === 'stacked' ? [0, 'auto'] : ['auto', 'auto']}
                   />
-                  <ReferenceLine y={0} stroke="#31364d" />
+                  <ReferenceLine y={0} stroke="#2c2c32" />
                   <Tooltip content={<CustomTooltip mode={chartMode} />} />
 
                   {chartMode === 'stacked' && (
-                    <Area type="monotone" dataKey="bankCash" stackId="a" name="Bank & Cash" stroke="#34d399" strokeWidth={1.6} fill="url(#fpCash)" isAnimationActive={false} />
+                    <Area type="monotone" dataKey="bankCash" stackId="a" name="Bank & Cash" stroke="#30D158" strokeWidth={1.6} fill="url(#fpCash)" isAnimationActive={false} />
                   )}
                   {chartMode === 'stacked' && (
-                    <Area type="monotone" dataKey="savings" stackId="a" name="Savings" stroke="#38bdf8" strokeWidth={1.6} fill="url(#fpSav)" isAnimationActive={false} />
+                    <Area type="monotone" dataKey="savings" stackId="a" name="Savings" stroke="#32ADE6" strokeWidth={1.6} fill="url(#fpSav)" isAnimationActive={false} />
                   )}
                   {chartMode === 'stacked' && (
-                    <Area type="monotone" dataKey="investments" stackId="a" name="Investments" stroke="#818cf8" strokeWidth={1.8} fill="url(#fpInv)" isAnimationActive={false} />
+                    <Area type="monotone" dataKey="investments" stackId="a" name="Investments" stroke="#FF9F0A" strokeWidth={1.8} fill="url(#fpInv)" isAnimationActive={false} />
                   )}
                   {chartMode === 'stacked' && (
-                    <Line type="monotone" dataKey="net" name="After Debts" stroke="#fbbf24" strokeWidth={2.4} strokeDasharray="5 4" dot={false} isAnimationActive={false} />
+                    <Line type="monotone" dataKey="net" name="True Net" stroke="#FF375F" strokeWidth={2.4} strokeDasharray="5 4" dot={false} isAnimationActive={false} />
                   )}
                   {chartMode === 'lines' && LINE_SERIES.map(s => (
                     <Line
@@ -386,14 +406,13 @@ export default function FutureProjection({ summary, onBack }) {
               </ResponsiveContainer>
             </div>
 
-            {/* Chart Legend */}
             <div className="mt-4 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-xs text-slate-300">
               {chartMode === 'stacked' ? (
                 <>
-                  <span className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-full bg-emerald-400" />Bank &amp; Cash</span>
-                  <span className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-full bg-sky-400" />Savings &amp; Deposits</span>
-                  <span className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-full bg-indigo-400" />Investments</span>
-                  <span className="inline-flex items-center gap-1.5 text-amber-200"><span className="w-3.5 h-0.5 bg-amber-400 rounded-full" />After Debts</span>
+                  <span className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-full bg-[#30D158]" />Bank &amp; Cash</span>
+                  <span className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-full bg-[#32ADE6]" />Savings &amp; Deposits</span>
+                  <span className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-full bg-[#FF9F0A]" />Investments</span>
+                  <span className="inline-flex items-center gap-1.5 text-[#FF6482]"><span className="w-3.5 h-0.5 bg-[#FF375F] rounded-full" />True Net</span>
                 </>
               ) : (
                 LINE_SERIES.map(s => (
@@ -406,18 +425,17 @@ export default function FutureProjection({ summary, onBack }) {
             </div>
           </div>
 
-          {/* What-If Modeling Controls (pure client-side exploration) */}
           <div className="glass rounded-2xl p-5 sm:p-6">
             <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
-              <div className="inline-flex items-center gap-2 text-sm font-medium text-slate-200">
-                <SlidersHorizontal size={15} className="text-indigo-400" />
+              <div className="inline-flex items-center gap-2 text-sm font-medium text-white">
+                <SlidersHorizontal size={15} className="text-[#409CFF]" />
                 Model Assumptions <span className="text-xs font-normal text-slate-400">(exploration only, never edits your data)</span>
               </div>
               {isModeled && (
                 <button
                   type="button"
                   onClick={resetModel}
-                  className="inline-flex items-center gap-1 text-xs text-indigo-300 hover:text-white transition-colors"
+                  className="inline-flex items-center gap-1 text-xs text-[#409CFF] hover:text-white transition-colors"
                 >
                   <RotateCcw size={13} /> Reset to baseline
                 </button>
@@ -436,14 +454,14 @@ export default function FutureProjection({ summary, onBack }) {
                       aria-pressed={investPct === pct}
                       className={`px-3 h-8 rounded-lg text-xs font-medium transition-colors ${
                         investPct === pct
-                          ? 'bg-indigo-500 text-white shadow-sm shadow-indigo-500/30'
-                          : 'bg-dark-700 text-slate-300 hover:bg-dark-600'
+                          ? 'bg-[#FF9F0A] text-black font-semibold'
+                          : 'bg-[#1c1c20] text-slate-300 hover:bg-[#27272d]'
                       }`}
                     >
                       {pct === 0 ? '0% (flat)' : `+${pct}%`}
                     </button>
                   ))}
-                  <label className="inline-flex items-center gap-1 bg-dark-700 border border-dark-500 rounded-lg px-2.5 h-8 text-xs">
+                  <label className="inline-flex items-center gap-1 bg-[#1c1c20] border border-white/10 rounded-lg px-2.5 h-8 text-xs">
                     <input
                       type="number"
                       step="0.5"
@@ -470,14 +488,14 @@ export default function FutureProjection({ summary, onBack }) {
                       aria-pressed={monthlyFlow === v}
                       className={`px-3 h-8 rounded-lg text-xs font-medium transition-colors ${
                         monthlyFlow === v
-                          ? 'bg-emerald-500/85 text-white shadow-sm shadow-emerald-500/25'
-                          : 'bg-dark-700 text-slate-300 hover:bg-dark-600'
+                          ? 'bg-[#30D158] text-black font-semibold'
+                          : 'bg-[#1c1c20] text-slate-300 hover:bg-[#27272d]'
                       }`}
                     >
                       {v === 0 ? '0' : `+${v.toLocaleString()}`}
                     </button>
                   ))}
-                  <label className="inline-flex items-center gap-1 bg-dark-700 border border-dark-500 rounded-lg px-2.5 h-8 text-xs">
+                  <label className="inline-flex items-center gap-1 bg-[#1c1c20] border border-white/10 rounded-lg px-2.5 h-8 text-xs">
                     <RiyalSymbol size={10} className="text-slate-400" />
                     <input
                       type="number"
@@ -493,7 +511,7 @@ export default function FutureProjection({ summary, onBack }) {
               </div>
             </div>
 
-            <div className="mt-5 pt-4 border-t border-dark-600/80 flex flex-wrap gap-x-6 gap-y-3">
+            <div className="mt-5 pt-4 border-t border-white/[0.08] flex flex-wrap gap-x-6 gap-y-3">
               <Toggle label="Savings profit & rewards" checked={includeProfit} onChange={setIncludeProfit} />
               <Toggle label="Dividends" checked={includeDividends} onChange={setIncludeDividends} />
               <Toggle label="Expected pending" checked={includeExpected} onChange={setIncludeExpected} />
@@ -503,72 +521,118 @@ export default function FutureProjection({ summary, onBack }) {
             </div>
           </div>
 
-          {/* Lower 2-Column Breakdown: Where Money Earns + Scheduled Timeline */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
-            {/* Left: Where Your Money Is Sitting & Earning */}
             <div className="glass rounded-2xl p-5 sm:p-6 space-y-5">
               <div>
-                <h3 className="text-sm font-medium text-slate-300 uppercase tracking-wider inline-flex items-center gap-2">
-                  <BarChart3 size={15} className="text-sky-400" />
+                <h3 className="text-xs font-semibold text-slate-300 uppercase tracking-wider inline-flex items-center gap-2">
+                  <BarChart3 size={15} className="text-[#32ADE6]" />
                   Where Your Money Earns ({horizonLabel})
                 </h3>
                 <p className="text-xs text-slate-400 mt-0.5">
-                  Projected profit, rewards, dividends{investPct !== 0 ? ` and ${investPct}%/yr growth` : ''} by source
+                  Toggle any savings account off or change its earning balance to test what-if scenarios
                 </p>
               </div>
 
               {proj.yieldSources.length === 0 ? (
                 <p className="text-sm text-slate-400">No earning sources enabled under current toggles.</p>
               ) : (
-                <div className="divide-y divide-dark-600/70">
-                  {proj.yieldSources.map(src => (
-                    <div key={`${src.kind}-${src.name}`} className="py-3 flex items-center justify-between gap-3">
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2">
-                          <span className={`size-2 rounded-full shrink-0 ${
-                            src.kind === 'holding' ? 'bg-indigo-400' : src.kind === 'deposit' ? 'bg-amber-400' : 'bg-sky-400'
-                          }`} />
-                          <span className="text-sm font-medium text-white truncate">{src.name}</span>
+                <div className="divide-y divide-white/[0.08]">
+                  {proj.yieldSources.map(src => {
+                    const ov = accountOverrides[src.name] || {}
+                    return (
+                      <div key={`${src.kind}-${src.name}`} className={`py-3.5 ${src.enabled ? '' : 'opacity-50'}`}>
+                        <div className="flex items-center justify-between gap-3">
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-2">
+                              <span className={`size-2.5 rounded-full shrink-0 ${
+                                src.kind === 'holding' ? 'bg-[#FF9F0A]' : src.kind === 'deposit' ? 'bg-[#FFD60A]' : 'bg-[#32ADE6]'
+                              }`} />
+                              <span className="text-sm font-medium text-white truncate">{src.name}</span>
+                              {src.interactive && (
+                                <button
+                                  type="button"
+                                  onClick={() => toggleAccount(src.name, !src.enabled)}
+                                  aria-pressed={src.enabled}
+                                  className={`text-[11px] px-2 py-0.5 rounded-full font-medium transition-colors ${
+                                    src.enabled
+                                      ? 'bg-[#30D158]/15 text-[#30D158] hover:bg-[#30D158]/25'
+                                      : 'bg-[#27272d] text-slate-300 hover:bg-[#383840]'
+                                  }`}
+                                >
+                                  {src.enabled ? 'Active' : 'Paused'}
+                                </button>
+                              )}
+                            </div>
+                            <p className="text-xs text-slate-400 mt-1 pl-4 leading-snug">
+                              {src.earningBaseSar != null
+                                ? <>Your share <Sar value={src.balanceSar} size={9} /> (earns on <Sar value={src.earningBaseSar} size={9} />) · {src.rateLabel}</>
+                                : <>Now <Sar value={src.balanceSar} size={9} /> · {src.rateLabel}</>}
+                            </p>
+                          </div>
+                          <div className="text-right shrink-0">
+                            <p className={`text-sm font-semibold ${src.projectedSar >= 0 ? 'text-[#30D158]' : 'text-[#FF6961]'}`}>
+                              <Sar value={src.projectedSar} size={10} sign />
+                            </p>
+                            <p className="text-xs text-slate-400">
+                              → <Sar value={src.projectedEndSar} size={9} />
+                            </p>
+                          </div>
                         </div>
-                        <p className="text-xs text-slate-400 mt-0.5 pl-4 leading-snug">
-                          {src.earningBaseSar
-                            ? <>Your share <Sar value={src.balanceSar} size={9} /> (earns on <Sar value={src.earningBaseSar} size={9} />) · {src.rateLabel}</>
-                            : <>Now <Sar value={src.balanceSar} size={9} /> · {src.rateLabel}</>}
-                        </p>
+
+                        {src.interactive && src.enabled && (
+                          <div className="mt-2.5 pl-4 flex flex-wrap items-center gap-2 text-xs">
+                            <span className="text-slate-400">What-if earning balance:</span>
+                            <label className="inline-flex items-center gap-1 bg-[#1c1c20] border border-white/10 rounded-lg px-2 h-7">
+                              <RiyalSymbol size={9} className="text-slate-400" />
+                              <input
+                                type="number"
+                                step="5000"
+                                min="0"
+                                placeholder={Math.round(src.defaultEarningBaseSar || 0).toString()}
+                                value={ov.balance ?? ''}
+                                onChange={e => setAccountBalance(src.name, e.target.value)}
+                                aria-label={`What-if earning balance for ${src.name}`}
+                                className="w-24 bg-transparent text-white text-right focus:outline-none tabular-nums"
+                              />
+                            </label>
+                            {ov.balance != null && (
+                              <button
+                                type="button"
+                                onClick={() => setAccountBalance(src.name, '')}
+                                className="text-[#409CFF] hover:text-white"
+                              >
+                                Reset
+                              </button>
+                            )}
+                          </div>
+                        )}
                       </div>
-                      <div className="text-right shrink-0">
-                        <p className={`text-sm font-semibold ${src.projectedSar >= 0 ? 'text-emerald-300' : 'text-rose-300'}`}>
-                          <Sar value={src.projectedSar} size={10} sign />
-                        </p>
-                        <p className="text-xs text-slate-400">
-                          → <Sar value={src.projectedEndSar} size={9} />
-                        </p>
-                      </div>
-                    </div>
-                  ))}
+                    )
+                  })}
                 </div>
               )}
 
-              {/* Bucket comparison Today -> End */}
-              <div className="pt-4 border-t border-dark-600/80">
-                <p className="text-xs font-medium text-slate-400 uppercase tracking-wider mb-3">Bucket Shift (Today → {horizonLabel})</p>
+              <div className="pt-4 border-t border-white/[0.08]">
+                <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-3">
+                  Where Everything Ends Up (Today → {horizonLabel})
+                </p>
                 <div className="grid grid-cols-2 gap-2.5">
                   {[
-                    { label: 'Bank & Cash', start: proj.start.cash + proj.start.physical, end: proj.end.cash + proj.end.physical, dot: 'bg-emerald-400' },
-                    { label: 'Savings', start: proj.start.savings, end: proj.end.savings, dot: 'bg-sky-400' },
-                    { label: 'Investments', start: proj.start.investments, end: proj.end.investments, dot: 'bg-indigo-400' },
-                    { label: 'After Debts', start: proj.start.net, end: proj.end.net, dot: 'bg-amber-400' },
+                    { label: 'Bank & Cash', start: proj.start.cash + proj.start.physical, end: proj.end.cash + proj.end.physical, color: '#30D158' },
+                    { label: 'Savings (after bills)', start: proj.start.savings, end: proj.end.savings, color: '#32ADE6' },
+                    { label: 'Investments', start: proj.start.investments, end: proj.end.investments, color: '#FF9F0A' },
+                    { label: 'True Net', start: proj.start.net, end: proj.end.net, color: '#FF375F' },
                   ].map(b => {
                     const diff = b.end - b.start
                     return (
-                      <div key={b.label} className="rounded-xl bg-dark-700/75 p-3">
+                      <div key={b.label} className="rounded-xl bg-[#1c1c20] border border-white/[0.06] p-3">
                         <div className="flex items-center gap-1.5 text-xs text-slate-400">
-                          <span className={`size-2 rounded-full ${b.dot}`} />
+                          <span className="size-2 rounded-full" style={{ backgroundColor: b.color }} />
                           {b.label}
                         </div>
                         <p className="mt-1 text-sm font-semibold text-white"><Sar value={b.end} size={10} /></p>
-                        <p className={`text-xs ${diff > 0.01 ? 'text-emerald-300' : diff < -0.01 ? 'text-rose-300' : 'text-slate-400'}`}>
-                          {Math.abs(diff) < 0.01 ? 'No change' : <Sar value={diff} size={9} sign />}
+                        <p className={`text-xs ${diff > 0.01 ? 'text-[#30D158]' : diff < -0.01 ? 'text-[#FF6961]' : 'text-slate-400'}`}>
+                          {Math.abs(diff) < 0.01 ? 'Unchanged' : <Sar value={diff} size={9} sign />}
                         </p>
                       </div>
                     )
@@ -577,10 +641,9 @@ export default function FutureProjection({ summary, onBack }) {
               </div>
             </div>
 
-            {/* Right: Scheduled & Projected Events Timeline */}
             <div className="glass rounded-2xl p-5 sm:p-6">
               <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
-                <h3 className="text-sm font-medium text-slate-300 uppercase tracking-wider">
+                <h3 className="text-xs font-semibold text-slate-300 uppercase tracking-wider">
                   Timeline ({filteredEvents.length})
                 </h3>
                 <div role="group" aria-label="Filter timeline" className="flex flex-wrap gap-1">
@@ -592,8 +655,8 @@ export default function FutureProjection({ summary, onBack }) {
                       aria-pressed={kindFilter === f.id}
                       className={`px-2.5 h-7 rounded-full text-xs font-medium transition-colors ${
                         kindFilter === f.id
-                          ? 'bg-indigo-500/25 text-indigo-200 ring-1 ring-indigo-400/40'
-                          : 'text-slate-400 hover:text-white bg-dark-700/60'
+                          ? 'bg-[#0A84FF]/20 text-[#409CFF] ring-1 ring-[#0A84FF]/40'
+                          : 'text-slate-400 hover:text-white bg-[#1c1c20]'
                       }`}
                     >
                       {f.label}
@@ -609,11 +672,11 @@ export default function FutureProjection({ summary, onBack }) {
                   {visibleEvents.map((r, i) => {
                     const newMonth = i === 0 || visibleEvents[i - 1].date.slice(0, 7) !== r.date.slice(0, 7)
                     const dotColor =
-                      r.kind === 'profit' ? 'bg-sky-400'
-                      : r.kind === 'dividend' ? 'bg-emerald-400'
-                      : r.kind === 'growth' ? 'bg-indigo-400'
-                      : r.kind === 'installment' || r.kind === 'card' || r.kind === 'debt' ? 'bg-rose-400'
-                      : 'bg-amber-400'
+                      r.kind === 'profit' ? '#32ADE6'
+                      : r.kind === 'dividend' ? '#30D158'
+                      : r.kind === 'growth' ? '#FF9F0A'
+                      : r.kind === 'installment' || r.kind === 'card' || r.kind === 'debt' ? '#FF453A'
+                      : '#FFD60A'
                     return (
                       <Fragment key={`${r.date}-${r.label}-${i}`}>
                         {newMonth && (
@@ -621,21 +684,21 @@ export default function FutureProjection({ summary, onBack }) {
                             {fmtMonth(r.date)}
                           </p>
                         )}
-                        <div className="flex items-center gap-3 py-2.5 border-b border-dark-600/70">
+                        <div className="flex items-center gap-3 py-2.5 border-b border-white/[0.06]">
                           <span className="w-12 shrink-0 text-xs text-slate-400 tabular-nums">{fmtDay(r.date)}</span>
-                          <span className={`size-2 rounded-full shrink-0 ${dotColor}`} aria-hidden />
+                          <span className="size-2 rounded-full shrink-0" style={{ backgroundColor: dotColor }} aria-hidden />
                           <div className="min-w-0 flex-1">
                             <p className="text-sm text-slate-100 truncate">{r.label}</p>
                             <p className="text-xs text-slate-400">
-                              Net worth <Sar value={r.balNet} size={8} />
+                              True net <Sar value={r.balNet} size={8} />
                             </p>
                           </div>
                           <div className="shrink-0 text-right">
-                            <p className={`text-sm font-medium ${r.deltaGross >= 0 ? 'text-emerald-300' : 'text-rose-300'}`}>
+                            <p className={`text-sm font-medium ${r.deltaGross >= 0 ? 'text-[#30D158]' : 'text-[#FF6961]'}`}>
                               <Sar value={r.deltaGross} size={10} sign />
                             </p>
-                            <p className={`text-xs ${r.balCash < 0 ? 'text-rose-300' : 'text-slate-400'}`}>
-                              Bank <Sar value={r.balCash} size={8} />
+                            <p className="text-xs text-slate-400">
+                              Liquid <Sar value={r.balLiquid} size={8} />
                             </p>
                           </div>
                         </div>
@@ -647,7 +710,7 @@ export default function FutureProjection({ summary, onBack }) {
                       type="button"
                       onClick={() => setShowAllEvents(s => !s)}
                       aria-expanded={showAllEvents}
-                      className="mt-2 inline-flex items-center gap-1 py-2 text-sm text-indigo-300 hover:text-white"
+                      className="mt-2 inline-flex items-center gap-1 py-2 text-sm text-[#409CFF] hover:text-white"
                     >
                       {showAllEvents ? 'Show less' : `Show all ${filteredEvents.length}`}
                       <ChevronRight size={15} className={`transition-transform ${showAllEvents ? '-rotate-90' : 'rotate-90'}`} />
