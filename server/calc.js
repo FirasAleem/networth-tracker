@@ -203,11 +203,15 @@ export function forecastEvents({ today, pending, plans, accounts, cards = [], mo
     // With a rate, each month earns rate × days / 360 on the balance so far (it compounds); a typed
     // monthly amount is used as is. Rewards (e.g. loyalty points) come on top.
     // ponytail: paid on the 1st and a 360-day year (Saudi banks' usual basis); add per-account fields if one differs.
-    if (a.type === 'savings' && !a.profit_only && a.payout !== 'daily') {
+    if (a.type === 'savings' && !a.profit_only) {
       const r = num(a.profit_rate)
+      const isDaily = a.payout === 'daily'
       let balance = a.amount
       for (let d = addMonths(today.slice(0, 8) + '01', 1); d <= end; d = addMonths(d, 1)) {
-        const p = r != null && num(a.expected_profit) == null ? balance * r / 100 * days(addMonths(d, -1), d) / 360 : a.monthlyProfit || 0
+        const nDays = days(addMonths(d, -1), d)
+        const p = r != null && num(a.expected_profit) == null
+          ? (isDaily ? balance * (Math.pow(1 + r / 100 / 365, nDays) - 1) : balance * r / 100 * nDays / 360)
+          : a.monthlyProfit || 0
         balance += p
         if (p > 0) push(d, { label: `${a.name} profit`, kind: 'profit', status: 'expected', savings: p * rate, net: p * rate })
         if (a.reward_monthly > 0) push(d, { label: `${a.name} rewards`, kind: 'profit', status: 'expected', savings: a.reward_monthly * rate, net: a.reward_monthly * rate })

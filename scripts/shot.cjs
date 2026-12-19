@@ -28,6 +28,10 @@ const size = Object.keys(SIZES).find(k => process.argv.includes(`--${k}`))
   for (const v of views) {
     const [name, arg] = v.split(':')
     if (name === 'dashboard') await tab('Dashboard')
+    if (name === 'future') {
+      await page.goto('http://127.0.0.1:2307/#future=1', { waitUntil: 'networkidle' })
+      await page.waitForTimeout(1000)
+    }
     if (name === 'debts') {
       await tab('Debts')
       if (arg === 'open') for (const b of await page.locator('button[aria-expanded="false"]').all()) await b.click()

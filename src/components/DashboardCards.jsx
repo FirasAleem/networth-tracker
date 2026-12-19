@@ -7,9 +7,9 @@ export function PendingCard({ summary, onOpen }) {
   const open = (summary?.pending || []).filter(p => p.status === 'confirmed' && (p.kind || 'cash') === 'cash')
   if (open.length === 0) return null
   return (
-    <div className="glass rounded-2xl p-6 h-full">
+    <div className="glass kpi-amber rounded-2xl p-6 h-full">
       <div className="flex items-center justify-between mb-3">
-        <h3 className="text-sm font-medium text-slate-400 uppercase tracking-wider inline-flex items-center gap-2"><CalendarClock size={15} /> Pending</h3>
+        <h3 className="text-sm font-medium text-amber-300 uppercase tracking-wider inline-flex items-center gap-2"><CalendarClock size={15} className="text-amber-300" /> Pending</h3>
         <button onClick={onOpen} className="text-xs text-accent-light hover:text-white inline-flex items-center gap-0.5">Debts & forecast <ChevronRight size={14} /></button>
       </div>
       <p className="text-2xl font-semibold text-white"><Sar value={summary.pendingNet} size={16} sign /></p>

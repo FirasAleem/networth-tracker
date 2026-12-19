@@ -8,7 +8,7 @@ export default function DashboardHoldings({ summary, onSelect }) {
   if (holdings.length === 0) {
     return (
       <div className="glass rounded-2xl p-6">
-        <h3 className="text-sm font-medium text-slate-400 uppercase tracking-wider mb-4">Holdings</h3>
+        <h3 className="text-sm font-medium text-slate-300 uppercase tracking-wider mb-4 flex items-center gap-2"><span className="size-2 rounded-full bg-indigo-400" aria-hidden />Holdings</h3>
         <p className="text-slate-500 text-sm">No holdings yet. Add them on the Holdings tab.</p>
       </div>
     )
@@ -16,7 +16,7 @@ export default function DashboardHoldings({ summary, onSelect }) {
 
   return (
     <div className="glass rounded-2xl p-6">
-      <h3 className="text-sm font-medium text-slate-400 uppercase tracking-wider mb-4">Holdings</h3>
+      <h3 className="text-sm font-medium text-slate-300 uppercase tracking-wider mb-4 flex items-center gap-2"><span className="size-2 rounded-full bg-indigo-400" aria-hidden />Holdings</h3>
       <div className="space-y-1">
         {holdings.map(h => {
           const isUp = h.pnl >= 0
@@ -53,7 +53,7 @@ export default function DashboardHoldings({ summary, onSelect }) {
               </div>
 
               {/* Right: P&L % */}
-              <div className={`text-right text-sm font-medium w-16 inline-flex items-center justify-end gap-1 shrink-0 ${h.isFree ? 'text-slate-400 font-normal' : isUp ? 'text-gain' : 'text-loss'}`}>
+              <div className={`text-right text-xs font-medium px-2 py-1 rounded-full inline-flex items-center justify-end gap-1 shrink-0 tabular-nums ${h.isFree ? 'bg-dark-600/80 text-slate-300' : isUp ? 'bg-emerald-500/15 text-emerald-300' : 'bg-rose-500/15 text-rose-300'}`}>
                 {!h.isFree && (isUp ? <TrendingUp size={13} /> : <TrendingDown size={13} />)}
                 {h.isFree ? 'Free' : `${isUp ? '+' : ''}${h.pnlPercent?.toFixed(1)}%`}
               </div>

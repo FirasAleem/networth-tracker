@@ -14,6 +14,7 @@ import Trips from './components/Trips'
 import Debts from './components/Debts'
 import { PendingCard } from './components/DashboardCards'
 import Handoff from './components/Handoff'
+import FutureProjection from './components/FutureProjection'
 
 const TABS = [
   { id: 'dashboard', label: 'Dashboard', short: 'Home' },
@@ -50,6 +51,7 @@ export default function App() {
     return () => window.removeEventListener('hashchange', onHash)
   }, [])
   const tab = TABS.some(t => t.id === route.tab) ? route.tab : 'dashboard'
+  const showFuture = route.future === '1'
   const sub = route.sub === 'trips' ? 'trips' : 'ledger' // Transactions: ledger | trips
   const selected = route.holding ? summary?.holdings.find(h => String(h.id) === route.holding) : null
   const selectHolding = h => { openedHolding.current = true; go({ holding: h.id }) }
@@ -75,7 +77,8 @@ export default function App() {
     return () => clearInterval(interval)
   }, [fetchSummary])
 
-  const open = id => { go({ tab: id === 'dashboard' ? null : id, sub: null, trip: null, holding: null }); window.scrollTo({ top: 0 }) }
+  const open = id => { go({ tab: id === 'dashboard' ? null : id, sub: null, trip: null, holding: null, future: null }); window.scrollTo({ top: 0 }) }
+  const openFuture = () => { go({ tab: null, future: '1', holding: null }); window.scrollTo({ top: 0 }) }
 
   if (loading) {
     return (
@@ -101,10 +104,10 @@ export default function App() {
               <button
                 key={t.id}
                 onClick={() => open(t.id)}
-                aria-current={tab === t.id ? 'page' : undefined}
+                aria-current={!showFuture && tab === t.id ? 'page' : undefined}
                 className={`flex-1 sm:flex-none px-2.5 sm:px-5 py-2 rounded-lg text-sm font-medium whitespace-nowrap transition-all ${
-                  tab === t.id
-                    ? 'bg-accent text-white shadow-lg shadow-accent/25'
+                  !showFuture && tab === t.id
+                    ? 'bg-gradient-to-r from-indigo-500 to-violet-500 text-white shadow-lg shadow-indigo-500/25'
                     : 'text-slate-400 hover:text-white hover:bg-dark-600'
                 }`}
               >
@@ -142,9 +145,13 @@ export default function App() {
           </div>
         </div>
 
-        {tab === 'dashboard' && (
+        {showFuture && (
+          <FutureProjection summary={summary} onBack={() => open('dashboard')} />
+        )}
+
+        {!showFuture && tab === 'dashboard' && (
           <div className="space-y-6 animate-fade-in">
-            <NetWorthHeader summary={summary} onOpen={open} />
+            <NetWorthHeader summary={summary} onOpen={open} onOpenFuture={openFuture} />
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
               <div className="lg:col-span-1">
                 <PieBreakdown summary={summary} />
@@ -162,19 +169,19 @@ export default function App() {
           </div>
         )}
 
-        {tab === 'debts' && (
+        {!showFuture && tab === 'debts' && (
           <div className="animate-fade-in">
             <Debts summary={summary} onUpdate={fetchSummary} />
           </div>
         )}
 
-        {tab === 'holdings' && (
+        {!showFuture && tab === 'holdings' && (
           <div className="animate-fade-in">
             <Holdings summary={summary} onUpdate={fetchSummary} onSelect={selectHolding} />
           </div>
         )}
 
-        {tab === 'transactions' && (
+        {!showFuture && tab === 'transactions' && (
           <div className="animate-fade-in space-y-6">
             <div role="group" aria-label="Transactions view" className="flex gap-1 p-1 glass rounded-xl w-fit">
               {SUBTABS.map(([id, label]) => (
