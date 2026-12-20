@@ -48,7 +48,7 @@ export default function Debts({ summary, onUpdate }) {
 
   return (
     <div className="space-y-5 sm:space-y-6">
-      <div className="glass rounded-2xl p-6 sm:p-8">
+      <div className="glass kpi-pink rounded-2xl p-6 sm:p-8">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <p className="text-xs font-semibold text-slate-400 uppercase tracking-widest">
             Due next statement{nextDueDate ? ` · ${fmtDate(nextDueDate, false)}` : ''}

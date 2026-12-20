@@ -3,10 +3,10 @@ import RiyalSymbol from './RiyalSymbol'
 import { fmtMoney } from '../lib/format'
 
 const PALETTES = {
-  physical: ['#FFD60A', '#F5C400'],
-  bank: ['#30D158', '#34C759'],
-  savings: ['#00C7BE', '#32ADE6', '#64D2FF', '#5AC8FA'],
-  investment: ['#FF9F0A', '#FF375F', '#BF5AF2', '#FF6961', '#AC8E68', '#5E5CE6'],
+  physical: ['#FFD60A', '#FF9F0A'],
+  bank: ['#30D158', '#63E6E2', '#00C7BE'],
+  savings: ['#32ADE6', '#5E5CE6', '#0A84FF', '#64D2FF'],
+  investment: ['#BF5AF2', '#FF375F', '#FF9F0A', '#FF6482', '#AC8E68', '#5E5CE6'],
 }
 
 export default function PieBreakdown({ summary }) {
@@ -69,8 +69,8 @@ export default function PieBreakdown({ summary }) {
   }
 
   return (
-    <div className="glass rounded-2xl p-6 h-full flex flex-col">
-      <h3 className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-3">Allocation</h3>
+    <div className="glass kpi-purple rounded-2xl p-6 h-full flex flex-col">
+      <h3 className="text-xs font-semibold text-[#D896FF] uppercase tracking-wider mb-3">Allocation</h3>
       <div className="relative h-[220px]">
         <ResponsiveContainer width="100%" height="100%">
           <PieChart>

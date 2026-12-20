@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-20 (Full-Spectrum Apple HIG Color Refresh & Live Data Sync)
+- Restored rich semantic Apple HIG card tints on the pure OLED dark canvas (`kpi-mint`, `kpi-gold`, `kpi-cyan`, `kpi-purple`, `kpi-pink`, `kpi-orange`, `kpi-indigo`) and a delicate multi-spectrum hero sheen (`hero-oled`).
+- Moved Investments across KPI cards, mix bar, Allocation donut, Holdings card, and Future Projections to Apple Purple (`#BF5AF2`), Owed/Debts to Apple Pink (`#FF375F`), Net Worth History to a Purple-Indigo-Cyan stroke gradient, and active navigation tabs to high-contrast Apple Blue (`#0070E0`, 5.0:1 WCAG AA).
+
 ## 2026-12-19 (Live Dollarbird Clearing Sync)
 - Added `server/dbsync.js` and `POST /api/sync/dad-clearing` to auto-sync the open `Dad's card clearing` pending item directly from `dollarbird-autosync` (`GET /api/dad-clearing`) over the private Docker bridge network (60s TTL cache, graceful fallback when offline, disabled in guest/demo mode).
 - Added a subtle `Live · Dollarbird` badge and manual `Sync from Dollarbird` button on `Dad's card clearing` in Pending and Dashboard cards.

@@ -7,7 +7,7 @@ export function PendingCard({ summary, onOpen }) {
   const open = (summary?.pending || []).filter(p => p.status === 'confirmed' && (p.kind || 'cash') === 'cash')
   if (open.length === 0) return null
   return (
-    <div className="glass rounded-2xl p-6 h-full">
+    <div className="glass kpi-orange rounded-2xl p-6 h-full">
       <div className="flex items-center justify-between mb-3">
         <h3 className="text-sm font-medium text-[#FF9F0A] uppercase tracking-wider inline-flex items-center gap-2"><CalendarClock size={15} className="text-[#FF9F0A]" /> Pending</h3>
         <button onClick={onOpen} className="text-xs text-accent-light hover:text-white inline-flex items-center gap-0.5">Debts & forecast <ChevronRight size={14} /></button>

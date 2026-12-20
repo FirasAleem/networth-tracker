@@ -59,7 +59,7 @@ export default function HistoryChart({ account = 'all', title = 'Balance History
   }
 
   return (
-    <div className={`glass rounded-2xl p-6 flex flex-col ${fill ? 'h-full' : ''}`}>
+    <div className={`glass kpi-indigo rounded-2xl p-6 flex flex-col ${fill ? 'h-full' : ''}`}>
       {/* Header: title + change for the selected range */}
       <div className="flex items-start justify-between gap-4 mb-3 flex-wrap">
         <div>
@@ -87,7 +87,7 @@ export default function HistoryChart({ account = 'all', title = 'Balance History
             onClick={() => setRange(r.key)}
             aria-pressed={range === r.key}
             className={`flex-1 sm:flex-none min-w-0 px-0 sm:px-2.5 h-7 rounded-md text-xs font-medium transition-colors ${
-              range === r.key ? 'bg-dark-500 text-white shadow-sm' : 'text-slate-400 hover:text-white'
+              range === r.key ? 'bg-[#5E5CE6] text-white shadow-sm' : 'text-slate-400 hover:text-white'
             }`}
           >
             {r.key}
@@ -105,9 +105,14 @@ export default function HistoryChart({ account = 'all', title = 'Balance History
           <ResponsiveContainer width="100%" height="100%">
             <AreaChart data={series} margin={{ top: 4, right: 4, bottom: 0, left: 0 }}>
               <defs>
+                <linearGradient id="nwStroke" x1="0" y1="0" x2="1" y2="0">
+                  <stop offset="0%" stopColor={isUp ? '#BF5AF2' : '#FF375F'} />
+                  <stop offset="55%" stopColor={isUp ? '#5E5CE6' : '#FF453A'} />
+                  <stop offset="100%" stopColor={isUp ? '#32ADE6' : '#FF9F0A'} />
+                </linearGradient>
                 <linearGradient id="nwGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor={isUp ? '#30D158' : '#FF453A'} stopOpacity={0.20} />
-                  <stop offset="100%" stopColor={isUp ? '#30D158' : '#FF453A'} stopOpacity={0} />
+                  <stop offset="0%" stopColor={isUp ? '#5E5CE6' : '#FF453A'} stopOpacity={0.28} />
+                  <stop offset="100%" stopColor={isUp ? '#32ADE6' : '#FF453A'} stopOpacity={0} />
                 </linearGradient>
               </defs>
               <XAxis
@@ -129,7 +134,7 @@ export default function HistoryChart({ account = 'all', title = 'Balance History
                 width={45}
               />
               <Tooltip content={<CustomTooltip />} />
-              <Area type="monotone" dataKey="balance" stroke={isUp ? '#30D158' : '#FF453A'} strokeWidth={2} fill="url(#nwGrad)" isAnimationActive={false} />
+              <Area type="monotone" dataKey="balance" stroke="url(#nwStroke)" strokeWidth={2.5} fill="url(#nwGrad)" isAnimationActive={false} />
             </AreaChart>
           </ResponsiveContainer>
         </div>

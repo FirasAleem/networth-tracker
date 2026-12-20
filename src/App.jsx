@@ -107,7 +107,7 @@ export default function App() {
                 aria-current={!showFuture && tab === t.id ? 'page' : undefined}
                 className={`flex-1 sm:flex-none px-2.5 sm:px-5 py-2 rounded-lg text-sm font-medium whitespace-nowrap transition-all ${
                   !showFuture && tab === t.id
-                    ? 'bg-[#2c2c32] text-white'
+                    ? 'bg-[#0070E0] text-white shadow-sm'
                     : 'text-slate-400 hover:text-white hover:bg-dark-600'
                 }`}
               >

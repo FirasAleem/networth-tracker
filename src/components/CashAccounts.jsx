@@ -37,7 +37,7 @@ export default function CashAccounts({ summary, onUpdate }) {
   }
 
   return (
-    <div className="glass rounded-2xl p-6">
+    <div className="glass kpi-mint rounded-2xl p-6">
       <div className="flex items-center justify-between mb-4">
         <h3 className="text-sm font-medium text-slate-300 uppercase tracking-wider flex items-center gap-2"><span className="size-2 rounded-full bg-[#30D158]" aria-hidden />Cash &amp; Bank</h3>
         <button onClick={() => setForm(form ? null : { name: '', amount: '', pending: '', type: 'bank', currency: 'SAR' })}

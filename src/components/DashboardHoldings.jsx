@@ -7,16 +7,16 @@ export default function DashboardHoldings({ summary, onSelect }) {
 
   if (holdings.length === 0) {
     return (
-      <div className="glass rounded-2xl p-6">
-        <h3 className="text-sm font-medium text-slate-300 uppercase tracking-wider mb-4 flex items-center gap-2"><span className="size-2 rounded-full bg-[#FF9F0A]" aria-hidden />Holdings</h3>
+      <div className="glass kpi-purple rounded-2xl p-6">
+        <h3 className="text-sm font-medium text-slate-300 uppercase tracking-wider mb-4 flex items-center gap-2"><span className="size-2 rounded-full bg-[#BF5AF2]" aria-hidden />Holdings</h3>
         <p className="text-slate-500 text-sm">No holdings yet. Add them on the Holdings tab.</p>
       </div>
     )
   }
 
   return (
-    <div className="glass rounded-2xl p-6">
-      <h3 className="text-sm font-medium text-slate-300 uppercase tracking-wider mb-4 flex items-center gap-2"><span className="size-2 rounded-full bg-[#FF9F0A]" aria-hidden />Holdings</h3>
+    <div className="glass kpi-purple rounded-2xl p-6">
+      <h3 className="text-sm font-medium text-slate-300 uppercase tracking-wider mb-4 flex items-center gap-2"><span className="size-2 rounded-full bg-[#BF5AF2]" aria-hidden />Holdings</h3>
       <div className="space-y-1">
         {holdings.map(h => {
           const isUp = h.pnl >= 0

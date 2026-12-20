@@ -2,14 +2,14 @@
 
 @theme {
   --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Text', ui-sans-serif, system-ui, sans-serif;
-  /* Pure neutral OLED dark mode (no purple/navy cast, no background gradient haze) */
+  /* Pure OLED dark canvas (zero washed-out navy haze) */
   --color-dark-900: #000000;
   --color-dark-800: #111114;
   --color-dark-700: #1c1c20;
   --color-dark-600: #27272d;
   --color-dark-500: #383840;
   /* Authentic Apple HIG Dark Mode System Colors */
-  --color-accent: #0A84FF;
+  --color-accent: #0070E0;
   --color-accent-light: #409CFF;
   --color-gain: #30D158;
   --color-loss: #FF453A;
@@ -42,16 +42,71 @@ input[type="number"] {
   -moz-appearance: textfield;
 }
 
-/* Crisp elevated Apple dark surface (solid, neutral, tactile hairline border) */
+/* Crisp elevated Apple OLED surface */
 .glass {
   background-color: #111114;
-  border: 1px solid rgba(255, 255, 255, 0.085);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
 }
 
 .glass-hover:hover {
-  background-color: #16161a;
-  border-color: rgba(255, 255, 255, 0.16);
+  background-color: #16161b;
+  border-color: rgba(255, 255, 255, 0.18);
 }
+
+/* Crisp OLED Hero with delicate multi-spectrum jewel top sheen (zero cloudy blur) */
+.hero-oled {
+  background:
+    radial-gradient(95% 115% at 12% 0%, rgba(191, 90, 242, 0.16), transparent 54%),
+    radial-gradient(85% 110% at 52% -8%, rgba(50, 173, 230, 0.13), transparent 52%),
+    radial-gradient(90% 115% at 90% 4%, rgba(255, 55, 95, 0.12), transparent 54%),
+    #111114;
+  border: 1px solid rgba(191, 90, 242, 0.24);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07);
+}
+
+/* Full-spectrum Apple HIG Dark Mode semantic card accents */
+.kpi-mint {
+  border-color: rgba(48, 209, 88, 0.26);
+  background: linear-gradient(155deg, rgba(48, 209, 88, 0.12), #111114 58%);
+}
+.kpi-mint:hover { border-color: rgba(48, 209, 88, 0.50); }
+
+.kpi-gold {
+  border-color: rgba(255, 214, 10, 0.25);
+  background: linear-gradient(155deg, rgba(255, 214, 10, 0.11), #111114 58%);
+}
+.kpi-gold:hover { border-color: rgba(255, 214, 10, 0.48); }
+
+.kpi-cyan {
+  border-color: rgba(50, 173, 230, 0.28);
+  background: linear-gradient(155deg, rgba(50, 173, 230, 0.13), #111114 58%);
+}
+.kpi-cyan:hover { border-color: rgba(50, 173, 230, 0.52); }
+
+.kpi-purple {
+  border-color: rgba(191, 90, 242, 0.28);
+  background: linear-gradient(155deg, rgba(191, 90, 242, 0.14), #111114 58%);
+}
+.kpi-purple:hover { border-color: rgba(191, 90, 242, 0.54); }
+
+.kpi-pink {
+  border-color: rgba(255, 55, 95, 0.28);
+  background: linear-gradient(155deg, rgba(255, 55, 95, 0.13), #111114 58%);
+}
+.kpi-pink:hover { border-color: rgba(255, 55, 95, 0.52); }
+
+.kpi-orange {
+  border-color: rgba(255, 159, 10, 0.26);
+  background: linear-gradient(155deg, rgba(255, 159, 10, 0.11), #111114 58%);
+}
+.kpi-orange:hover { border-color: rgba(255, 159, 10, 0.48); }
+
+.kpi-indigo {
+  border-color: rgba(94, 92, 230, 0.28);
+  background: linear-gradient(155deg, rgba(94, 92, 230, 0.13), #111114 58%);
+}
+.kpi-indigo:hover { border-color: rgba(94, 92, 230, 0.50); }
 
 @keyframes fade-in {
   from { opacity: 0; transform: translateY(6px); }
@@ -90,7 +145,7 @@ input[type="number"] {
   background: transparent;
 }
 .scrollbar-thin::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.16);
+  background: rgba(191, 90, 242, 0.30);
   border-radius: 3px;
 }
 

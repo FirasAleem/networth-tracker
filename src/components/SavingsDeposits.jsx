@@ -207,7 +207,7 @@ export default function SavingsDeposits({ summary, onUpdate }) {
   }
 
   return (
-    <div className="glass rounded-2xl p-6">
+    <div className="glass kpi-cyan rounded-2xl p-6">
       <div className="flex items-center justify-between mb-4">
         <h3 className="text-sm font-medium text-slate-300 uppercase tracking-wider flex items-center gap-2"><span className="size-2 rounded-full bg-[#32ADE6]" aria-hidden />Savings &amp; Deposits</h3>
         <button

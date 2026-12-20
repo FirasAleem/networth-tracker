@@ -33,7 +33,7 @@ const KIND_FILTERS = [
 const LINE_SERIES = [
   { key: 'gross', label: 'Gross Assets', color: '#FFD60A' },
   { key: 'net', label: 'True Net', color: '#FF375F' },
-  { key: 'investments', label: 'Investments', color: '#FF9F0A' },
+  { key: 'investments', label: 'Investments', color: '#BF5AF2' },
   { key: 'liquid', label: 'Bank + Savings', color: '#32ADE6' },
   { key: 'cash', label: 'Bank Only', color: '#30D158' },
 ]
@@ -49,7 +49,7 @@ function CustomTooltip({ active, payload, label, mode }) {
         {mode === 'stacked' ? (
           <>
             <div className="flex items-center justify-between gap-4">
-              <span className="inline-flex items-center gap-1.5 text-slate-300"><span className="size-2 rounded-full bg-[#FF9F0A]" />Investments</span>
+              <span className="inline-flex items-center gap-1.5 text-slate-300"><span className="size-2 rounded-full bg-[#BF5AF2]" />Investments</span>
               <span className="font-medium text-white tabular-nums">{fmtMoney(pt.investments)}</span>
             </div>
             <div className="flex items-center justify-between gap-4">
@@ -346,8 +346,8 @@ export default function FutureProjection({ summary, onBack }) {
                 <ComposedChart data={proj.chartSeries} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
                   <defs>
                     <linearGradient id="fpInv" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="#FF9F0A" stopOpacity={0.50} />
-                      <stop offset="100%" stopColor="#FF9F0A" stopOpacity={0.14} />
+                      <stop offset="0%" stopColor="#BF5AF2" stopOpacity={0.50} />
+                      <stop offset="100%" stopColor="#BF5AF2" stopOpacity={0.14} />
                     </linearGradient>
                     <linearGradient id="fpSav" x1="0" y1="0" x2="0" y2="1">
                       <stop offset="0%" stopColor="#32ADE6" stopOpacity={0.48} />
@@ -384,7 +384,7 @@ export default function FutureProjection({ summary, onBack }) {
                     <Area type="monotone" dataKey="savings" stackId="a" name="Savings" stroke="#32ADE6" strokeWidth={1.6} fill="url(#fpSav)" isAnimationActive={false} />
                   )}
                   {chartMode === 'stacked' && (
-                    <Area type="monotone" dataKey="investments" stackId="a" name="Investments" stroke="#FF9F0A" strokeWidth={1.8} fill="url(#fpInv)" isAnimationActive={false} />
+                    <Area type="monotone" dataKey="investments" stackId="a" name="Investments" stroke="#BF5AF2" strokeWidth={1.8} fill="url(#fpInv)" isAnimationActive={false} />
                   )}
                   {chartMode === 'stacked' && (
                     <Line type="monotone" dataKey="net" name="True Net" stroke="#FF375F" strokeWidth={2.4} strokeDasharray="5 4" dot={false} isAnimationActive={false} />
