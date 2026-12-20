@@ -80,7 +80,7 @@ export async function syncDadClearing({
     try {
       const res = await fetchImpl(endpoint, {
         headers: { Accept: 'application/json' },
-        signal: AbortSignal.timeout(4000),
+        signal: AbortSignal.timeout(refresh ? 25000 : 5000),
       })
       if (!res.ok) throw new Error(`HTTP ${res.status}`)
       const data = await res.json()
