@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026-12-22
+- `backup.sh` folds pending WAL writes into `networth.db` before committing, so the GitHub snapshot no longer misses recent changes. It commits nothing if the database stays busy.
+
 ## 2026-12-20 (Full-Spectrum Apple HIG Color Refresh & Live Data Sync)
 - Restored rich semantic Apple HIG card tints on the pure OLED dark canvas (`kpi-mint`, `kpi-gold`, `kpi-cyan`, `kpi-purple`, `kpi-pink`, `kpi-orange`, `kpi-indigo`) and a delicate multi-spectrum hero sheen (`hero-oled`).
 - Moved Investments across KPI cards, mix bar, Allocation donut, Holdings card, and Future Projections to Apple Purple (`#BF5AF2`), Owed/Debts to Apple Pink (`#FF375F`), Net Worth History to a Purple-Indigo-Cyan stroke gradient, and active navigation tabs to high-contrast Apple Blue (`#0070E0`, 5.0:1 WCAG AA).
