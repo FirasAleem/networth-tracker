@@ -23,6 +23,10 @@ Local invariants:
 - A card whose `last4` the review app knows follows its bank-text figures (`syncCards` in `server/dbsync.js`):
   available credit, its date and the statement due. Type a missing amount due in the review app's card
   Settings, since a figure typed here lasts only until the next text or restart.
+- A card refund with a `source_ref` follows the review app's refund list (`syncRefunds` in `server/dbsync.js`): it is added,
+  kept in step and marked done from that list, and "It arrived" or "Remove" here is sent there first. Never close
+  one on a list marked `available: false`. A refund typed here with no `source_ref` is left alone unless the list has
+  the same card and amount.
 - To see a UI change with real data, run `scripts/shot.sh <views> [--mobile|--ipad|--mac]` on the server
   (iPhone Pro Max, iPad Pro, MacBook sizes; screenshots go to /tmp/nw-shots; they hold real figures,
   so never commit or publish them). Check all three sizes for layout work.

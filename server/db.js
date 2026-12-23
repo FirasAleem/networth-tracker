@@ -252,6 +252,8 @@ function migrate(d) {
   `)
   // kind 'card_credit': a refund due onto card_id. It lowers what that card owes and is never bank cash.
   addColumns(d, 'pending_items', { kind: "TEXT NOT NULL DEFAULT 'cash'", card_id: 'INTEGER' })
+  // source_ref: set on a refund that follows the review app's list (dbsync.js), so it closes there and here together
+  addColumns(d, 'pending_items', { source_ref: 'TEXT' })
 }
 
 

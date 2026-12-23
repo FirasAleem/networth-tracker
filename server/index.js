@@ -13,7 +13,7 @@ import { COOKIE, COOKIE_DAYS, deviceFor, cookieToken } from './devices.js'
 import { holdingsRouter } from './routes/holdings.js'
 import { transactionsRouter } from './routes/transactions.js'
 import { adminRouter } from './routes/admin.js'
-import { syncDadClearing, getDadClearingSyncState, syncCards, getCardsSyncState } from './dbsync.js'
+import { syncDadClearing, getDadClearingSyncState, syncCards, getCardsSyncState, syncRefunds, settleRefundAtSource } from './dbsync.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const app = express()
@@ -430,7 +430,7 @@ async function computeSummary() {
 
 app.get('/api/summary', async (req, res) => {
   const demo = isDemo(req)
-  if (!demo) await Promise.all([syncDadClearing(), syncCards()])
+  if (!demo) await Promise.all([syncDadClearing(), syncCards(), syncRefunds()])
   res.json({
     ...(await computeSummary()),
     dadClearingSync: demo ? null : getDadClearingSyncState(),
@@ -440,7 +440,7 @@ app.get('/api/summary', async (req, res) => {
 })
 
 app.post('/api/sync/dad-clearing', noDemo, async (req, res) => {
-  const [sync] = await Promise.all([syncDadClearing({ force: true, refresh: true }), syncCards({ force: true })])
+  const [sync] = await Promise.all([syncDadClearing({ force: true, refresh: true }), syncCards({ force: true }), syncRefunds({ force: true })])
   res.json({ ok: Boolean(sync?.synced), sync, summary: await computeSummary() })
 })
 
@@ -590,11 +590,16 @@ app.post('/api/pending', (req, res) => {
 
 // Marking a linked card payment done also ticks that plan's installment (and un-marking it unticks).
 // The account balance itself is never touched: update it from the bank as usual.
-app.put('/api/pending/:id', (req, res) => {
+app.put('/api/pending/:id', async (req, res) => {
   const prev = get('SELECT * FROM pending_items WHERE id = ?', [req.params.id])
   if (!prev) return res.status(404).json({ error: 'No such item' })
   const { error, params } = pendingParams(req.body)
   if (error) return res.status(400).json({ error })
+  // A refund that follows the review app's list is closed there first, so the two never disagree
+  if (!isDemo(req) && params[3] === 'done' && prev.status !== 'done') {
+    const failed = await settleRefundAtSource(prev, 'arrived')
+    if (failed) return res.status(502).json({ error: `The review app did not take it: ${failed}` })
+  }
   run('UPDATE pending_items SET label=?, amount=?, date=?, status=?, installment_id=?, note=?, kind=?, card_id=? WHERE id=?', [...params, req.params.id])
   const [, , , status, planId] = params
   const plan = planId && get('SELECT * FROM installments WHERE id = ?', [planId])
@@ -605,7 +610,12 @@ app.put('/api/pending/:id', (req, res) => {
   res.json(get('SELECT * FROM pending_items WHERE id = ?', [req.params.id]))
 })
 
-app.delete('/api/pending/:id', (req, res) => {
+app.delete('/api/pending/:id', async (req, res) => {
+  const prev = get('SELECT * FROM pending_items WHERE id = ?', [req.params.id])
+  if (prev && !isDemo(req) && prev.status !== 'done') { // dropped in the review app too, or it would come back
+    const failed = await settleRefundAtSource(prev, 'remove')
+    if (failed) return res.status(502).json({ error: `The review app did not take it: ${failed}` })
+  }
   run('DELETE FROM pending_items WHERE id = ?', [req.params.id])
   res.json({ ok: true })
 })

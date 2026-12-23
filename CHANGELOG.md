@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-23 (Refunds close by themselves)
+- A refund due onto a card follows the review app's list (`GET /api/refunds` from `dollarbird-autosync`): it is added here, kept in step, and marked done when the bank texts about it. A refund typed here for the same card and amount is taken over and keeps its label.
+- "It arrived" and "Remove" on such a refund are sent to the review app first, so the two never disagree. If it cannot be reached, nothing changes here.
+- Nothing closes while the review app has not read Dollarbird.
+
 ## 2026-12-23 (Live card figures)
 - Cards follow the bank texts: `server/dbsync.js` reads `GET /api/cards` from `dollarbird-autosync` and updates each card it matches by last four digits with its available credit, the date of that figure, and the statement due with its date (60s cache, skipped in guest/demo mode, last figures kept when the review app is unreachable).
 - A figure typed on a card holds until the bank texts about that card again. Limits, names, plans and refunds due are never touched. Once a due date passes with no new statement, nothing is due.

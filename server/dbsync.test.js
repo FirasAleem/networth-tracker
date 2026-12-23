@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createMemoryDb, useDb, run, get, all } from './db.js'
-import { applyDadClearingToDb, syncDadClearing, resetDadClearingSyncCache, applyCardsToDb, syncCards, resetCardsSyncCache } from './dbsync.js'
+import { applyDadClearingToDb, syncDadClearing, resetDadClearingSyncCache, applyCardsToDb, syncCards, resetCardsSyncCache, applyRefundsToDb, syncRefunds, resetRefundsSyncCache, settleRefundAtSource } from './dbsync.js'
 
 test('applyDadClearingToDb updates open Dad card clearing item and ignores done items', () => {
   const mem = createMemoryDb(() => {})
@@ -144,4 +144,57 @@ test('syncCards reads /api/cards and keeps the last figures when the review app 
   const back = await useDb(mem, () => syncCards({ force: true, dbsyncUrl: 'http://dbsync.test', fetchImpl: async () => ({ ok: false, status: 502 }) }))
   assert.match(back.error, /502/)
   assert.equal(await syncCards({ force: true, dbsyncUrl: '' }), back) // not configured: nothing changes
+})
+
+// Refunds as the review app lists them. Shops, cards and amounts are made up.
+const refund = (id, card, amount, shop = 'Bean House') => ({ id, card, amount, shop })
+const credits = () => all("SELECT id, label, amount, status, card_id, source_ref FROM pending_items WHERE kind = 'card_credit' ORDER BY id").map(r => ({ ...r }))
+
+test('applyRefundsToDb takes over a refund typed here, adds a new one, and closes what the review app no longer lists', () => {
+  useDb(createMemoryDb(() => {}), () => {
+    run("INSERT INTO cards (id, name, last4, credit_limit) VALUES (1, 'Blue', '1111', 10000), (2, 'Green', '2222', 5000)")
+    run("INSERT INTO pending_items (id, label, amount, status, kind, card_id) VALUES (5, 'Airline refund, second half', 900, 'expected', 'card_credit', 1)")
+    run("INSERT INTO pending_items (id, label, amount, status, kind, card_id) VALUES (6, 'Typed here only', 40, 'expected', 'card_credit', 2)")
+    const list = [refund('71', '1111', 900, 'Airline'), refund('72', '2222', 80), refund('73', '9999', 12), refund('74', null, 30)]
+    assert.deepEqual(applyRefundsToDb({ available: true, refunds: list }), { followed: 2, added: 1, closed: 0 })
+    assert.deepEqual(credits(), [
+      { id: 5, label: 'Airline refund, second half', amount: 900, status: 'expected', card_id: 1, source_ref: 'dollarbird:71' },
+      { id: 6, label: 'Typed here only', amount: 40, status: 'expected', card_id: 2, source_ref: null },
+      { id: 7, label: 'Bean House refund', amount: 80, status: 'expected', card_id: 2, source_ref: 'dollarbird:72' },
+    ])
+    assert.deepEqual(applyRefundsToDb({ available: true, refunds: list }), { followed: 2, added: 0, closed: 0 })
+
+    // The review app could not read Dollarbird: nothing closes on a blank list
+    assert.deepEqual(applyRefundsToDb({ available: false, refunds: [] }), { followed: 0, added: 0, closed: 0 })
+    assert.deepEqual(credits().map(r => r.status), ['expected', 'expected', 'expected'])
+
+    // The bank texted about the airline refund, and the other changed amount and card
+    assert.deepEqual(applyRefundsToDb({ available: true, refunds: [refund('72', '1111', 75.5)] }), { followed: 1, added: 0, closed: 1 })
+    assert.deepEqual(credits().map(r => [r.id, r.status, r.amount, r.card_id]), [[5, 'done', 900, 1], [6, 'expected', 40, 2], [7, 'expected', 75.5, 1]])
+    // Reopened there ("Not This One"): open here again
+    applyRefundsToDb({ available: true, refunds: [refund('71', '1111', 900), refund('72', '1111', 75.5)] })
+    assert.equal(credits()[0].status, 'expected')
+  })
+})
+
+test('syncRefunds reads /api/refunds, and a refund closed here is closed in the review app first', async () => {
+  resetRefundsSyncCache()
+  const mem = createMemoryDb(() => {})
+  useDb(mem, () => run("INSERT INTO cards (id, name, last4, credit_limit) VALUES (1, 'Blue', '1111', 10000)"))
+  const urls = []
+  const ok = await useDb(mem, () => syncRefunds({ force: true, dbsyncUrl: 'http://dbsync.test/', fetchImpl: async url => { urls.push(url); return { ok: true, json: async () => ({ ok: true, available: true, refunds: [refund('71', '1111', 900)] }) } } }))
+  assert.deepEqual(urls, ['http://dbsync.test/api/refunds'])
+  assert.deepEqual([ok.synced, ok.added, ok.error], [true, 1, null])
+  const down = await useDb(mem, () => syncRefunds({ force: true, dbsyncUrl: 'http://dbsync.test', fetchImpl: () => { throw new Error('ECONNREFUSED') } }))
+  assert.deepEqual([down.synced, down.error], [false, 'ECONNREFUSED'])
+  assert.equal(useDb(mem, () => credits())[0].status, 'expected')
+
+  const calls = []
+  const reply = (ok, body = {}) => async (url, init) => { calls.push(`${init.method} ${url}`); return { ok, status: ok ? 200 : 400, json: async () => body } }
+  const row = { source_ref: 'dollarbird:71' }
+  assert.equal(await settleRefundAtSource(row, 'arrived', { dbsyncUrl: 'http://dbsync.test', fetchImpl: reply(true) }), null)
+  assert.deepEqual(calls, ['POST http://dbsync.test/api/refunds/71/arrived'])
+  assert.equal(await settleRefundAtSource(row, 'remove', { dbsyncUrl: 'http://dbsync.test', fetchImpl: reply(false, { error: 'That refund is no longer waiting' }) }), null)
+  assert.equal(await settleRefundAtSource(row, 'arrived', { dbsyncUrl: 'http://dbsync.test', fetchImpl: reply(false, { error: 'Dollarbird is offline' }) }), 'Dollarbird is offline')
+  assert.equal(await settleRefundAtSource({ source_ref: null }, 'arrived', { dbsyncUrl: 'http://dbsync.test', fetchImpl: () => { throw new Error('not called') } }), null)
 })

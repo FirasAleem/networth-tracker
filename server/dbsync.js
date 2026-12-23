@@ -1,4 +1,4 @@
-import { get, run } from './db.js'
+import { all, get, run } from './db.js'
 
 const DEFAULT_TTL_MS = 60_000
 let lastSync = null
@@ -200,4 +200,96 @@ export async function syncCards({
   const attempt = fetchCards(baseUrl, fetchImpl).finally(() => { if (cardsInflight === attempt) cardsInflight = null })
   cardsInflight = attempt
   return attempt
+}
+
+// ── Refunds due onto a card: the review app's list, which closes one when the bank texts about it ──
+
+const REFUND_SOURCE = 'dollarbird:'
+let lastRefunds = null
+let lastRefundsAttemptAt = 0
+let refundsInflight = null
+
+/**
+ * Keeps one card refund in step with each refund the review app is waiting for. A refund typed here for the
+ * same card and amount is taken over, and keeps its label. One the review app no longer lists has arrived or
+ * been dropped there, so it is done here. A refund onto a card the tracker does not have is left out.
+ */
+export function applyRefundsToDb(data) {
+  if (!data?.available) return { followed: 0, added: 0, closed: 0 } // the review app has not read Dollarbird: close nothing
+  const mine = all("SELECT * FROM pending_items WHERE kind = 'card_credit' AND source_ref LIKE ?", [`${REFUND_SOURCE}%`])
+  const listed = new Set()
+  let added = 0
+  for (const r of data.refunds || []) {
+    const card = r.card && get('SELECT id FROM cards WHERE last4 = ? ORDER BY id LIMIT 1', [String(r.card)])
+    const amount = round2(r.amount)
+    if (!card || !(amount > 0)) continue
+    const ref = REFUND_SOURCE + r.id
+    listed.add(ref)
+    const row = mine.find(p => p.source_ref === ref) || get(
+      "SELECT * FROM pending_items WHERE kind = 'card_credit' AND source_ref IS NULL AND status != 'done' AND card_id = ? AND abs(amount - ?) < 0.005 ORDER BY id LIMIT 1",
+      [card.id, amount])
+    if (!row) {
+      run("INSERT INTO pending_items (label, amount, status, kind, card_id, source_ref) VALUES (?, ?, 'expected', 'card_credit', ?, ?)", [`${r.shop} refund`, amount, card.id, ref])
+      added += 1
+    } else if (row.source_ref !== ref || Math.abs(row.amount - amount) >= 0.005 || row.card_id !== card.id || row.status === 'done') {
+      run("UPDATE pending_items SET source_ref = ?, amount = ?, card_id = ?, status = CASE WHEN status = 'done' THEN 'expected' ELSE status END WHERE id = ?", [ref, amount, card.id, row.id])
+    }
+  }
+  const gone = mine.filter(p => p.status !== 'done' && !listed.has(p.source_ref))
+  for (const p of gone) run("UPDATE pending_items SET status = 'done' WHERE id = ?", [p.id])
+  return { followed: listed.size, added, closed: gone.length }
+}
+
+export function resetRefundsSyncCache() {
+  lastRefunds = null
+  lastRefundsAttemptAt = 0
+  refundsInflight = null
+}
+
+async function fetchRefunds(baseUrl, fetchImpl) {
+  try {
+    const res = await fetchImpl(`${baseUrl}/api/refunds`, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(5000) })
+    if (!res.ok) throw new Error(`HTTP ${res.status}`)
+    lastRefunds = { synced: true, ...applyRefundsToDb(await res.json()), checkedAt: new Date().toISOString(), error: null }
+  } catch (err) {
+    lastRefunds = { ...(lastRefunds || {}), synced: false, error: err?.message || String(err), checkedAt: new Date().toISOString() }
+  }
+  return lastRefunds
+}
+
+export async function syncRefunds({
+  force = false,
+  dbsyncUrl = process.env.DBSYNC_URL || '',
+  ttlMs = DEFAULT_TTL_MS,
+  fetchImpl = fetch,
+} = {}) {
+  const baseUrl = String(dbsyncUrl || '').trim().replace(/\/+$/, '')
+  if (!baseUrl) return lastRefunds
+  if (!force && lastRefundsAttemptAt && Date.now() - lastRefundsAttemptAt < ttlMs) return lastRefunds
+  if (refundsInflight && !force) return refundsInflight
+  lastRefundsAttemptAt = Date.now()
+  const attempt = fetchRefunds(baseUrl, fetchImpl).finally(() => { if (refundsInflight === attempt) refundsInflight = null })
+  refundsInflight = attempt
+  return attempt
+}
+
+/**
+ * "It arrived" or "Remove" pressed here on a refund that follows the review app: tell the review app, which
+ * owns the list. Returns an error message, or null when it took it or the refund does not follow the list.
+ */
+export async function settleRefundAtSource(row, action, { dbsyncUrl = process.env.DBSYNC_URL || '', fetchImpl = fetch } = {}) {
+  const baseUrl = String(dbsyncUrl || '').trim().replace(/\/+$/, '')
+  if (!baseUrl || !String(row?.source_ref || '').startsWith(REFUND_SOURCE)) return null
+  const id = row.source_ref.slice(REFUND_SOURCE.length)
+  try {
+    const res = await fetchImpl(`${baseUrl}/api/refunds/${encodeURIComponent(id)}/${action}`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}', signal: AbortSignal.timeout(20000),
+    })
+    if (res.ok) return null
+    const body = await res.json().catch(() => ({}))
+    // Already closed or dropped there: nothing left to tell it
+    return /no longer waiting/i.test(body.error || '') ? null : (body.error || `HTTP ${res.status}`)
+  } catch (err) {
+    return err?.message || String(err)
+  }
 }

@@ -350,6 +350,7 @@ function CardRow({ c, onUpdate, live }) {
                   <span className="text-slate-300 min-w-0">{p.label}</span>
                   <span className="text-gain"><Sar value={p.amount} size={9} sign /></span>
                 </div>
+                {p.source_ref && <p className="mt-0.5 text-slate-400">Closes by itself when the bank texts</p>}
                 <div className="mt-1 flex gap-4">
                   <button onClick={() => settle(p, 'done')} title="Then update Available" className="text-accent-light hover:text-white">It arrived</button>
                   <button onClick={() => settle(p, 'delete')} className="text-slate-400 hover:text-loss">Remove</button>
