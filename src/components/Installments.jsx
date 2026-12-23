@@ -222,10 +222,10 @@ export default function Installments({ summary, onUpdate }) {
               key={plan.id}
               dim={plan.paidOff}
               title={plan.name}
-              subtitle={dots([
+              subtitle={<span className="whitespace-normal">{dots([
                 card && `On ${card.name}`,
                 plan.paidOff ? 'Paid off' : plan.nextDue && <>{balloonNext ? 'Balloon' : 'Next'} {dueDate(plan.nextDue)}{plan.nextAmount != null && <>, <Sar value={plan.nextAmount} /></>}</>
-              ])}
+              ])}</span>}
               value={<Sar value={plan.remaining} />}
               valueSub="left"
               open={open}
