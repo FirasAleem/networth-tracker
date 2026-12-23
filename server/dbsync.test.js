@@ -17,13 +17,20 @@ test('applyDadClearingToDb updates open Dad card clearing item and ignores done 
     })
     assert.equal(r1.updated, true)
     assert.equal(r1.pendingItemId, 1)
-    const row = get('SELECT amount, note FROM pending_items WHERE id = 1')
+    const row = get('SELECT amount, note, person, source_ref FROM pending_items WHERE id = 1')
     assert.equal(row.amount, 1200.75)
+    assert.equal(row.person, 'Dad')
+    assert.equal(row.source_ref, 'dad-clearing')
     assert.ok(row.note.startsWith('Live from Dollarbird:'))
 
     // Second apply with identical values should report updated=false
     const r2 = applyDadClearingToDb({ available: true, dadOwesSar: 1200.75, note: row.note })
     assert.equal(r2.updated, false)
+
+    // A name typed on the row stays
+    run("UPDATE pending_items SET person = 'Papa' WHERE id = 1")
+    applyDadClearingToDb({ available: true, dadOwesSar: 7000, note: row.note })
+    assert.equal(get('SELECT person FROM pending_items WHERE id = 1').person, 'Papa')
 
     // Marked done: should not modify
     run("UPDATE pending_items SET status = 'done' WHERE id = 1")

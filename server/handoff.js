@@ -18,6 +18,7 @@ const ENUMS = {
   'debts.currency': ['SAR', 'USD', 'EUR'],
   'pending_items.status': ['confirmed', 'expected', 'done'],
   'pending_items.kind': ['cash', 'card_credit'],
+  'pending_items.agreed': [0, 1],
   'trip_items.kind': ['funding', 'transfer', 'shared', 'card']
 }
 const HIDDEN = ['original', 'created_at', 'updated_at', 'edited_at'] // trip_items.original: the imported values, for reset

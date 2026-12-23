@@ -50,6 +50,8 @@ every change before it's applied.
    change the lots; the holding is recomputed from them. Prices are live; never enter them.
 5. **Pending items** are money still to move: `amount` positive in, negative out. `confirmed` =
    amount and date are certain, `expected` = likely. Mark them `done` once they happen.
+   Money someone owes the owner has their name in `person` and the day the wait began in `since_date`;
+   `agreed: 0` means they dispute the sum, and such an item is `expected`, never `confirmed`.
 6. **Installments**: raise `paid` when a payment shows on a statement. `card_id` is the card the plan is on.
    **Cards**: `credit_limit`, and `available` (the available credit the bank app shows) with its date in
    `available_as_of`; used = limit − available, which already includes installment plans and pending

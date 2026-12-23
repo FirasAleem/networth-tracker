@@ -1,6 +1,7 @@
 import { all, get, run } from './db.js'
 
 const DEFAULT_TTL_MS = 60_000
+const DAD_SOURCE = 'dad-clearing' // not a refund: those start with REFUND_SOURCE
 let lastSync = null
 let lastAttemptAt = 0
 let inflight = null
@@ -34,6 +35,11 @@ export function applyDadClearingToDb(clearing) {
   const changed = Math.abs(Number(row.amount) - nextAmount) >= 0.005 || String(row.note || '') !== String(nextNote || '')
   if (changed) {
     run('UPDATE pending_items SET amount = ?, note = ? WHERE id = ?', [nextAmount, nextNote, row.id])
+  }
+  // Lists him under "Who owes me"; a name typed on the row stays. source_ref tells the page this is a running
+  // total, not one item that has waited since it was added, even while the review app can't be reached.
+  if (!row.person || row.source_ref !== DAD_SOURCE) {
+    run("UPDATE pending_items SET person = COALESCE(person, 'Dad'), source_ref = ? WHERE id = ?", [DAD_SOURCE, row.id])
   }
   return {
     updated: changed,

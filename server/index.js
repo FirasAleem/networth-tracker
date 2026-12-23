@@ -570,6 +570,9 @@ function pendingParams(b) {
   if (!Number.isFinite(amount) || amount === 0) return { error: 'amount must be a non-zero number (+ in, − out)' }
   if (!PENDING_STATUS.includes(status)) return { error: `status must be one of: ${PENDING_STATUS.join(', ')}` }
   if (badDate(b.date)) return { error: 'date must be a date (YYYY-MM-DD) or empty' }
+  if (badDate(b.since_date)) return { error: 'since_date must be a date (YYYY-MM-DD) or empty' }
+  const agreed = b.agreed === false || Number(b.agreed ?? 1) === 0 ? 0 : 1
+  if (!agreed && status === 'confirmed') return { error: 'A sum that is not agreed yet is expected, not confirmed' }
   const kind = b.kind || 'cash'
   if (!['cash', 'card_credit'].includes(kind)) return { error: 'kind must be cash or card_credit' }
   const card = kind === 'card_credit' ? Number(b.card_id) : null
@@ -578,13 +581,14 @@ function pendingParams(b) {
   }
   const plan = blank(b.installment_id) || kind !== 'cash' ? null : Number(b.installment_id)
   if (plan !== null && !get('SELECT id FROM installments WHERE id = ?', [plan])) return { error: 'No such installment plan' }
-  return { params: [label, amount, parseDate(b.date), status, plan, blank(b.note) ? null : String(b.note).trim(), kind, card] }
+  return { params: [label, amount, parseDate(b.date), status, plan, blank(b.note) ? null : String(b.note).trim(), kind, card,
+    blank(b.person) ? null : String(b.person).trim(), parseDate(b.since_date), agreed] }
 }
 
 app.post('/api/pending', (req, res) => {
   const { error, params } = pendingParams(req.body)
   if (error) return res.status(400).json({ error })
-  const r = run('INSERT INTO pending_items (label, amount, date, status, installment_id, note, kind, card_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', params)
+  const r = run('INSERT INTO pending_items (label, amount, date, status, installment_id, note, kind, card_id, person, since_date, agreed) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', params)
   res.json(get('SELECT * FROM pending_items WHERE id = ?', [r.lastInsertRowid]))
 })
 
@@ -593,14 +597,15 @@ app.post('/api/pending', (req, res) => {
 app.put('/api/pending/:id', async (req, res) => {
   const prev = get('SELECT * FROM pending_items WHERE id = ?', [req.params.id])
   if (!prev) return res.status(404).json({ error: 'No such item' })
-  const { error, params } = pendingParams(req.body)
+  // Who owes it, since when and whether it is agreed stay as they are unless sent
+  const { error, params } = pendingParams({ person: prev.person, since_date: prev.since_date, agreed: prev.agreed, ...req.body })
   if (error) return res.status(400).json({ error })
   // A refund that follows the review app's list is closed there first, so the two never disagree
   if (!isDemo(req) && params[3] === 'done' && prev.status !== 'done') {
     const failed = await settleRefundAtSource(prev, 'arrived')
     if (failed) return res.status(502).json({ error: `The review app did not take it: ${failed}` })
   }
-  run('UPDATE pending_items SET label=?, amount=?, date=?, status=?, installment_id=?, note=?, kind=?, card_id=? WHERE id=?', [...params, req.params.id])
+  run('UPDATE pending_items SET label=?, amount=?, date=?, status=?, installment_id=?, note=?, kind=?, card_id=?, person=?, since_date=?, agreed=? WHERE id=?', [...params, req.params.id])
   const [, , , status, planId] = params
   const plan = planId && get('SELECT * FROM installments WHERE id = ?', [planId])
   if (plan && (prev.status === 'done') !== (status === 'done')) {

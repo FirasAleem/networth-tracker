@@ -254,6 +254,9 @@ function migrate(d) {
   addColumns(d, 'pending_items', { kind: "TEXT NOT NULL DEFAULT 'cash'", card_id: 'INTEGER' })
   // source_ref: set on a refund that follows the review app's list (dbsync.js), so it closes there and here together
   addColumns(d, 'pending_items', { source_ref: 'TEXT' })
+  // person: who owes it (money in). since_date: when the wait began; blank means the day it was added.
+  // agreed 0: they have not agreed to the sum yet, so it can't be confirmed.
+  addColumns(d, 'pending_items', { person: 'TEXT', since_date: 'TEXT', agreed: 'INTEGER NOT NULL DEFAULT 1' })
 }
 
 

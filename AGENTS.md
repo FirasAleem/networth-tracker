@@ -27,6 +27,11 @@ Local invariants:
   kept in step and marked done from that list, and "It arrived" or "Remove" here is sent there first. Never close
   one on a list marked `available: false`. A refund typed here with no `source_ref` is left alone unless the list has
   the same card and amount.
+- "Who owes me" on the Debts tab is the cash `pending_items` with a `person` and money in (`src/lib/owed.js`); the rest
+  stay under Pending, so nothing is listed twice. It only groups what the summary already has: never add its total to
+  a net worth figure. `agreed` 0 (a disputed sum) is always `expected`, never `confirmed`.
+- Follow another app into that list only when its own books hold a sum due to the owner. A share or balance that belongs
+  to someone else is not a debt to him.
 - To see a UI change with real data, run `scripts/shot.sh <views> [--mobile|--ipad|--mac]` on the server
   (iPhone Pro Max, iPad Pro, MacBook sizes; screenshots go to /tmp/nw-shots; they hold real figures,
   so never commit or publish them). Check all three sizes for layout work.

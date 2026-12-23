@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-24 (Who owes me)
+- The Debts tab opens with **Who owes me**: money on its way from a named person, grouped by person with a total each and how long every item has waited (from the day typed, or the day it was added). Dad's followed figure is listed there as a running total.
+- A pending item can hold who owes it (`person`), since when (`since_date`) and whether the sum is agreed (`agreed`). One marked "Not agreed yet" stays expected and shows its part of the person's total.
+- On a narrow phone the cards, pending and installments blocks no longer run past the right edge.
+- Pending lists only the rest, with its own total. Net worth and every figure beside it are computed as before.
+
 ## 2026-12-23 (Refunds close by themselves)
 - A refund due onto a card follows the review app's list (`GET /api/refunds` from `dollarbird-autosync`): it is added here, kept in step, and marked done when the bank texts about it. A refund typed here for the same card and amount is taken over and keeps its label.
 - "It arrived" and "Remove" on such a refund are sent to the review app first, so the two never disagree. If it cannot be reached, nothing changes here.

@@ -229,7 +229,9 @@ back and forward work, a refresh stays put, and any view can be bookmarked.
   credit (used = limit − available, so plans and pending authorisations are in it), its
   installment plans, any billed statement (forecast on its due date) and **refunds due**
   onto it, which raise its available credit but are never counted as bank cash; plus
-  loyalty points, shown with a value but never counted as money. **Pending** lists money
+  loyalty points, shown with a value but never counted as money. **Who owes me** groups
+  money coming from a named person, with a total each, how long each item has waited and a
+  "Not agreed yet" mark for a disputed sum; it adds nothing to net worth. **Pending** lists other money
   in or out of the bank (reimbursements, statements); a payment can be linked to an
   installment plan so marking it done ticks that installment. The **forecast** runs the
   next 12 months in two layers, the bank (which pays the bills) and bank + savings: dated

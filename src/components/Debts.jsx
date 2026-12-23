@@ -9,6 +9,7 @@ import { Row, Pill, AddButton, FormButtons, Toggle, dots } from './ui'
 import { fmtMoney, fmtCur, fmtQty } from '../lib/format'
 import { fmtDate, today } from '../lib/dates'
 import { send } from '../lib/api'
+import { isOwed, owedByPerson, waitedText, waitingSince } from '../lib/owed'
 
 const INPUT = 'w-full px-3 py-2 bg-dark-600 border border-dark-500 rounded-lg text-white text-sm focus:outline-none focus:border-accent'
 const FORM = 'p-4 bg-dark-700 rounded-xl grid grid-cols-2 gap-3 animate-fade-in'
@@ -72,12 +73,14 @@ export default function Debts({ summary, onUpdate }) {
         </dl>
       </div>
 
+      <PendingItems owed summary={summary} onUpdate={onUpdate} />
+
       {summary.debts.creditors.map(c => <Creditor key={c.creditor} c={c} fx={summary.fx} onUpdate={onUpdate} />)}
       {adding
         ? <div className="glass rounded-2xl p-5 sm:p-6"><DebtForm initial={{ creditor: '' }} onDone={() => { setAdding(false); onUpdate() }} onCancel={() => setAdding(false)} /></div>
         : <div className="px-1 -mt-2"><AddButton onClick={() => setAdding(true)}>Add a debt to someone else</AddButton></div>}
       {/* Two columns once there's room (iPad, Mac); one on phones. */}
-      <div className="grid gap-5 sm:gap-6 lg:grid-cols-2 lg:items-start">
+      <div className="grid grid-cols-1 gap-5 sm:gap-6 lg:grid-cols-2 lg:items-start">
         <Cards summary={summary} onUpdate={onUpdate} />
         <div className="space-y-5 sm:space-y-6">
           <PendingItems summary={summary} onUpdate={onUpdate} />
@@ -409,23 +412,27 @@ function RewardRow({ r, onUpdate }) {
 
 const STATUS = { confirmed: 'Confirmed', expected: 'Expected', done: 'Done' }
 
-function PendingItems({ summary, onUpdate }) {
+// Bank money still to move, as two lists of the same rows: `owed` is "Who owes me", money in from a
+// named person, grouped by person; without it, everything else.
+function PendingItems({ summary, onUpdate, owed = false }) {
   const [form, setForm] = useState(null)
   const [openId, setOpenId] = useState(null)
   const [error, setError] = useState('')
   const [showDone, setShowDone] = useState(false)
   const [syncingDad, setSyncingDad] = useState(false)
-  const items = summary.pending.filter(p => (p.kind || 'cash') === 'cash') // card refunds sit under their card
+  const items = summary.pending.filter(p => (p.kind || 'cash') === 'cash' && isOwed(p) === owed) // card refunds sit under their card
+  const people = owedByPerson(summary.pending)
   const open = items.filter(p => p.status !== 'done')
   const done = items.filter(p => p.status === 'done')
   const confirmed = open.filter(p => p.status === 'confirmed')
   const sumIf = f => confirmed.filter(f).reduce((s, p) => s + p.amount, 0)
+  const net = sumIf(() => true)
   const both = confirmed.some(p => p.amount > 0) && confirmed.some(p => p.amount < 0)
   const plans = summary.installments
   const set = patch => setForm(f => ({ ...f, ...patch }))
 
-  const body = p => ({ label: p.label, amount: p.amount, date: p.date || null, status: p.status, installment_id: p.installment_id ?? null, note: p.note || null })
-  const toForm = p => ({ ...p, dir: p.amount < 0 ? 'out' : 'in', amount: Math.abs(p.amount), date: p.date || '', note: p.note || '', installment_id: p.installment_id ?? '' })
+  const body = p => ({ label: p.label, amount: p.amount, date: p.date || null, status: p.status, installment_id: p.installment_id ?? null, note: p.note || null, person: p.person?.trim() || null, since_date: p.since_date || null, agreed: p.agreed === 0 ? 0 : 1 })
+  const toForm = p => ({ ...p, dir: p.amount < 0 ? 'out' : 'in', amount: Math.abs(p.amount), date: p.date || '', note: p.note || '', installment_id: p.installment_id ?? '', person: p.person || '', since_date: p.since_date || '' })
   const close = () => { setForm(null); setError('') }
   async function save(p, patch) {
     const err = await send('PUT', `/api/pending/${p.id}`, { ...body(p), ...patch })
@@ -437,6 +444,7 @@ function PendingItems({ summary, onUpdate }) {
     e.preventDefault()
     const amount = Math.abs(Number(form.amount)) * (form.dir === 'out' ? -1 : 1)
     const b = { ...body(form), amount, installment_id: form.installment_id || null }
+    if (form.dir === 'out' || !b.person) Object.assign(b, { person: null, since_date: null, agreed: 1 }) // only money someone owes you has these
     const err = form.id ? await send('PUT', `/api/pending/${form.id}`, b) : await send('POST', '/api/pending', b)
     if (err) return setError(err)
     close()
@@ -453,21 +461,42 @@ function PendingItems({ summary, onUpdate }) {
   const formEl = (
     form && (
       <form onSubmit={submit} className={`${FORM} lg:grid-cols-6`}>
-        <Field label="What" className="col-span-2"><input value={form.label} onChange={e => set({ label: e.target.value })} required className={INPUT} /></Field>
-        <Field label="Direction">
-          <select value={form.dir} onChange={e => set({ dir: e.target.value })} className={INPUT}><option value="in">Money in</option><option value="out">Money out</option></select>
-        </Field>
-        <Field label="Amount (SAR)"><input type="number" step="any" min="0" value={form.amount} onChange={e => set({ amount: e.target.value })} required className={INPUT} /></Field>
-        <Field label="Date (optional)"><input type="date" value={form.date} onChange={e => set({ date: e.target.value })} className={`${INPUT} [color-scheme:dark]`} /></Field>
+        {form.dir === 'in' && (
+          <Field label={owed ? 'Who' : 'Owed by (optional)'} className="col-span-2">
+            <input value={form.person} onChange={e => set({ person: e.target.value })} required={owed} list={`people-${owed}`} autoComplete="off" className={INPUT} />
+            <datalist id={`people-${owed}`}>{people.groups.map(g => <option key={g.person} value={g.person} />)}</datalist>
+          </Field>
+        )}
+        <Field label={owed ? 'What for' : 'What'} className="col-span-2"><input value={form.label} onChange={e => set({ label: e.target.value })} required className={INPUT} /></Field>
+        {!owed && (
+          <Field label="Direction">
+            <select value={form.dir} onChange={e => set({ dir: e.target.value })} className={INPUT}><option value="in">Money in</option><option value="out">Money out</option></select>
+          </Field>
+        )}
+        <Field label={<>Amount in <RiyalSymbol size={9} className="inline" /></>}><input type="number" step="any" min="0" value={form.amount} onChange={e => set({ amount: e.target.value })} required className={INPUT} /></Field>
+        {form.dir === 'in' && form.person.trim() && (
+          <Field label="Owed since"><input type="date" max={today()} value={form.since_date} onChange={e => set({ since_date: e.target.value })} className={`${INPUT} [color-scheme:dark]`} /></Field>
+        )}
+        <Field label={owed ? 'Due by (optional)' : 'Date (optional)'}><input type="date" value={form.date} onChange={e => set({ date: e.target.value })} className={`${INPUT} [color-scheme:dark]`} /></Field>
         <Field label="Status">
-          <select value={form.status} onChange={e => set({ status: e.target.value })} className={INPUT}>{Object.entries(STATUS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
-        </Field>
-        <Field label="Also pays an installment" className="col-span-2">
-          <select value={form.installment_id} onChange={e => set({ installment_id: e.target.value })} className={INPUT}>
-            <option value="">None</option>
-            {plans.filter(p => !p.paidOff).map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+          <select value={form.status} onChange={e => set({ status: e.target.value })} className={INPUT}>
+            {Object.entries(STATUS).map(([k, l]) => <option key={k} value={k} disabled={k === 'confirmed' && form.agreed === 0}>{l}</option>)}
           </select>
         </Field>
+        {!owed && (
+          <Field label="Also pays an installment" className="col-span-2">
+            <select value={form.installment_id} onChange={e => set({ installment_id: e.target.value })} className={INPUT}>
+              <option value="">None</option>
+              {plans.filter(p => !p.paidOff).map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+            </select>
+          </Field>
+        )}
+        {form.dir === 'in' && form.person.trim() && (
+          <div className="col-span-2 flex items-end pb-2">
+            {/* A sum they dispute can't be confirmed */}
+            <Toggle label="Not agreed yet" checked={form.agreed === 0} onChange={on => set({ agreed: on ? 0 : 1, ...(on && form.status === 'confirmed' ? { status: 'expected' } : {}) })} />
+          </div>
+        )}
         <Field label="Note" className="col-span-2 lg:col-span-4"><textarea rows={2} value={form.note} onChange={e => set({ note: e.target.value })} className={`${INPUT} resize-y`} /></Field>
         <FormButtons editing={!!form.id} onCancel={close} onDelete={form.id ? () => remove(form) : null} />
         {error && <p role="alert" className="col-span-full text-xs text-loss">{error}</p>}
@@ -487,7 +516,8 @@ function PendingItems({ summary, onUpdate }) {
   }
 
   const dadSync = summary.dadClearingSync
-  const row = p => {
+  // alone: the only item of its person, whose total just above is the same amount
+  const row = (p, alone = false) => {
     const plan = plans.find(x => x.id === p.installment_id)
     const isDone = p.status === 'done'
     const isLiveDad = !isDone && dadSync?.pendingItemId === p.id
@@ -501,8 +531,14 @@ function PendingItems({ summary, onUpdate }) {
             </span>
           </span>
         ) : p.label}
-        subtitle={dots([p.status === 'expected' && 'Expected', p.date ? fmtDate(p.date) : !isDone && (isLiveDad ? 'Auto-synced via dbsync' : 'No date yet'), plan && `Pays the ${plan.name} installment`])}
-        value={<span className={p.amount > 0 ? 'text-gain' : 'text-loss'}><Sar value={p.amount} sign /></span>}
+        subtitle={dots([
+          p.agreed === 0 && <span className="text-[#FFB340]">Not agreed yet</span>,
+          owed && !isDone && (p.source_ref === 'dad-clearing' && !p.since_date ? 'Running total' : waitedText(waitingSince(p), today())),
+          p.status === 'expected' && p.agreed !== 0 && 'Expected',
+          p.date ? (owed ? `Due ${fmtDate(p.date)}` : fmtDate(p.date)) : !isDone && !owed && 'No date yet',
+          plan && `Pays the ${plan.name} installment`
+        ])}
+        value={alone ? null : owed ? <Sar value={p.amount} /> : <span className={p.amount > 0 ? 'text-gain' : 'text-loss'}><Sar value={p.amount} sign /></span>}
         open={openId === p.id} onToggle={() => { setOpenId(openId === p.id ? null : p.id); close() }}>
         {form?.id === p.id ? formEl : (
           <div className="space-y-3">
@@ -513,7 +549,7 @@ function PendingItems({ summary, onUpdate }) {
                   {syncingDad ? 'Syncing…' : 'Sync from Dollarbird'}
                 </Pill>
               )}
-              <Pill onClick={() => save(p, { status: isDone ? 'confirmed' : 'done' })} title={isDone ? undefined : 'Then update the account balance'}>
+              <Pill onClick={() => save(p, { status: !isDone ? 'done' : p.agreed === 0 ? 'expected' : 'confirmed' })} title={isDone ? undefined : 'Then update the account balance'}>
                 {isDone ? 'Not done after all' : p.amount > 0 ? 'Mark received' : 'Mark paid'}
               </Pill>
               <Pill onClick={() => setForm(toForm(p))}>Edit</Pill>
@@ -525,18 +561,36 @@ function PendingItems({ summary, onUpdate }) {
   }
 
   return (
-    <Section id="pending" title="Pending" summary={confirmed.length ? <Sar value={summary.pendingNet} sign /> : null}>
-      {open.length === 0 ? <p className="text-sm text-slate-500">Nothing pending.</p> : <div className="divide-y divide-dark-600">{open.map(row)}</div>}
-      {both && (
+    <Section id={owed ? 'owed' : 'pending'} title={owed ? 'Who owes me' : 'Pending'}
+      summary={owed ? (people.groups.length ? <Sar value={people.total} /> : null) : confirmed.length ? <Sar value={net} sign /> : null}>
+      {open.length === 0 && <p className="text-sm text-slate-500">{owed ? 'Nobody owes you anything.' : people.groups.length ? 'Nothing else pending.' : 'Nothing pending.'}</p>}
+      {!owed && open.length > 0 && <div className="divide-y divide-dark-600">{open.map(p => row(p))}</div>}
+      {owed && (
+        <ul className="space-y-5">
+          {people.groups.map(g => (
+            <li key={g.person}>
+              <div className="flex items-baseline justify-between gap-3 border-b border-dark-500 pb-2">
+                <h4 className="min-w-0 truncate text-[17px] font-semibold text-white">{g.person}</h4>
+                <div className="shrink-0 text-right">
+                  <p className="text-[17px] font-semibold text-white"><Sar value={g.total} size={13} /></p>
+                  {g.notAgreed > 0 && g.items.length > 1 && <p className="mt-0.5 text-[13px] text-[#FFB340]"><Sar value={g.notAgreed} size={9} /> not agreed yet</p>}
+                </div>
+              </div>
+              <div className="divide-y divide-dark-600">{g.items.map(p => row(p, g.items.length === 1))}</div>
+            </li>
+          ))}
+        </ul>
+      )}
+      {!owed && both && (
         <div className="mt-1 pt-3 border-t border-dark-600 grid grid-cols-3 gap-3 text-sm">
           <div><p className="text-xs text-slate-400">Coming in</p><p className="text-gain"><Sar value={sumIf(p => p.amount > 0)} sign /></p></div>
           <div><p className="text-xs text-slate-400">Going out</p><p className="text-loss"><Sar value={sumIf(p => p.amount < 0)} /></p></div>
-          <div><p className="text-xs text-slate-400">Net</p><p className="text-white"><Sar value={summary.pendingNet} sign /></p></div>
+          <div><p className="text-xs text-slate-400">Net</p><p className="text-white"><Sar value={net} sign /></p></div>
         </div>
       )}
       {form && !form.id ? <div className="mt-3">{formEl}</div> : (
         <div className="mt-1 flex items-center justify-between gap-4">
-          <AddButton onClick={() => { setOpenId(null); setForm({ label: '', dir: 'in', amount: '', date: '', status: 'confirmed', installment_id: '', note: '' }) }}>Add</AddButton>
+          <AddButton onClick={() => { setOpenId(null); setForm({ label: '', dir: 'in', amount: '', date: '', status: owed ? 'expected' : 'confirmed', installment_id: '', note: '', person: '', since_date: owed ? today() : '', agreed: 1 }) }}>{owed ? 'Add what someone owes you' : 'Add'}</AddButton>
           {done.length > 0 && (
             <button onClick={() => setShowDone(s => !s)} aria-expanded={showDone} className="inline-flex items-center gap-1 py-2 text-[13px] text-slate-400 hover:text-white">
               {done.length} done <ChevronRight size={14} className={`transition-transform ${showDone ? 'rotate-90' : ''}`} />
@@ -544,7 +598,7 @@ function PendingItems({ summary, onUpdate }) {
           )}
         </div>
       )}
-      {showDone && <div className="divide-y divide-dark-600 border-t border-dark-600">{done.map(row)}</div>}
+      {showDone && <div className="divide-y divide-dark-600 border-t border-dark-600">{done.map(p => row(p))}</div>}
     </Section>
   )
 }

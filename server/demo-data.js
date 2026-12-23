@@ -48,7 +48,9 @@ export function fillDemo() {
   ins('cards', { name: 'Platinum', last4: '0002', credit_limit: $(12000), available: $(9100), available_as_of: today, statement_due: 0 })
   ins('rewards', { name: 'Yacht Club points', unit: 'points', balance: 412 * K, value_per_unit: 0.01, as_of: today })
   ins('pending_items', { label: 'Refund for the second yacht', amount: $(640), status: 'expected', kind: 'card_credit', card_id: 1 })
-  ins('pending_items', { label: 'Refund from the butler', amount: $(650), status: 'confirmed' })
+  ins('pending_items', { label: 'Silver polish advance', amount: $(650), status: 'confirmed', person: 'The butler', since_date: addMonths(today, -1) })
+  ins('pending_items', { label: 'Half of the hot air balloon', amount: $(320), status: 'expected', person: 'Robin', since_date: addMonths(today, -3) })
+  ins('pending_items', { label: 'Lost chess bet', amount: $(75), status: 'expected', person: 'Robin', since_date: addMonths(today, -2), agreed: 0, note: 'Robin says it was a draw' })
   ins('pending_items', { label: 'Royalties from a hit song', amount: $(2200), date: addMonths(today, 1), status: 'expected' })
 
   ins('debts', { creditor: 'Alex', label: 'Ski trip balance (as recorded, USD)', currency: 'USD', amount: $(626.4), route: 'USD', sort: 1 })
