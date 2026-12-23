@@ -230,7 +230,7 @@ function Cards({ summary, onUpdate }) {
     <Section id="cards" title="Cards" summary={cards.length ? <><Sar value={summary.cardsUsed} /> <span className="font-normal text-slate-400">used</span></> : null}>
       {cards.length === 0 && !adding && <p className="text-sm text-slate-500">No cards yet.</p>}
       <div className="divide-y divide-dark-600">
-        {cards.map(c => <CardRow key={c.id} c={c} onUpdate={onUpdate} />)}
+        {cards.map(c => <CardRow key={c.id} c={c} onUpdate={onUpdate} live={summary.cardsSync?.cardIds?.includes(c.id) ? (summary.cardsSync.synced ? 'live' : 'offline') : null} />)}
         {rewards.map(r => <RewardRow key={r.id} r={r} onUpdate={onUpdate} />)}
       </div>
       {adding === 'card' && <RowForm table="cards" fields={CARD_FIELDS} initial={{ name: '', last4: '', credit_limit: '', available: '', available_as_of: today() }} onDone={added} onCancel={() => setAdding(null)} />}
@@ -251,7 +251,7 @@ const CARD_FIELDS = [
 ]
 const REWARD_FIELDS = [['name', 'Name', 'text'], ['unit', 'Unit', 'text'], ['balance', 'Balance', 'number'], ['value_per_unit', 'SAR per unit', 'number'], ['as_of', 'As of', 'date']]
 
-function RowForm({ table, id, fields, initial, onDone, onCancel, onDelete }) {
+function RowForm({ table, id, fields, initial, onDone, onCancel, onDelete, note }) {
   const [form, setForm] = useState(initial)
   const [error, setError] = useState('')
   async function submit(e) {
@@ -265,6 +265,7 @@ function RowForm({ table, id, fields, initial, onDone, onCancel, onDelete }) {
   }
   return (
     <form onSubmit={submit} className={`mt-2 ${FORM} lg:grid-cols-4`}>
+      {note && <p className="col-span-full text-[13px] leading-relaxed text-slate-400">{note}</p>}
       {fields.map(([k, label, type]) => (
         <Field key={k} label={label}>
           <input type={type} step={type === 'number' ? 'any' : undefined} value={form[k] ?? ''} required={k === 'name'}
@@ -279,7 +280,7 @@ function RowForm({ table, id, fields, initial, onDone, onCancel, onDelete }) {
 
 // Folded: the card, what's used of its limit, and only what needs attention (a statement due,
 // refunds coming back). Open: the plans and refunds behind it, and the actions.
-function CardRow({ c, onUpdate }) {
+function CardRow({ c, onUpdate, live }) {
   const [open, setOpen] = useState(false)
   const [mode, setMode] = useState(null) // 'edit' | 'refund'
   const [refund, setRefund] = useState({ label: '', amount: '' })
@@ -315,7 +316,14 @@ function CardRow({ c, onUpdate }) {
 
   return (
     <Row
-      title={<>{c.name}{c.last4 && <span className="text-slate-500"> ··{c.last4}</span>}</>}
+      title={<span className="inline-flex items-center gap-x-2 flex-wrap">
+        <span>{c.name}{c.last4 && <span className="text-slate-500"> ··{c.last4}</span>}</span>
+        {live && (
+          <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border ${live === 'live' ? 'bg-[#30D158]/15 text-[#30D158] border-[#30D158]/30' : 'bg-[#FF9F0A]/15 text-[#FF9F0A] border-[#FF9F0A]/30'}`}>
+            {live === 'live' ? 'Live' : 'Sync offline'}
+          </span>
+        )}
+      </span>}
       subtitle={c.available == null ? 'Available credit not set' : dots([<>Available <Sar value={c.available} size={9} /></>, c.available_as_of && fmtDate(c.available_as_of, false)])}
       value={c.used == null ? null : <Sar value={c.used} size={12} />}
       valueSub={<>of <Sar value={c.credit_limit} size={9} /></>}
@@ -356,7 +364,8 @@ function CardRow({ c, onUpdate }) {
             )}
           </div>
         )}
-        {mode === 'edit' && <RowForm table="cards" id={c.id} fields={CARD_FIELDS} initial={c} onDone={done} onCancel={() => setMode(null)} onDelete={remove} />}
+        {mode === 'edit' && <RowForm table="cards" id={c.id} fields={CARD_FIELDS} initial={c} onDone={done} onCancel={() => setMode(null)} onDelete={remove}
+          note={live ? 'Available credit and the statement follow the bank texts. What you type here holds until the next text about this card.' : null} />}
         {mode === 'refund' && (
           <form onSubmit={addRefund} className={`${FORM} sm:grid-cols-3`}>
             <Field label="Refund for" className="col-span-2"><input autoFocus value={refund.label} onChange={e => setRefund(r => ({ ...r, label: e.target.value }))} required className={INPUT} /></Field>

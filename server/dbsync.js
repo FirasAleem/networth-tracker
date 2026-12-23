@@ -124,3 +124,80 @@ export async function syncDadClearing({
   inflight = runSync()
   return inflight
 }
+
+// ── Credit cards: available credit and the statement due, from the review app's bank-text figures ──
+
+const riyadhDay = when => new Date(when).toLocaleDateString('en-CA', { timeZone: 'Asia/Riyadh' })
+// The figures last taken for each card. Unchanged figures are not written again, so a value typed here
+// holds until the bank texts about that card again. Kept in memory: a restart takes the text figures once more.
+const cardSeen = new Map()
+let lastCards = null
+let lastCardsAttemptAt = 0
+let cardsInflight = null
+
+/** Updates the cards the review app has figures for, matched by last four digits. */
+export function applyCardsToDb(figures, today = riyadhDay(Date.now())) {
+  const cardIds = []
+  let updated = 0
+  for (const f of figures?.cards || []) {
+    if (f.available == null || !f.asOf) continue // no text about this card yet
+    const row = get('SELECT * FROM cards WHERE last4 = ? ORDER BY id LIMIT 1', [String(f.card)])
+    if (!row) continue
+    cardIds.push(row.id)
+    const seen = JSON.stringify([f.asOf, f.available, f.due?.amount ?? null, f.due?.date ?? null, Boolean(f.unseen)])
+    if (cardSeen.get(row.id) === seen) continue
+    cardSeen.set(row.id, seen)
+
+    const set = {}
+    const day = riyadhDay(f.asOf)
+    // An available figure typed here for a later day than the latest text stays
+    if (!row.available_as_of || day >= row.available_as_of) Object.assign(set, { available: round2(f.available), available_as_of: day })
+    if (f.due) Object.assign(set, { statement_due: round2(f.due.amount), statement_due_date: f.due.date })
+    // Past its due date with no statement since: nothing is due. A statement the bank sent no text about (unseen) stays as typed.
+    else if (!f.unseen && row.statement_due_date && row.statement_due_date < today) Object.assign(set, { statement_due: 0, statement_due_date: null })
+    const cols = Object.keys(set).filter(k => set[k] !== row[k])
+    if (!cols.length) continue
+    run(`UPDATE cards SET ${cols.map(k => `${k} = ?`).join(', ')} WHERE id = ?`, [...cols.map(k => set[k]), row.id])
+    updated += 1
+  }
+  return { cardIds, updated }
+}
+
+export function getCardsSyncState() {
+  return lastCards
+}
+
+export function resetCardsSyncCache() {
+  lastCards = null
+  lastCardsAttemptAt = 0
+  cardsInflight = null
+  cardSeen.clear()
+}
+
+async function fetchCards(baseUrl, fetchImpl) {
+  try {
+    const res = await fetchImpl(`${baseUrl}/api/cards`, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(5000) })
+    if (!res.ok) throw new Error(`HTTP ${res.status}`)
+    lastCards = { synced: true, ...applyCardsToDb(await res.json()), checkedAt: new Date().toISOString(), error: null }
+  } catch (err) {
+    // Keeps the cards it followed, so the page can say their figures are no longer live
+    lastCards = { ...(lastCards || {}), synced: false, updated: 0, error: err?.message || String(err), checkedAt: new Date().toISOString() }
+  }
+  return lastCards
+}
+
+export async function syncCards({
+  force = false,
+  dbsyncUrl = process.env.DBSYNC_URL || '',
+  ttlMs = DEFAULT_TTL_MS,
+  fetchImpl = fetch,
+} = {}) {
+  const baseUrl = String(dbsyncUrl || '').trim().replace(/\/+$/, '')
+  if (!baseUrl) return lastCards
+  if (!force && lastCardsAttemptAt && Date.now() - lastCardsAttemptAt < ttlMs) return lastCards
+  if (cardsInflight && !force) return cardsInflight
+  lastCardsAttemptAt = Date.now()
+  const attempt = fetchCards(baseUrl, fetchImpl).finally(() => { if (cardsInflight === attempt) cardsInflight = null })
+  cardsInflight = attempt
+  return attempt
+}

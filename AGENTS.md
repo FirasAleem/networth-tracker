@@ -20,6 +20,9 @@ Local invariants:
   needs to know how to fill it.
 - Cards: used = limit − available already includes installment plans; never subtract plans on top.
   A refund due onto a card is a `card_credit` pending item: never bank cash, never in the forecast.
+- A card whose `last4` the review app knows follows its bank-text figures (`syncCards` in `server/dbsync.js`):
+  available credit, its date and the statement due. Type a missing amount due in the review app's card
+  Settings, since a figure typed here lasts only until the next text or restart.
 - To see a UI change with real data, run `scripts/shot.sh <views> [--mobile|--ipad|--mac]` on the server
   (iPhone Pro Max, iPad Pro, MacBook sizes; screenshots go to /tmp/nw-shots; they hold real figures,
   so never commit or publish them). Check all three sizes for layout work.

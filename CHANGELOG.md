@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-23 (Live card figures)
+- Cards follow the bank texts: `server/dbsync.js` reads `GET /api/cards` from `dollarbird-autosync` and updates each card it matches by last four digits with its available credit, the date of that figure, and the statement due with its date (60s cache, skipped in guest/demo mode, last figures kept when the review app is unreachable).
+- A figure typed on a card holds until the bank texts about that card again. Limits, names, plans and refunds due are never touched. Once a due date passes with no new statement, nothing is due.
+- Synced cards show a `Live` badge (`Sync offline` when the last check failed), and the edit form says the figures follow the texts. `Sync from Dollarbird` refreshes the cards too.
+
 ## 2026-12-22
 - `backup.sh` folds pending WAL writes into `networth.db` before committing, so the GitHub snapshot no longer misses recent changes. It commits nothing if the database stays busy.
 
