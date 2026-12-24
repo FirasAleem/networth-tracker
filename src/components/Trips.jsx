@@ -330,15 +330,15 @@ function TripDetail({ trip, data, categories, error, clearError, onBack, update,
             <div className="mt-3 space-y-3">
               <dl className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-[13px]">
                 <div className="rounded-xl bg-dark-700/70 px-3 py-2.5">
-                  <dt className="text-slate-400">Paid and still owed</dt>
+                  <dt className="text-slate-400">Paid and Still Owed</dt>
                   <dd className="mt-0.5 font-medium text-white"><Sar value={trip.total} size={10} /></dd>
                 </div>
                 <div className="rounded-xl bg-dark-700/70 px-3 py-2.5">
-                  <dt className="text-slate-400">Paid into groups</dt>
+                  <dt className="text-slate-400">Paid into Groups</dt>
                   <dd className="mt-0.5 font-medium text-slate-100"><Sar value={trip.paidIn} size={10} /></dd>
                 </div>
                 <div className="rounded-xl bg-dark-700/70 px-3 py-2.5">
-                  <dt className="text-slate-400">Itemised on its own</dt>
+                  <dt className="text-slate-400">Itemised on Its Own</dt>
                   <dd className="mt-0.5 font-medium text-slate-100"><Sar value={trip.named} size={10} /></dd>
                 </div>
                 <div className="rounded-xl bg-dark-700/70 px-3 py-2.5">

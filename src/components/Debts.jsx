@@ -549,7 +549,7 @@ function PendingItems({ summary, onUpdate, owed = false }) {
   }
 
   return (
-    <Section id={owed ? 'owed' : 'pending'} title={owed ? 'Who owes me' : 'Pending'}
+    <Section id={owed ? 'owed' : 'pending'} title={owed ? 'Who Owes Me' : 'Pending'}
       summary={owed ? (people.groups.length ? <Sar value={people.total} /> : null) : confirmed.length ? <Sar value={net} sign /> : null}>
       {open.length === 0 && <p className="text-sm text-slate-500">{owed ? 'Nobody owes you anything.' : people.groups.length ? 'Nothing else pending.' : 'Nothing pending.'}</p>}
       {!owed && open.length > 0 && <div className="divide-y divide-dark-600">{open.map(p => row(p))}</div>}
@@ -571,8 +571,8 @@ function PendingItems({ summary, onUpdate, owed = false }) {
       )}
       {!owed && both && (
         <div className="mt-1 pt-3 border-t border-dark-600 grid grid-cols-3 gap-3 text-sm">
-          <div><p className="text-xs text-slate-400">Coming in</p><p className="text-gain"><Sar value={sumIf(p => p.amount > 0)} sign /></p></div>
-          <div><p className="text-xs text-slate-400">Going out</p><p className="text-loss"><Sar value={sumIf(p => p.amount < 0)} /></p></div>
+          <div><p className="text-xs text-slate-400">Coming In</p><p className="text-gain"><Sar value={sumIf(p => p.amount > 0)} sign /></p></div>
+          <div><p className="text-xs text-slate-400">Going Out</p><p className="text-loss"><Sar value={sumIf(p => p.amount < 0)} /></p></div>
           <div><p className="text-xs text-slate-400">Net</p><p className="text-white"><Sar value={net} sign /></p></div>
         </div>
       )}
@@ -594,10 +594,10 @@ function PendingItems({ summary, onUpdate, owed = false }) {
 // Lines on the forecast chart. The two cash layers are the point (does the bank cover the bills,
 // and can savings top it up?); the net worth lines are there if you want them.
 const SERIES = [
-  ['liquid', 'Bank and savings', '#818cf8'],
+  ['liquid', 'Bank and Savings', '#818cf8'],
   ['cash', 'Bank', '#22d3ee'],
-  ['gross', 'Net worth', '#cbd5e1'],
-  ['net', 'After debts', '#7c8799']
+  ['gross', 'Net Worth', '#cbd5e1'],
+  ['net', 'After Debts', '#7c8799']
 ]
 const SHOWN = 6 // events listed before "Show all"
 
@@ -641,7 +641,7 @@ function Forecast({ summary }) {
   return (
     <Section id="forecast" title="Forecast">
       <div className="flex items-center justify-between gap-4 -mt-1 mb-5">
-        <p className="text-[13px] text-slate-400">Next 12 months</p>
+        <p className="text-[13px] text-slate-400">{end ? `From today to ${fmtDate(end.date)}` : 'Next 12 months'}</p>
         <Toggle label="Expected income" checked={expected} onChange={setExpected} />
       </div>
       <div className="lg:grid lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:gap-10">
@@ -650,12 +650,12 @@ function Forecast({ summary }) {
       {end && (
         <div className="grid grid-cols-2 gap-4 sm:gap-6">
           <div>
-            <p className="text-[13px] text-slate-400">Bank and savings by {fmtDate(end.date, false)}</p>
+            <p className="text-[13px] text-slate-400">Bank and Savings</p>
             <p className={`mt-1 text-xl sm:text-2xl font-semibold ${end.balLiquid < 0 ? 'text-loss' : 'text-white'}`}><Sar value={end.balLiquid} size={14} /></p>
             <p className="mt-0.5 text-[13px] text-slate-500">from <Sar value={data.start.cash + data.start.savings} size={9} /> today</p>
           </div>
           <div>
-            <p className="text-[13px] text-slate-400">Net worth by {fmtDate(end.date, false)}</p>
+            <p className="text-[13px] text-slate-400">Net Worth</p>
             <p className="mt-1 text-xl sm:text-2xl font-semibold text-white"><Sar value={end.balGross} size={14} /></p>
             <p className="mt-0.5 text-[13px] text-slate-500">after debts <Sar value={end.balNet} size={9} /></p>
           </div>

@@ -316,7 +316,7 @@ export default function FutureProjection({ summary, onBack }) {
                 <div className="mt-2 divide-y divide-dark-600/70">
                   {[
                     ['Bank & Cash', proj.start.cash + proj.start.physical, proj.end.cash + proj.end.physical, '#30D158'],
-                    ['Savings, after bills', proj.start.savings, proj.end.savings, '#32ADE6'],
+                    ['Savings After Bills', proj.start.savings, proj.end.savings, '#32ADE6'],
                     ['Investments', proj.start.investments, proj.end.investments, '#BF5AF2']
                   ].map(([name, start, end, color]) => (
                     <div key={name} className="flex items-center gap-2.5 py-3">
