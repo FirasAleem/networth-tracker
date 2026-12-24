@@ -321,7 +321,7 @@ export default function FutureProjection({ summary, onBack }) {
                   ].map(([name, start, end, color]) => (
                     <div key={name} className="flex items-center gap-2.5 py-3">
                       <span className="size-2.5 shrink-0 rounded-full" style={{ background: color }} aria-hidden />
-                      <span className="min-w-0 flex-1 truncate text-sm text-slate-100">{name}</span>
+                      <span className="min-w-0 flex-1 text-sm text-slate-100">{name}</span>
                       <div className="shrink-0 text-right">
                         <p className="text-sm font-medium text-white"><Sar value={end} size={10} /></p>
                         <p className="mt-0.5 text-xs text-slate-400">{Math.abs(end - start) < 0.01 ? 'Unchanged' : <Sar value={end - start} size={8} sign />}</p>
@@ -338,7 +338,7 @@ export default function FutureProjection({ summary, onBack }) {
                   {proj.yieldSources.map(src => (
                     <div key={`${src.kind}-${src.name}`} className={`flex items-center gap-3 py-3 ${src.enabled ? '' : 'opacity-50'}`}>
                       <div className="min-w-0 flex-1">
-                        <p className="text-sm text-slate-100 truncate">{src.name}</p>
+                        <p className="text-sm text-slate-100">{src.name}</p>
                         <p className="mt-0.5 text-xs text-slate-400">
                           {dots([src.enabled ? src.rateLabel : 'Paused', <Sar key="b" value={src.earningBaseSar ?? src.balanceSar} size={8} />])}
                         </p>
@@ -426,6 +426,7 @@ export default function FutureProjection({ summary, onBack }) {
                 <Segmented label="Show" options={KIND_FILTERS} value={kindFilter} onChange={v => { setKindFilter(v); setShowAllEvents(false) }} />
               </div>
 
+              {visibleEvents.length > 0 && <p className="mt-2 text-xs text-slate-500">Balance is bank and savings together, after each one.</p>}
               {visibleEvents.length === 0 && <p className="mt-4 text-sm text-slate-400">Nothing of this kind in the next {horizon}.</p>}
               {visibleEvents.map((r, i) => {
                 const newMonth = i === 0 || visibleEvents[i - 1].date.slice(0, 7) !== r.date.slice(0, 7)
@@ -435,8 +436,8 @@ export default function FutureProjection({ summary, onBack }) {
                     <div className="flex items-center gap-3 py-2.5 border-t border-dark-600/70">
                       <span className="w-12 shrink-0 text-[13px] text-slate-500 tabular-nums">{fmtDay(r.date)}</span>
                       <div className="min-w-0 flex-1">
-                        <p className="text-sm text-slate-100 truncate">{r.label}</p>
-                        <p className="mt-0.5 text-xs text-slate-500 truncate">Bank and savings after <Sar value={r.balLiquid} size={8} /></p>
+                        <p className="text-sm text-slate-100">{r.label}</p>
+                        <p className="mt-0.5 text-xs text-slate-500">Balance <Sar value={r.balLiquid} size={8} /></p>
                       </div>
                       <span className={`shrink-0 text-sm font-medium ${r.deltaGross >= 0 ? 'text-gain' : 'text-white'}`}><Sar value={r.deltaGross} size={10} sign /></span>
                     </div>

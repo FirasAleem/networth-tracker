@@ -3,7 +3,7 @@ import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer, ReferenceL
 import { X, Plus, Trash2 } from 'lucide-react'
 import RiyalSymbol from './RiyalSymbol'
 import Sar from './Sar'
-import { SectionTitle, Segmented } from './ui'
+import { Note, SectionTitle, Segmented } from './ui'
 import { Native, pctOf } from './DashboardHoldings'
 import { fmtMoney, fmtQty, fmtShort } from '../lib/format'
 import { useEditing } from '../lib/edit'
@@ -231,7 +231,7 @@ export default function HoldingDetail({ holding, usdToSar = 3.75, onClose, onUpd
                 <div key={t.id} className="flex items-center justify-between gap-3 text-sm bg-dark-700/50 rounded-lg px-3 py-2">
                   <div className="min-w-0">
                     <span className="text-slate-300">{t.category || ''}</span>
-                    {t.description && <span className="block text-xs text-slate-500 truncate">{t.description}</span>}
+                    <Note className="text-xs text-slate-500">{(t.description || '').split(' — ').join(', ')}</Note>
                   </div>
                   <span className="inline-flex items-center gap-3 shrink-0">
                     <span className="text-slate-500 text-xs">{fmtDate(t.date)}</span>

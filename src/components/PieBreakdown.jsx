@@ -104,7 +104,7 @@ export default function PieBreakdown({ summary }) {
         {data.map(d => (
           <div key={d.name} className="flex items-center gap-2 text-sm">
             <span className="size-2.5 rounded-full shrink-0" style={{ backgroundColor: d.color }} aria-hidden />
-            <span className="min-w-0 truncate text-slate-200">{d.name}</span>
+            <span className="min-w-0 text-slate-200">{d.name}</span>
             <span className="ml-auto pl-2 text-slate-300 font-medium tabular-nums">{pct(d.value)}%</span>
           </div>
         ))}

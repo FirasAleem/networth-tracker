@@ -14,7 +14,7 @@ export const pctOf = h => `${h.pnlPercent > 0 ? '+' : h.pnlPercent < 0 ? '−' :
 export function HoldingName({ h }) {
   return (
     <span className="flex items-center gap-1.5 min-w-0">
-      <span className="font-medium text-white truncate">{h.name || h.ticker}</span>
+      <span className="font-medium text-white break-words">{h.name || h.ticker}</span>
       {h.priceMissing && <span title="No live price, valued at cost" className="shrink-0"><AlertTriangle size={12} className="text-amber-400" /></span>}
     </span>
   )
@@ -32,7 +32,7 @@ export default function DashboardHoldings({ summary, onSelect }) {
             className="w-[calc(100%+1rem)] -mx-2 px-2 py-2.5 flex items-center gap-3 rounded-lg text-left hover:bg-white/[0.04] transition-colors">
             <div className="min-w-0 flex-1">
               <HoldingName h={h} />
-              <div className="mt-0.5 text-xs text-slate-500 truncate">{fmtQty(h.quantity)} at <Native value={h.currentPrice} currency={h.currency} size={8} /> · {h.account}</div>
+              <div className="mt-0.5 text-xs text-slate-500">{fmtQty(h.quantity)} at <Native value={h.currentPrice} currency={h.currency} size={8} /> · {h.account}</div>
             </div>
             <div className="shrink-0 text-right">
               <div className="text-sm text-white"><Sar value={h.marketValueSAR} /></div>

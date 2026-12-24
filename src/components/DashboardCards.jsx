@@ -17,14 +17,14 @@ export function PendingCard({ summary, onOpen }) {
       <div className={`mt-3 grid grid-cols-1 gap-x-10 ${open.length > 1 ? 'lg:grid-cols-2' : ''}`}>
         {open.slice(0, 8).map(p => (
           <div key={p.id} className="flex items-center justify-between gap-3 py-2 text-sm border-t border-white/[0.07]">
-            <span className="text-slate-300 truncate inline-flex items-center gap-1.5">
-              <span className="truncate">{p.label}</span>
+            <span className="min-w-0 text-slate-300 inline-flex flex-wrap items-center gap-x-1.5">
+              <span className="break-words">{p.label}</span>
               {summary.dadClearingSync?.synced && summary.dadClearingSync.pendingItemId === p.id && (
                 <span className="shrink-0 text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-[#30D158]/15 text-[#30D158] border border-[#30D158]/30">Live</span>
               )}
-              {p.date && <span className="text-slate-500"> · {fmtDate(p.date, false)}</span>}
+              {p.date && <span className="text-slate-500">{fmtDate(p.date, false)}</span>}
             </span>
-            <span className={p.amount > 0 ? 'text-gain' : 'text-loss'}><Sar value={p.amount} sign /></span>
+            <span className={`shrink-0 ${p.amount > 0 ? 'text-gain' : 'text-loss'}`}><Sar value={p.amount} sign /></span>
           </div>
         ))}
       </div>

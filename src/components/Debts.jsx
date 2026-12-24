@@ -558,7 +558,7 @@ function PendingItems({ summary, onUpdate, owed = false }) {
           {people.groups.map(g => (
             <li key={g.person}>
               <div className="flex items-baseline justify-between gap-3 border-b border-dark-500 pb-2">
-                <h4 className="min-w-0 truncate text-[17px] font-semibold text-white">{g.person}</h4>
+                <h4 className="min-w-0 break-words text-[17px] font-semibold text-white">{g.person}</h4>
                 <div className="shrink-0 text-right">
                   <p className="text-[17px] font-semibold text-white"><Sar value={g.total} size={13} /></p>
                   {g.notAgreed > 0 && g.items.length > 1 && <p className="mt-0.5 text-[13px] text-[#FFB340]"><Sar value={g.notAgreed} size={9} /> not agreed yet</p>}
@@ -711,7 +711,7 @@ function Forecast({ summary }) {
                 <div className="flex items-center gap-3 py-2.5 border-b border-dark-600/70">
                   <span className="w-12 shrink-0 text-[13px] text-slate-500 tabular-nums">{day(r.date)}</span>
                   <div className="min-w-0 flex-1">
-                    <p className={`text-sm truncate ${r.status === 'expected' ? 'text-slate-400' : 'text-slate-200'}`}>{r.label}</p>
+                    <p className={`text-sm ${r.status === 'expected' ? 'text-slate-400' : 'text-slate-200'}`}>{r.label}</p>
                     {r.status === 'expected' && <p className="text-xs text-slate-500">Expected</p>}
                   </div>
                   <div className="shrink-0 text-right">

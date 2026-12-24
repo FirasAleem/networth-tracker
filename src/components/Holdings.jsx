@@ -251,7 +251,7 @@ export default function Holdings({ summary, onUpdate, onSelect }) {
                       <button type="button" onClick={() => onSelect?.(h)} className={`${GRID} flex-1 min-w-0 -mx-2 px-2 py-3 rounded-lg text-left text-sm hover:bg-white/[0.03] transition-colors`}>
                         <div className="min-w-0">
                           <HoldingName h={h} />
-                          <p className="mt-0.5 text-xs text-slate-500 truncate">
+                          <p className="mt-0.5 text-xs text-slate-500">
                             <span className="sm:hidden">{fmtQty(h.quantity)} at <Native value={h.currentPrice} currency={h.currency} size={8} /></span>
                             <span className="hidden sm:inline">{h.ticker}</span>
                             {h.dividend_extra > 0 && ` · dividends on +${fmtQty(h.dividend_extra)}`}

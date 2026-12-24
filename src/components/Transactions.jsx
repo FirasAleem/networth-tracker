@@ -3,7 +3,7 @@ import { Upload, Plus, X, Check, Trash2 } from 'lucide-react'
 import Sar from './Sar'
 import Section from './Section'
 import HistoryChart from './HistoryChart'
-import { Hero, SectionTitle, Segmented, dots } from './ui'
+import { Hero, Note, isLong, SectionTitle, Segmented, dots } from './ui'
 import { fmtMoney } from '../lib/format'
 import { useEditing } from '../lib/edit'
 import { today } from '../lib/dates'
@@ -151,6 +151,7 @@ export default function Transactions() {
         {listed.map((t, i) => {
           // Dollarbird rows arrive as "Label — Description": the label is the title, the rest goes underneath.
           const [head, ...rest] = (t.description || t.category || 'No description').split(' — ')
+          const note = rest.join(', ').trim()
           const newMonth = i === 0 || listed[i - 1].date.slice(0, 7) !== t.date.slice(0, 7)
           return (
             <Fragment key={t.id}>
@@ -158,8 +159,9 @@ export default function Transactions() {
               <div className="flex items-center gap-3 py-2.5 border-t border-dark-600/70">
                 <span className="w-12 shrink-0 text-[13px] text-slate-500 tabular-nums">{day(t.date)}</span>
                 <div className="min-w-0 flex-1">
-                  <p className="text-sm text-slate-100 truncate" title={t.description}>{head}</p>
-                  <p className="mt-0.5 text-xs text-slate-500 truncate">{dots([rest.join(', '), t.category !== head && t.category, filter === 'all' && accounts.length > 1 && t.account])}</p>
+                  <p className="text-sm text-slate-100 break-words">{head}</p>
+                  {isLong(note) && <Note className="mt-0.5 text-xs text-slate-400">{note}</Note>}
+                  <p className="mt-0.5 text-xs text-slate-500 break-words">{dots([!isLong(note) && note, t.category !== head && t.category, filter === 'all' && accounts.length > 1 && t.account])}</p>
                 </div>
                 <span className={`shrink-0 text-sm font-medium ${t.type === 'income' ? 'text-gain' : 'text-white'}`}><Sar value={t.type === 'income' ? t.amount : -t.amount} size={10} sign /></span>
                 {editing && <button onClick={() => handleDelete(t)} aria-label={`Delete ${head}`} className="shrink-0 p-2.5 -mr-2.5 text-slate-400 hover:text-loss"><Trash2 size={15} /></button>}

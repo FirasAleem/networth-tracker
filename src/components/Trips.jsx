@@ -232,7 +232,7 @@ export default function Trips({ onUpdate, tripId: openId, onOpenTrip: setOpenId 
             </dl>
 
             {t.legs.length > 0 && (
-              <p className="mt-auto pt-3 text-[13px] text-slate-400 truncate w-full">
+              <p className="mt-auto pt-3 text-[13px] text-slate-400 w-full">
                 {t.legs.map(l => l.name).join(' · ')}
               </p>
             )}
@@ -410,7 +410,7 @@ function TripDetail({ trip, data, categories, error, clearError, onBack, update,
                             : <ChevronRight size={15} className="shrink-0 text-slate-400" aria-hidden="true" />)
                         : <span className="w-[15px] shrink-0" />}
                       <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: color(c.name) }} aria-hidden="true" />
-                      <span className="text-[15px] text-slate-100 truncate">{c.name}</span>
+                      <span className="min-w-0 text-[15px] text-slate-100">{c.name}</span>
                       {rows.length > 0 && <span className="hidden sm:inline text-[13px] text-slate-400">{rows.length}</span>}
                       <span className="ml-auto shrink-0 text-[15px] font-medium text-white tabular-nums"><Sar value={c.amount} size={11} /></span>
                       <span className="w-9 shrink-0 text-right text-[13px] text-slate-400 tabular-nums">{pctText(pct)}</span>
@@ -445,8 +445,8 @@ function TripDetail({ trip, data, categories, error, clearError, onBack, update,
                             ? <ChevronDown size={15} className="shrink-0 text-slate-400" aria-hidden="true" />
                             : <ChevronRight size={15} className="shrink-0 text-slate-400" aria-hidden="true" />)
                         : <span className="w-[15px] shrink-0" />}
-                      <span className="text-sm text-slate-300 truncate">{c.name}</span>
-                      <span className="ml-auto text-sm font-medium text-slate-200 tabular-nums"><Sar value={c.amount} size={10} /></span>
+                      <span className="min-w-0 text-sm text-slate-300">{c.name}</span>
+                      <span className="ml-auto shrink-0 text-sm font-medium text-slate-200 tabular-nums"><Sar value={c.amount} size={10} /></span>
                     </div>
                   )
                   return (
@@ -534,7 +534,7 @@ function TripDetail({ trip, data, categories, error, clearError, onBack, update,
                           {linkedTransfers.map(t => (
                             <div key={t.id} className="flex items-center gap-2 text-xs text-slate-400">
                               <Link2 size={12} className="shrink-0 text-slate-500" aria-hidden="true" />
-                              <span className="truncate">{dots([t.title, t.date ? fmtDate(t.date) : null])}</span>
+                              <span className="min-w-0">{dots([t.title, t.date ? fmtDate(t.date) : null])}</span>
                               <span className="ml-auto shrink-0 tabular-nums"><Sar value={t.gross} size={9} /></span>
                             </div>
                           ))}
@@ -666,8 +666,8 @@ function ItemRow({ it, fx, byId, legName, categories, update, reset }) {
         >
           <div className="flex items-baseline justify-between gap-3">
             <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-2 min-w-0">
-                <span className={`text-[14px] sm:text-[15px] truncate ${isCounted ? 'text-slate-100' : 'text-slate-400'}`}>
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0">
+                <span className={`min-w-0 break-words text-[14px] sm:text-[15px] ${isCounted ? 'text-slate-100' : 'text-slate-400'}`}>
                   {it.title}
                 </span>
                 {it.edited_at && (
@@ -677,7 +677,7 @@ function ItemRow({ it, fx, byId, legName, categories, update, reset }) {
                   <span className="shrink-0 text-[11px] px-1.5 py-0.5 rounded-md bg-indigo-500/20 text-indigo-200">Shared</span>
                 )}
               </div>
-              {sub && <p className="mt-0.5 text-[13px] text-slate-400 truncate">{sub}</p>}
+              {sub && <p className="mt-0.5 text-[13px] text-slate-400">{sub}</p>}
             </div>
 
             <div className="text-right shrink-0">

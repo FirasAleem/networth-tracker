@@ -1,4 +1,4 @@
-import { Fragment } from 'react'
+import { Fragment, useState } from 'react'
 import { Plus, Check, Trash2 } from 'lucide-react'
 import RiyalSymbol from './RiyalSymbol'
 import Sar from './Sar'
@@ -10,6 +10,19 @@ export function dots(parts) {
   return xs.length ? xs.map((x, i) => <Fragment key={i}>{i ? ' · ' : ''}{x}</Fragment>) : null
 }
 
+export const isLong = text => text.length > 60 || text.includes('\n')
+
+// A note as someone typed it: two lines, and the rest on a tap when there is more.
+export function Note({ children, className = '' }) {
+  const [open, setOpen] = useState(false)
+  const text = String(children || '').trim()
+  if (!text) return null
+  const cls = `block text-left break-words ${open ? 'whitespace-pre-line' : 'line-clamp-2'} ${className}`
+  return isLong(text)
+    ? <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open} className={`${cls} hover:text-slate-300`}>{text}</button>
+    : <p className={cls}>{text}</p>
+}
+
 // One line of a list: a title and one short subtitle on the left, the amount on the right, and
 // optionally something always shown underneath (`below`, e.g. a usage bar). Tapping the line opens
 // `children` (notes, actions, the edit form); nothing else shows until then.
@@ -18,8 +31,8 @@ export function Row({ title, subtitle, value, valueSub, below, open = false, onT
     <>
       <div className="flex items-center gap-3">
         <div className="min-w-0 flex-1">
-          <div className="text-[15px] text-slate-100 truncate">{title}</div>
-          {subtitle && <div className="mt-0.5 text-[13px] text-slate-400 truncate">{subtitle}</div>}
+          <div className="text-[15px] text-slate-100 break-words">{title}</div>
+          {subtitle && <div className="mt-0.5 text-[13px] text-slate-400 break-words">{subtitle}</div>}
         </div>
         {(value != null || valueSub) && (
           <div className="shrink-0 text-right">
