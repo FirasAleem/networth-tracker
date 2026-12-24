@@ -639,7 +639,11 @@ function Forecast({ summary }) {
   const day = d => new Date(`${d}T12:00`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric' })
 
   return (
-    <Section id="forecast" title="Forecast">
+    // Folded until asked for: Future shows the same months in more depth. The warning stays in view.
+    <Section id="forecast" title="Forecast" defaultOpen={false}
+      summary={firstShort
+        ? <span className="font-normal text-amber-300">Runs short {fmtDate(firstShort.date, false)}</span>
+        : firstBankLow ? <span className="font-normal text-slate-400">Bank runs low {fmtDate(firstBankLow.date, false)}</span> : null}>
       <div className="flex items-center justify-between gap-4 -mt-1 mb-5">
         <p className="text-[13px] text-slate-400">{end ? `From today to ${fmtDate(end.date)}` : 'Next 12 months'}</p>
         <Toggle label="Expected income" checked={expected} onChange={setExpected} />
