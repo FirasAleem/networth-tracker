@@ -31,12 +31,12 @@ export function Row({ title, subtitle, value, valueSub, below, open = false, onT
     <>
       <div className="flex items-center gap-3">
         <div className="min-w-0 flex-1">
-          <div className="text-[15px] text-slate-100 break-words">{title}</div>
+          <div className={`text-[15px] break-words ${dim ? 'text-slate-400' : 'text-slate-100'}`}>{title}</div>
           {subtitle && <div className="mt-0.5 text-[13px] text-slate-400 break-words">{subtitle}</div>}
         </div>
         {(value != null || valueSub) && (
           <div className="shrink-0 text-right">
-            <div className="text-[15px] font-medium text-white">{value}</div>
+            <div className={`text-[15px] font-medium ${dim ? 'text-slate-400' : 'text-white'}`}>{value}</div>
             {valueSub && <div className="mt-0.5 text-[13px] text-slate-500">{valueSub}</div>}
           </div>
         )}
@@ -46,7 +46,7 @@ export function Row({ title, subtitle, value, valueSub, below, open = false, onT
   )
   const cls = 'block w-[calc(100%+1rem)] -mx-2 px-2 py-3 rounded-lg text-left'
   return (
-    <div className={dim ? 'opacity-60' : ''}>
+    <div>
       {onToggle
         ? <button type="button" onClick={onToggle} aria-expanded={open} className={`${cls} hover:bg-white/[0.03] transition-colors`}>{inner}</button>
         : <div className={cls}>{inner}</div>}

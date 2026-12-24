@@ -526,7 +526,7 @@ function PendingItems({ summary, onUpdate, owed = false }) {
           p.date ? (owed ? `Due ${fmtDate(p.date)}` : fmtDate(p.date)) : !isDone && !owed && 'No date yet',
           plan && `Pays the ${plan.name} installment`
         ])}
-        value={alone ? null : owed ? <Sar value={p.amount} /> : <span className={p.amount > 0 ? 'text-gain' : 'text-loss'}><Sar value={p.amount} sign /></span>}
+        value={alone ? null : owed ? <Sar value={p.amount} /> : <span className={isDone ? 'text-slate-400' : p.amount > 0 ? 'text-gain' : 'text-loss'}><Sar value={p.amount} sign /></span>}
         open={openId === p.id && !!(p.note || editing)} onToggle={p.note || editing ? () => { setOpenId(openId === p.id ? null : p.id); close() } : undefined}>
         {editing && form?.id === p.id ? formEl : (
           <div className="space-y-3">

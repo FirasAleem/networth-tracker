@@ -366,7 +366,7 @@ export default function FutureProjection({ summary, onBack }) {
                       <Segmented label="Yearly growth" options={RETURN_PRESETS.map(p => [p, `${p}%`])} value={investPct} onChange={setInvestPct} />
                       <label className={BOX}>
                         <input type="number" step="0.5" min="-50" max="50" value={investPct} onChange={e => setInvestPct(Number(e.target.value) || 0)}
-                          aria-label="Yearly growth of investments, percent" className="h-full w-12 bg-transparent text-white text-right focus:outline-none tabular-nums" />
+                          aria-label="Yearly growth of investments, percent" className="h-full w-8 sm:w-12 bg-transparent text-white text-right focus:outline-none tabular-nums" />
                         <span className="text-slate-400">%</span>
                       </label>
                     </div>

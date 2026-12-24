@@ -302,7 +302,7 @@ export default function HoldingDetail({ holding, usdToSar = 3.75, onClose, onUpd
                 <div key={t.id} className="flex items-center justify-between gap-3 text-sm bg-dark-700/50 rounded-lg px-3 py-2">
                   <div className="min-w-0">
                     <span className="text-slate-300">{t.category || ''}</span>
-                    <Note className="text-xs text-slate-500">{(t.description || '').split(' — ').join(', ')}</Note>
+                    <Note className="text-xs text-slate-500">{(t.description || '').split(' — ').filter(part => part !== t.category).join(', ')}</Note>
                   </div>
                   <span className="inline-flex items-center gap-3 shrink-0">
                     <span className="text-slate-500 text-xs">{fmtDate(t.date)}</span>

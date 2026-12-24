@@ -88,7 +88,7 @@ export default function HistoryChart({ account = 'all', title = 'Balance History
             key={r.key}
             onClick={() => setRange(r.key)}
             aria-pressed={range === r.key}
-            className={`flex-1 sm:flex-none min-w-0 px-0 sm:px-2.5 h-9 sm:h-7 rounded-md text-xs font-medium transition-colors ${
+            className={`flex-1 sm:flex-none min-w-0 px-0 sm:px-2.5 h-9 sm:h-7 rounded-md text-xs max-[359px]:text-[11px] font-medium transition-colors ${
               range === r.key ? 'bg-[#5E5CE6] text-white shadow-sm' : 'text-slate-400 hover:text-white'
             }`}
           >
