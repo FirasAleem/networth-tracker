@@ -3,9 +3,11 @@ import { Plus, Trash2, X, Pencil, Check } from 'lucide-react'
 import RiyalSymbol from './RiyalSymbol'
 import { fmtMoney } from '../lib/format'
 import { send } from '../lib/api'
+import { useEditing } from '../lib/edit'
+import { SectionTitle } from './ui'
 
 const INPUT = 'w-full px-3 py-2 bg-dark-600 border border-dark-500 rounded-lg text-white text-sm focus:outline-none focus:border-accent'
-const TYPES = [['bank', 'Bank'], ['physical', 'Physical cash'], ['other', 'Other']]
+const TYPES = [['bank', 'Bank'], ['physical', 'Physical Cash'], ['other', 'Other']]
 
 function Field({ label, children }) {
   return <label className="block"><span className="block text-xs text-slate-400 mb-1">{label}</span>{children}</label>
@@ -16,6 +18,7 @@ function Field({ label, children }) {
 export default function CashAccounts({ summary, onUpdate }) {
   const [form, setForm] = useState(null) // the add/edit form; id set when editing
   const [error, setError] = useState('')
+  const editing = useEditing()
   const accounts = (summary?.cash || []).filter(a => a.type !== 'savings' && a.type !== 'deposit')
   const set = patch => setForm(f => ({ ...f, ...patch }))
 
@@ -39,12 +42,12 @@ export default function CashAccounts({ summary, onUpdate }) {
   return (
     <div className="glass kpi-mint rounded-2xl p-6">
       <div className="flex items-center justify-between mb-4">
-        <h3 className="text-sm font-medium text-slate-300 uppercase tracking-wider flex items-center gap-2"><span className="size-2 rounded-full bg-[#30D158]" aria-hidden />Cash &amp; Bank</h3>
-        <button onClick={() => setForm(form ? null : { name: '', amount: '', pending: '', type: 'bank', currency: 'SAR' })}
+        <SectionTitle color="#30D158">Cash &amp; Bank</SectionTitle>
+        {(editing || form) && <button onClick={() => setForm(form ? null : { name: '', amount: '', pending: '', type: 'bank', currency: 'SAR' })}
           className="flex items-center gap-1 text-xs text-accent-light hover:text-white transition-colors">
           {form && !form.id ? <X size={14} /> : <Plus size={14} />}
           {form && !form.id ? 'Cancel' : 'Add account'}
-        </button>
+        </button>}
       </div>
 
       {form && (
@@ -74,7 +77,7 @@ export default function CashAccounts({ summary, onUpdate }) {
             <div key={a.id} className="p-4 bg-dark-700/70 rounded-xl border border-white/[0.06] hover:border-white/[0.15] transition-colors">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-sm text-slate-300 truncate">{a.name}</span>
-                <button onClick={() => setForm({ ...a, pending: a.pending || '' })} aria-label={`Edit ${a.name}`} className="p-1.5 -mr-1.5 text-slate-500 hover:text-accent"><Pencil size={13} /></button>
+                {editing && <button onClick={() => setForm({ ...a, pending: a.pending || '' })} aria-label={`Edit ${a.name}`} className="p-1.5 -mr-1.5 text-slate-500 hover:text-accent"><Pencil size={13} /></button>}
               </div>
               <div className="mt-1 flex items-center gap-2">
                 {usd ? <span className="text-2xl font-semibold text-slate-500">$</span> : <RiyalSymbol size={18} className="text-slate-500" />}

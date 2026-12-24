@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-12-24 (Calmer pages)
+- The site opens for reading. Add, edit and delete controls stay hidden until **Edit by hand** is switched on in the new ··· menu, which also holds the AI handoff, Export everything, Copy to Notes and demo mode. Nothing was removed, and no route, export or import format changed.
+- Dashboard: the five tiles line up from the top ("Owed to Friends" sat lower because a stretched button centres its content), "Physical Cash" has its capital, all headings share one style, holding amounts line up in a column, and the three buttons under the headline are one size. The bars repeating the allocation ring are gone.
+- Holdings: the total, cost and profit on top, then a list that fits a phone instead of an eight-column table.
+- Transactions: a plain list by month in place of the seven-column table, 60 rows until you ask for all.
+- Future: one summary in place of four boxes, and the what-if settings fold away in their own section.
+- Debts and Trips: the same page header and wording as the rest. A trip's downloads moved to the foot of the page.
+- Holdings and Transactions no longer run past a phone's right edge: the hidden copy of the riyal sign was stretching the page.
+- A savings card says how much of its balance is yours when part is held for others, so the cards add up to the total.
+- Charts label large figures in millions, so their axis is no longer cut off.
+
 ## 2026-12-24 (Who owes me)
 - The Debts tab opens with **Who owes me**: money on its way from a named person, grouped by person with a total each and how long every item has waited (from the day typed, or the day it was added). Dad's followed figure is listed there as a running total.
 - A pending item can hold who owes it (`person`), since when (`since_date`) and whether the sum is agreed (`agreed`). One marked "Not agreed yet" stays expected and shows its part of the person's total.

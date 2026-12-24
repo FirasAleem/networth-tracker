@@ -5,6 +5,7 @@ import Section from './Section'
 import { Row, Pill, AddButton, dots } from './ui'
 import { today, fmtDate } from '../lib/dates'
 import { send } from '../lib/api'
+import { useEditing } from '../lib/edit'
 
 const INPUT = 'w-full px-3 py-2 bg-dark-600 border border-dark-500 rounded-lg text-white text-sm focus:outline-none focus:border-accent'
 // New plans default to the owner's usual SNB Smart Payment Plan: 5% a month for 12 months.
@@ -28,6 +29,7 @@ export default function Installments({ summary, onUpdate }) {
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
   const [openId, setOpenId] = useState(null)
+  const editing = useEditing()
 
   const plans = summary?.installments || []
   const owed = summary?.installmentsTotal || 0
@@ -271,7 +273,7 @@ export default function Installments({ summary, onUpdate }) {
           )
         })}
       </div>
-      {form && !form.id ? <div className="mt-3">{formEl}</div> : <AddButton onClick={() => { setOpenId(null); openForm({ ...EMPTY }) }}>Add a plan</AddButton>}
+      {form && !form.id ? <div className="mt-3">{formEl}</div> : editing && <AddButton onClick={() => { setOpenId(null); openForm({ ...EMPTY }) }}>Add a plan</AddButton>}
     </Section>
   )
 }

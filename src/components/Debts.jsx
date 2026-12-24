@@ -5,10 +5,11 @@ import RiyalSymbol from './RiyalSymbol'
 import Sar from './Sar'
 import Installments from './Installments'
 import Section from './Section'
-import { Row, Pill, AddButton, FormButtons, Toggle, dots } from './ui'
-import { fmtMoney, fmtCur, fmtQty } from '../lib/format'
+import { Row, Pill, AddButton, FormButtons, Toggle, Hero, dots } from './ui'
+import { fmtMoney, fmtCur, fmtQty, fmtShort } from '../lib/format'
 import { fmtDate, today } from '../lib/dates'
 import { send } from '../lib/api'
+import { useEditing } from '../lib/edit'
 import { isOwed, owedByPerson, waitedText, waitingSince } from '../lib/owed'
 
 const INPUT = 'w-full px-3 py-2 bg-dark-600 border border-dark-500 rounded-lg text-white text-sm focus:outline-none focus:border-accent'
@@ -28,10 +29,13 @@ const ago = iso => {
   const m = Math.round((Date.now() - Date.parse(iso)) / 60000)
   return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} d ago`
 }
-const nativeText = native => Object.entries(native).filter(([, v]) => Math.abs(v) > 0.004).map(([c, v]) => (c === 'SAR' ? `SAR ${fmtMoney(v)}` : fmtCur(v, c))).join(' + ')
+// "$40.00 + ⃁15.00": what is owed in each currency.
+const nativeText = native => Object.entries(native).filter(([, v]) => Math.abs(v) > 0.004)
+  .map(([c, v], i) => <Fragment key={c}>{i ? ' + ' : ''}{c === 'SAR' ? <Sar value={v} size={9} /> : fmtCur(v, c)}</Fragment>)
 
 export default function Debts({ summary, onUpdate }) {
   const [adding, setAdding] = useState(false)
+  const editing = useEditing()
   if (!summary) return null
   const owed = summary.debts.total + summary.cardsUsed
   const statementDue = (summary.cards || []).reduce((s, c) => s + (Number(c.statement_due) || 0), 0)
@@ -41,44 +45,20 @@ export default function Debts({ summary, onUpdate }) {
   const monthlyPlans = activePlans.reduce((s, p) => s + (Number(p.perInstallment) || 0), 0)
   const remainingPlans = activePlans.reduce((s, p) => s + (Number(p.remaining) || 0), 0)
 
-  const stats = [
-    ['Friends', summary.debts.total, null, null],
-    ['Monthly plans (0%)', monthlyPlans, remainingPlans > 0 ? `${fmtMoney(remainingPlans)} remaining total` : null, 'Monthly installment payments across active 0% plans'],
-    ['Total all-in', owed, `After everything: ${fmtMoney(summary.afterEverything)}`, "Friends + full card balances (including unbilled 0% installments)"],
-  ]
-
   return (
     <div className="space-y-5 sm:space-y-6">
-      <div className="glass kpi-pink rounded-2xl p-6 sm:p-8">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <p className="text-xs font-semibold text-slate-400 uppercase tracking-widest">
-            Due next statement{nextDueDate ? ` · ${fmtDate(nextDueDate, false)}` : ''}
-          </p>
-          <span className="text-xs text-slate-400">Billed on cards right now</span>
-        </div>
-        <div className="mt-2 flex items-center gap-3">
-          <RiyalSymbol size={30} className="text-slate-500" />
-          <span className="text-4xl sm:text-5xl font-bold tracking-tight text-white tabular-nums">{fmtMoney(statementDue)}</span>
-        </div>
-        <dl className="mt-6 grid sm:grid-cols-3 sm:gap-4 divide-y divide-white/[0.08] sm:divide-y-0 border-t border-white/[0.08] sm:border-0">
-          {stats.map(([label, value, sub, title]) => (
-            <div key={label} title={title || undefined} className="flex sm:block items-baseline justify-between gap-3 py-3 sm:py-0">
-              <dt className="text-[13px] sm:text-xs sm:uppercase sm:tracking-wider text-slate-400">{label}</dt>
-              <dd className="sm:mt-1 text-right sm:text-left">
-                <span className="text-base sm:text-lg font-semibold text-white"><Sar value={value} size={13} /></span>
-                {sub && <span className="block text-xs text-slate-400 mt-0.5">{sub}</span>}
-              </dd>
-            </div>
-          ))}
-        </dl>
-      </div>
+      <Hero label={`Due Next Statement${nextDueDate ? ` · ${fmtDate(nextDueDate, false)}` : ''}`} value={statementDue} tint="kpi-pink" stats={[
+        { label: 'Owed to Friends', value: summary.debts.total },
+        { label: 'Monthly Plans', value: monthlyPlans, title: 'Monthly installment payments across active 0% plans', sub: remainingPlans > 0 && <><Sar value={remainingPlans} size={9} /> left to pay</> },
+        { label: 'Everything Owed', value: owed, title: 'Friends and full card balances, unbilled 0% installments included', sub: <><Sar value={summary.afterEverything} size={9} /> left after paying it</> }
+      ]} />
 
       <PendingItems owed summary={summary} onUpdate={onUpdate} />
 
       {summary.debts.creditors.map(c => <Creditor key={c.creditor} c={c} fx={summary.fx} onUpdate={onUpdate} />)}
       {adding
         ? <div className="glass rounded-2xl p-5 sm:p-6"><DebtForm initial={{ creditor: '' }} onDone={() => { setAdding(false); onUpdate() }} onCancel={() => setAdding(false)} /></div>
-        : <div className="px-1 -mt-2"><AddButton onClick={() => setAdding(true)}>Add a debt to someone else</AddButton></div>}
+        : editing && <div className="px-1 -mt-2"><AddButton onClick={() => setAdding(true)}>Add a debt to someone else</AddButton></div>}
       {/* Two columns once there's room (iPad, Mac); one on phones. */}
       <div className="grid grid-cols-1 gap-5 sm:gap-6 lg:grid-cols-2 lg:items-start">
         <Cards summary={summary} onUpdate={onUpdate} />
@@ -97,6 +77,7 @@ function Creditor({ c, fx, onUpdate }) {
   const [rate, setRate] = useState(fx.source === 'manual' ? String(fx.eurusd) : '')
   const [editRate, setEditRate] = useState(false)
   const [form, setForm] = useState(null)
+  const editing = useEditing()
   const hasRoutes = c.routes.length > 1
   const sel = c.routes.find(r => r.route === c.route) || c.routes[0]
   const other = c.routes.find(r => r !== sel)
@@ -191,7 +172,7 @@ function Creditor({ c, fx, onUpdate }) {
       </div>
       {form && !form.id
         ? <div className="mt-3"><DebtForm initial={form} onDone={done} onCancel={() => setForm(null)} /></div>
-        : <AddButton onClick={() => setForm({ creditor: c.creditor })}>Add an item</AddButton>}
+        : editing && <AddButton onClick={() => setForm({ creditor: c.creditor })}>Add an item</AddButton>}
     </Section>
   )
 }
@@ -227,6 +208,7 @@ function DebtForm({ initial, onDone, onCancel, onDelete }) {
 // onto them, any billed statement, and loyalty points. None of it is bank cash.
 function Cards({ summary, onUpdate }) {
   const [adding, setAdding] = useState(null) // 'card' | 'reward'
+  const editing = useEditing()
   const { cards, rewards } = summary
   const added = () => { setAdding(null); onUpdate() }
   return (
@@ -238,7 +220,7 @@ function Cards({ summary, onUpdate }) {
       </div>
       {adding === 'card' && <RowForm table="cards" fields={CARD_FIELDS} initial={{ name: '', last4: '', credit_limit: '', available: '', available_as_of: today() }} onDone={added} onCancel={() => setAdding(null)} />}
       {adding === 'reward' && <RowForm table="rewards" fields={REWARD_FIELDS} initial={{ name: '', unit: 'points', balance: '', value_per_unit: '', as_of: today() }} onDone={added} onCancel={() => setAdding(null)} />}
-      {!adding && (
+      {editing && !adding && (
         <div className="mt-1 flex gap-6">
           <AddButton onClick={() => setAdding('card')}>Add card</AddButton>
           <AddButton onClick={() => setAdding('reward')}>Add points</AddButton>
@@ -252,7 +234,7 @@ const CARD_FIELDS = [
   ['name', 'Name', 'text'], ['last4', 'Last 4', 'text'], ['credit_limit', 'Limit', 'number'], ['available', 'Available', 'number'],
   ['available_as_of', 'Available as of', 'date'], ['statement_due', 'Statement due', 'number'], ['statement_due_date', 'Due date', 'date'], ['annual_fee', 'Annual fee', 'number']
 ]
-const REWARD_FIELDS = [['name', 'Name', 'text'], ['unit', 'Unit', 'text'], ['balance', 'Balance', 'number'], ['value_per_unit', 'SAR per unit', 'number'], ['as_of', 'As of', 'date']]
+const REWARD_FIELDS = [['name', 'Name', 'text'], ['unit', 'Unit', 'text'], ['balance', 'Balance', 'number'], ['value_per_unit', <>Worth of one, in <RiyalSymbol size={9} className="inline" /></>, 'number'], ['as_of', 'As of', 'date']]
 
 function RowForm({ table, id, fields, initial, onDone, onCancel, onDelete, note }) {
   const [form, setForm] = useState(initial)
@@ -373,7 +355,7 @@ function CardRow({ c, onUpdate, live }) {
         {mode === 'refund' && (
           <form onSubmit={addRefund} className={`${FORM} sm:grid-cols-3`}>
             <Field label="Refund for" className="col-span-2"><input autoFocus value={refund.label} onChange={e => setRefund(r => ({ ...r, label: e.target.value }))} required className={INPUT} /></Field>
-            <Field label="Amount (SAR)" className="col-span-2 sm:col-span-1"><input type="number" step="any" min="0" value={refund.amount} onChange={e => setRefund(r => ({ ...r, amount: e.target.value }))} required className={INPUT} /></Field>
+            <Field label={<>Amount in <RiyalSymbol size={9} className="inline" /></>} className="col-span-2 sm:col-span-1"><input type="number" step="any" min="0" value={refund.amount} onChange={e => setRefund(r => ({ ...r, amount: e.target.value }))} required className={INPUT} /></Field>
             <FormButtons onCancel={() => setMode(null)} />
           </form>
         )}
@@ -419,6 +401,7 @@ function PendingItems({ summary, onUpdate, owed = false }) {
   const [openId, setOpenId] = useState(null)
   const [error, setError] = useState('')
   const [showDone, setShowDone] = useState(false)
+  const editing = useEditing()
   const [syncingDad, setSyncingDad] = useState(false)
   const items = summary.pending.filter(p => (p.kind || 'cash') === 'cash' && isOwed(p) === owed) // card refunds sit under their card
   const people = owedByPerson(summary.pending)
@@ -527,7 +510,7 @@ function PendingItems({ summary, onUpdate, owed = false }) {
           <span className="inline-flex items-center gap-2 flex-wrap">
             <span>{p.label}</span>
             <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border ${dadSync.synced ? 'bg-[#30D158]/15 text-[#30D158] border-[#30D158]/30' : 'bg-[#FF9F0A]/15 text-[#FF9F0A] border-[#FF9F0A]/30'}`}>
-              {dadSync.synced ? 'Live · Dollarbird' : 'Sync offline'}
+              {dadSync.synced ? 'Live' : 'Sync offline'}
             </span>
           </span>
         ) : p.label}
@@ -588,9 +571,9 @@ function PendingItems({ summary, onUpdate, owed = false }) {
           <div><p className="text-xs text-slate-400">Net</p><p className="text-white"><Sar value={net} sign /></p></div>
         </div>
       )}
-      {form && !form.id ? <div className="mt-3">{formEl}</div> : (
+      {form && !form.id ? <div className="mt-3">{formEl}</div> : (editing || done.length > 0) && (
         <div className="mt-1 flex items-center justify-between gap-4">
-          <AddButton onClick={() => { setOpenId(null); setForm({ label: '', dir: 'in', amount: '', date: '', status: owed ? 'expected' : 'confirmed', installment_id: '', note: '', person: '', since_date: owed ? today() : '', agreed: 1 }) }}>{owed ? 'Add what someone owes you' : 'Add'}</AddButton>
+          {editing && <AddButton onClick={() => { setOpenId(null); setForm({ label: '', dir: 'in', amount: '', date: '', status: owed ? 'expected' : 'confirmed', installment_id: '', note: '', person: '', since_date: owed ? today() : '', agreed: 1 }) }}>{owed ? 'Add what someone owes you' : 'Add something pending'}</AddButton>}
           {done.length > 0 && (
             <button onClick={() => setShowDone(s => !s)} aria-expanded={showDone} className="inline-flex items-center gap-1 py-2 text-[13px] text-slate-400 hover:text-white">
               {done.length} done <ChevronRight size={14} className={`transition-transform ${showDone ? 'rotate-90' : ''}`} />
@@ -606,7 +589,7 @@ function PendingItems({ summary, onUpdate, owed = false }) {
 // Lines on the forecast chart. The two cash layers are the point (does the bank cover the bills,
 // and can savings top it up?); the net worth lines are there if you want them.
 const SERIES = [
-  ['liquid', 'Bank + savings', '#818cf8'],
+  ['liquid', 'Bank and savings', '#818cf8'],
   ['cash', 'Bank', '#22d3ee'],
   ['gross', 'Net worth', '#cbd5e1'],
   ['net', 'After debts', '#7c8799']
@@ -662,7 +645,7 @@ function Forecast({ summary }) {
       {end && (
         <div className="grid grid-cols-2 gap-4 sm:gap-6">
           <div>
-            <p className="text-[13px] text-slate-400">Bank + savings by {fmtDate(end.date, false)}</p>
+            <p className="text-[13px] text-slate-400">Bank and savings by {fmtDate(end.date, false)}</p>
             <p className={`mt-1 text-xl sm:text-2xl font-semibold ${end.balLiquid < 0 ? 'text-loss' : 'text-white'}`}><Sar value={end.balLiquid} size={14} /></p>
             <p className="mt-0.5 text-[13px] text-slate-500">from <Sar value={data.start.cash + data.start.savings} size={9} /> today</p>
           </div>
@@ -689,7 +672,7 @@ function Forecast({ summary }) {
         <ResponsiveContainer width="100%" height="100%">
           <LineChart data={daily} margin={{ top: 5, right: 4, left: 0, bottom: 0 }}>
             <XAxis dataKey="date" tickFormatter={d => fmtDate(d, false)} tick={{ fontSize: 11, fill: '#7c8799' }} axisLine={false} tickLine={false} minTickGap={36} />
-            <YAxis tickFormatter={v => (v ? `${Math.round(v / 1000)}k` : '0')} tick={{ fontSize: 11, fill: '#7c8799' }} axisLine={false} tickLine={false} width={38} domain={['auto', 'auto']} />
+            <YAxis tickFormatter={fmtShort} tick={{ fontSize: 11, fill: '#7c8799' }} axisLine={false} tickLine={false} width={46} domain={['auto', 'auto']} />
             <ReferenceLine y={0} stroke="#32323f" />
             <Tooltip
               contentStyle={{ background: 'rgba(18,18,26,0.95)', border: '1px solid #32323f', borderRadius: 10, fontSize: 12 }}
@@ -719,7 +702,7 @@ function Forecast({ summary }) {
             const newMonth = i === 0 || listed[i - 1].date.slice(0, 7) !== r.date.slice(0, 7)
             return (
               <Fragment key={i}>
-                {newMonth && <p className={`${i ? 'pt-5' : ''} pb-1 text-xs font-medium uppercase tracking-wider text-slate-400`}>{month(r.date)}</p>}
+                {newMonth && <p className={`${i ? 'pt-5' : ''} pb-1 text-[13px] font-semibold text-white`}>{month(r.date)}</p>}
                 <div className="flex items-center gap-3 py-2.5 border-b border-dark-600/70">
                   <span className="w-12 shrink-0 text-[13px] text-slate-500 tabular-nums">{day(r.date)}</span>
                   <div className="min-w-0 flex-1">

@@ -1,20 +1,15 @@
-import { useState } from 'react'
-import { Plus, Trash2, TrendingUp, TrendingDown, Pencil, X, Check, AlertTriangle } from 'lucide-react'
-import RiyalSymbol from './RiyalSymbol'
-import { fmtMoney, fmtQty } from '../lib/format'
+import { useState, useRef, useEffect } from 'react'
+import { Plus, Trash2, Pencil, X, Check } from 'lucide-react'
+import Sar from './Sar'
+import { Hero, SectionTitle } from './ui'
+import { Native, HoldingName, pctOf } from './DashboardHoldings'
+import { fmtCur, fmtQty } from '../lib/format'
+import { useEditing } from '../lib/edit'
 
-// Money cell: SAR shows the Riyal glyph, USD shows $.
-function Money({ value, currency }) {
-  if (currency === 'SAR') {
-    return (
-      <span className="inline-flex items-center gap-1">
-        <RiyalSymbol size={13} className="opacity-70" />
-        {fmtMoney(value)}
-      </span>
-    )
-  }
-  return <span>${fmtMoney(value)}</span>
-}
+// One grid for the column names and every row. On a phone only the name and the value show, each
+// with the rest on a second line.
+const GRID = 'grid items-center gap-x-4 grid-cols-[minmax(0,1fr)_auto] sm:grid-cols-[minmax(0,2.2fr)_minmax(0,.8fr)_minmax(0,1fr)_minmax(0,1.3fr)_minmax(0,1.1fr)]'
+
 
 const EMPTY = { ticker: '', name: '', quantity: '', cost_price: '', purchase_date: '', account: '', currency: 'USD', dividend_extra: '' }
 
@@ -23,6 +18,9 @@ export default function Holdings({ summary, onUpdate, onSelect }) {
   const [form, setForm] = useState({ ...EMPTY })
   const [editId, setEditId] = useState(null)
   const [saving, setSaving] = useState(false)
+  const editing = useEditing()
+  const formRef = useRef(null)
+  useEffect(() => { if (editId) formRef.current?.scrollIntoView({ block: 'center', behavior: 'smooth' }) }, [editId])
 
   const holdings = summary?.holdings || []
   // Qty / cost / date of a holding with purchase lots are derived from its lots server-side.
@@ -85,21 +83,31 @@ export default function Holdings({ summary, onUpdate, onSelect }) {
     setShowForm(true)
   }
 
+  const rate = h => (h.currency === 'USD' ? summary.usdToSar || 3.75 : 1)
+  const sum = (items, f) => items.reduce((s, h) => s + (f(h) || 0), 0)
+  const total = sum(holdings, h => h.marketValueSAR)
+  const profit = sum(holdings, h => h.pnl * rate(h))
+
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <h2 className="text-xl font-semibold text-white">Holdings</h2>
+    <div className="space-y-5 sm:space-y-6">
+      <Hero label="Investments" value={total} tint="kpi-purple" stats={[
+        { label: 'Profit So Far', value: profit, sign: true, tone: profit < 0 ? 'text-[#FF6961]' : 'text-gain', sub: total - profit > 0.005 && `${((profit / (total - profit)) * 100).toFixed(1).replace('-', '−')}% on what they cost` },
+        { label: 'What They Cost', value: total - profit },
+        { label: 'Holdings', value: String(holdings.length) }
+      ]} />
+
+      {(editing || showForm) && (
         <button
           onClick={() => { setShowForm(!showForm); setEditId(null); setForm({ ...EMPTY }) }}
-          className="flex items-center gap-2 px-4 py-2 bg-accent hover:bg-accent-light text-white rounded-lg text-sm font-medium transition-colors"
+          className="inline-flex items-center gap-1.5 py-1 text-sm text-accent-light hover:text-white transition-colors"
         >
           {showForm ? <X size={16} /> : <Plus size={16} />}
-          {showForm ? 'Cancel' : 'Add Holding'}
+          {showForm ? 'Cancel' : 'Add a holding'}
         </button>
-      </div>
+      )}
 
       {showForm && (
-        <form onSubmit={handleSubmit} className="glass rounded-xl p-6 space-y-4 animate-fade-in">
+        <form ref={formRef} onSubmit={handleSubmit} className="glass rounded-2xl p-5 sm:p-6 space-y-4 animate-fade-in">
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
             <div>
               <label className="block text-xs text-slate-400 mb-1">Ticker</label>
@@ -135,7 +143,7 @@ export default function Holdings({ summary, onUpdate, onSelect }) {
               />
             </div>
             <div>
-              <label className="block text-xs text-slate-400 mb-1">Cost Price</label>
+              <label className="block text-xs text-slate-400 mb-1">Cost price</label>
               <input
                 type="number"
                 step="any"
@@ -149,7 +157,7 @@ export default function Holdings({ summary, onUpdate, onSelect }) {
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
             <div>
-              <label className="block text-xs text-slate-400 mb-1">Purchase Date</label>
+              <label className="block text-xs text-slate-400 mb-1">Purchase date</label>
               <input
                 type="date"
                 value={form.purchase_date}
@@ -210,113 +218,74 @@ export default function Holdings({ summary, onUpdate, onSelect }) {
         </form>
       )}
 
-      {Object.keys(grouped).length === 0 ? (
-        <div className="glass rounded-xl p-12 text-center">
-          <p className="text-slate-500">No holdings yet. Add your first one above.</p>
-        </div>
-      ) : (
-        Object.entries(grouped).map(([account, items]) => (
-          <div key={account} className="glass rounded-xl overflow-hidden">
-            <div className="px-6 py-3 border-b border-dark-500 flex items-center justify-between gap-3">
-              <h3 className="text-sm font-medium text-slate-300">{account}</h3>
-              <span className="text-sm font-semibold text-white inline-flex items-center gap-1">
-                <RiyalSymbol size={12} className="opacity-70" />
-                {fmtMoney(items.reduce((s, h) => s + (h.marketValueSAR || 0), 0))}
-              </span>
-            </div>
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="text-left text-xs text-slate-500 uppercase tracking-wider">
-                    <th className="px-6 py-3">Ticker</th>
-                    <th className="px-6 py-3">Qty</th>
-                    <th className="px-6 py-3">Cost</th>
-                    <th className="px-6 py-3">Current</th>
-                    <th className="px-6 py-3">Market Value</th>
-                    <th className="px-6 py-3">P&L</th>
-                    <th className="px-6 py-3">P&L %</th>
-                    <th className="px-6 py-3 text-right">Actions</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {byMarket(items).flatMap(([mkt, rows], _, markets) => [
-                    markets.length > 1 && (
-                      <tr key={mkt} className="border-t border-dark-600 bg-dark-700/30">
-                        <td colSpan={8} className="px-6 py-2 text-xs uppercase tracking-wider text-slate-500">
-                          <span className="inline-flex items-center gap-2">
-                            {mkt}
-                            <span className="normal-case tracking-normal text-slate-400 inline-flex items-center gap-1">
-                              {rows.every(h => h.currency === 'USD') && <>${fmtMoney(rows.reduce((s, h) => s + (h.marketValue || 0), 0))} (</>}
-                              <RiyalSymbol size={10} className="opacity-70" />
-                              {fmtMoney(rows.reduce((s, h) => s + (h.marketValueSAR || 0), 0))}
-                              {rows.every(h => h.currency === 'USD') && ')'}
-                            </span>
-                          </span>
-                        </td>
-                      </tr>
-                    ),
-                    ...rows.map(h => {
-                    const isUp = h.pnl >= 0
-                    return (
-                      <tr
-                        key={h.id}
-                        onClick={() => onSelect?.(h)}
-                        className="border-t border-dark-600 hover:bg-dark-700/50 transition-colors cursor-pointer"
-                      >
-                        <td className="px-6 py-4">
-                          <div>
-                            <span className="font-medium text-white inline-flex items-center gap-1.5">
-                              {h.name || h.ticker}
-                              {h.priceMissing && (
-                                <span title="No live price, valued at cost" className="shrink-0">
-                                  <AlertTriangle size={12} className="text-amber-400" />
-                                </span>
-                              )}
-                            </span>
-                            <span className="block text-xs text-slate-500">
-                              {h.ticker}{h.dividend_extra > 0 && ` · dividends on +${fmtQty(h.dividend_extra)}`}
-                            </span>
-                          </div>
-                        </td>
-                        <td className="px-6 py-4 text-slate-300">{fmtQty(h.quantity)}</td>
-                        <td className="px-6 py-4 text-slate-400"><Money value={h.cost_price} currency={h.currency} /></td>
-                        <td className="px-6 py-4 text-white font-medium"><Money value={h.currentPrice} currency={h.currency} /></td>
-                        <td className="px-6 py-4 text-slate-300"><Money value={h.marketValue} currency={h.currency} /></td>
-                        <td className={`px-6 py-4 font-medium ${isUp ? 'text-gain' : 'text-loss'}`}>
-                          <span className="flex items-center gap-1">
-                            {isUp ? <TrendingUp size={14} /> : <TrendingDown size={14} />}
-                            {isUp ? '+' : ''}<Money value={h.pnl} currency={h.currency} />
-                          </span>
-                        </td>
-                        <td className={`px-6 py-4 font-medium ${h.isFree ? 'text-slate-400 font-normal' : isUp ? 'text-gain' : 'text-loss'}`}>
-                          {h.isFree ? 'Free' : `${isUp ? '+' : ''}${fmtMoney(h.pnlPercent)}%`}
-                        </td>
-                        <td className="px-6 py-4 text-right">
-                          <div className="flex items-center justify-end gap-2">
-                            <button
-                              onClick={(e) => { e.stopPropagation(); startEdit(h) }}
-                              className="p-1.5 text-slate-500 hover:text-accent transition-colors"
-                            >
-                              <Pencil size={14} />
-                            </button>
-                            <button
-                              onClick={(e) => { e.stopPropagation(); handleDelete(h) }}
-                              className="p-1.5 text-slate-500 hover:text-loss transition-colors"
-                            >
-                              <Trash2 size={14} />
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    )
-                  })
-                  ])}
-                </tbody>
-              </table>
-            </div>
+      {holdings.length === 0 && <p className="glass rounded-2xl p-8 text-center text-sm text-slate-400">No holdings yet.</p>}
+
+      {Object.entries(grouped).map(([account, items]) => (
+        <div key={account} className="glass rounded-2xl p-5 sm:p-6">
+          <div className="flex items-center justify-between gap-3">
+            <SectionTitle>{account}</SectionTitle>
+            <span className="shrink-0 text-sm font-semibold text-white"><Sar value={sum(items, h => h.marketValueSAR)} /></span>
           </div>
-        ))
-      )}
+          <div className="hidden sm:flex mt-4 pb-1 border-b border-dark-600 text-xs text-slate-500">
+            <div className={`${GRID} flex-1`}>
+              <span>Name</span><span className="text-right">Shares</span><span className="text-right">Price</span><span className="text-right">Value</span><span className="text-right">Profit</span>
+            </div>
+            {editing && <span className="w-20 shrink-0" />}
+          </div>
+          {byMarket(items).map(([mkt, rows], _, markets) => (
+            <div key={mkt}>
+              {markets.length > 1 && (
+                <p className="mt-5 pb-1 flex items-baseline justify-between gap-3 text-[13px] text-slate-400">
+                  <span className="font-medium text-slate-300">{mkt}</span>
+                  <span>
+                    <Sar value={sum(rows, h => h.marketValueSAR)} size={9} />
+                    {rows.every(h => h.currency === 'USD') && <> · {fmtCur(sum(rows, h => h.marketValue), 'USD')}</>}
+                  </span>
+                </p>
+              )}
+              <div className="divide-y divide-dark-600/70">
+                {rows.map(h => {
+                  const tone = h.isFree ? 'text-slate-400' : h.pnl >= 0 ? 'text-gain' : 'text-[#FF6961]'
+                  return (
+                    <div key={h.id} className="flex items-center">
+                      <button type="button" onClick={() => onSelect?.(h)} className={`${GRID} flex-1 min-w-0 -mx-2 px-2 py-3 rounded-lg text-left text-sm hover:bg-white/[0.03] transition-colors`}>
+                        <div className="min-w-0">
+                          <HoldingName h={h} />
+                          <p className="mt-0.5 text-xs text-slate-500 truncate">
+                            <span className="sm:hidden">{fmtQty(h.quantity)} at <Native value={h.currentPrice} currency={h.currency} size={8} /></span>
+                            <span className="hidden sm:inline">{h.ticker}</span>
+                            {h.dividend_extra > 0 && ` · dividends on +${fmtQty(h.dividend_extra)}`}
+                          </p>
+                        </div>
+                        <span className="hidden sm:block text-right text-slate-300 tabular-nums">{fmtQty(h.quantity)}</span>
+                        <div className="hidden sm:block text-right">
+                          <p className="text-slate-200"><Native value={h.currentPrice} currency={h.currency} /></p>
+                          {!h.isFree && <p className="mt-0.5 text-xs text-slate-500">cost <Native value={h.cost_price} currency={h.currency} size={8} /></p>}
+                        </div>
+                        <div className="text-right">
+                          <p className="font-medium text-white"><Sar value={h.marketValueSAR} size={10} /></p>
+                          {h.currency !== 'SAR' && <p className="hidden sm:block mt-0.5 text-xs text-slate-500"><Native value={h.marketValue} currency={h.currency} /></p>}
+                          <p className={`sm:hidden mt-0.5 text-xs ${tone}`}>{h.isFree ? 'Free' : pctOf(h)}</p>
+                        </div>
+                        <div className={`hidden sm:block text-right ${tone}`}>
+                          <p><Native value={h.pnl} currency={h.currency} sign /></p>
+                          <p className="mt-0.5 text-xs">{h.isFree ? 'Free' : pctOf(h)}</p>
+                        </div>
+                      </button>
+                      {editing && (
+                        <div className="w-20 shrink-0 flex justify-end">
+                          <button onClick={() => startEdit(h)} aria-label={`Edit ${h.name || h.ticker}`} className="p-2.5 text-slate-400 hover:text-white"><Pencil size={15} /></button>
+                          <button onClick={() => handleDelete(h)} aria-label={`Delete ${h.name || h.ticker}`} className="p-2.5 -mr-2.5 text-slate-400 hover:text-loss"><Trash2 size={15} /></button>
+                        </div>
+                      )}
+                    </div>
+                  )
+                })}
+              </div>
+            </div>
+          ))}
+        </div>
+      ))}
     </div>
   )
 }

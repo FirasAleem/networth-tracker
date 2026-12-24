@@ -1,5 +1,8 @@
 import { Fragment } from 'react'
 import { Plus, Check, Trash2 } from 'lucide-react'
+import RiyalSymbol from './RiyalSymbol'
+import Sar from './Sar'
+import { fmtMoney } from '../lib/format'
 
 // Parts of a subtitle joined with " · ", skipping empty ones. Null when nothing is left.
 export function dots(parts) {
@@ -75,5 +78,57 @@ export function Toggle({ label, checked, onChange }) {
       <input type="checkbox" role="switch" checked={checked} onChange={e => onChange(e.target.checked)} className="peer sr-only" />
       <span aria-hidden className="relative w-9 h-[22px] shrink-0 rounded-full bg-dark-500 transition-colors peer-checked:bg-accent peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent-light after:absolute after:top-[3px] after:left-[3px] after:size-4 after:rounded-full after:bg-white after:transition-transform peer-checked:after:translate-x-[14px]" />
     </label>
+  )
+}
+
+// The heading of every card. `color` adds the dot that ties the card to its tile on the dashboard.
+export function SectionTitle({ children, color }) {
+  return (
+    <h3 className="flex items-center gap-2 text-sm font-medium text-slate-300 uppercase tracking-wider">
+      {color && <span className="size-2 shrink-0 rounded-full" style={{ background: color }} aria-hidden />}
+      {children}
+    </h3>
+  )
+}
+
+// Pick one of a few views. `options` is [[value, label], …]. `fill` shares a phone's width out between many.
+export function Segmented({ label, options, value, onChange, fill = false }) {
+  return (
+    <div role="group" aria-label={label} className={`flex max-w-full p-1 rounded-xl glass overflow-x-auto scrollbar-none ${fill ? 'w-full sm:w-fit sm:gap-1' : 'w-fit gap-1'}`}>
+      {options.map(([v, text]) => (
+        <button key={v} type="button" onClick={() => onChange(v)} aria-pressed={value === v}
+          className={`h-8 rounded-lg ${fill ? 'flex-1 sm:flex-none px-0 sm:px-3' : 'px-3.5'} text-[13px] font-medium whitespace-nowrap transition-colors ${value === v ? 'bg-dark-500 text-white' : 'text-slate-400 hover:text-white'}`}>
+          {text}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+// The top of a page: one big figure and up to three smaller ones ({ label, value, sub, tone, title };
+// a `value` that isn't a number is shown as it is). `heading` goes above the figure, children below.
+export function Hero({ heading, label, value, stats = [], tint = '', children }) {
+  return (
+    <div className={`glass ${tint} rounded-2xl p-5 sm:p-6`}>
+      {heading}
+      {label && <p className="text-xs font-semibold text-slate-400 uppercase tracking-widest">{label}</p>}
+      <div className="mt-2 flex items-center gap-3 text-[clamp(1.75rem,9vw,2.25rem)] sm:text-5xl font-bold tracking-tight text-white tabular-nums">
+        {value < 0 && '−'}<RiyalSymbol size={28} className="text-slate-500" />{fmtMoney(Math.abs(value))}
+      </div>
+      {stats.length > 0 && (
+        <dl className="mt-6 grid sm:grid-cols-3 sm:gap-4 divide-y divide-white/[0.08] sm:divide-y-0 border-t border-white/[0.08] sm:border-0">
+          {stats.map(s => (
+            <div key={s.label} title={s.title} className="flex sm:block items-baseline justify-between gap-3 py-3 sm:py-0">
+              <dt className="text-[13px] text-slate-400">{s.label}</dt>
+              <dd className="sm:mt-1 text-right sm:text-left">
+                <span className={`text-base sm:text-lg font-semibold ${s.tone || 'text-white'}`}>{typeof s.value === 'number' ? <Sar value={s.value} size={13} sign={s.sign} /> : s.value}</span>
+                {s.sub && <span className="block mt-0.5 text-[13px] text-slate-400">{s.sub}</span>}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      {children}
+    </div>
   )
 }

@@ -2,10 +2,11 @@ import { useState, useEffect, useMemo } from 'react'
 import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts'
 import { TrendingUp, TrendingDown } from 'lucide-react'
 import RiyalSymbol from './RiyalSymbol'
-import { fmtMoney } from '../lib/format'
+import { SectionTitle } from './ui'
+import { fmtMoney, fmtShort } from '../lib/format'
 import { RANGES, cutoffFor, fmtDate } from '../lib/dates'
 
-export default function HistoryChart({ account = 'all', title = 'Balance History', height = 220, fill = false, source = 'transactions' }) {
+export default function HistoryChart({ account = 'all', title = 'Balance History', height = 220, fill = false, bare = false, source = 'transactions' }) {
   const [data, setData] = useState([])
   const [range, setRange] = useState('Max')
 
@@ -45,12 +46,14 @@ export default function HistoryChart({ account = 'all', title = 'Balance History
   }, [data, range])
 
   const isUp = change >= 0
+  // Up to about four months the axis names days; months would repeat.
+  const shortSpan = series.length > 1 && new Date(series.at(-1).date) - new Date(series[0].date) < 125 * 86_400_000
 
   const CustomTooltip = ({ active, payload, label }) => {
     if (!active || !payload?.length) return null
     return (
       <div className="glass rounded-lg px-3 py-2 text-sm">
-        <p className="text-slate-400">{label}</p>
+        <p className="text-slate-400">{fmtDate(label)}</p>
         <p className="text-white font-medium inline-flex items-center gap-1">
           <RiyalSymbol size={12} className="opacity-70" /> {fmtMoney(payload[0].value)}
         </p>
@@ -59,11 +62,11 @@ export default function HistoryChart({ account = 'all', title = 'Balance History
   }
 
   return (
-    <div className={`glass kpi-indigo rounded-2xl p-6 flex flex-col ${fill ? 'h-full' : ''}`}>
+    <div className={`flex flex-col ${bare ? '' : 'glass kpi-indigo rounded-2xl p-6'} ${fill ? 'h-full' : ''}`}>
       {/* Header: title + change for the selected range */}
       <div className="flex items-start justify-between gap-4 mb-3 flex-wrap">
         <div>
-          <h3 className="text-sm font-medium text-slate-400 uppercase tracking-wider">{title}</h3>
+          {!bare && <SectionTitle color="#5E5CE6">{title}</SectionTitle>}
           {hasData && series.length > 1 && (
             <div className={`mt-1 flex items-center gap-1.5 text-sm ${isUp ? 'text-gain' : 'text-loss'}`}>
               {isUp ? <TrendingUp size={15} /> : <TrendingDown size={15} />}
@@ -78,7 +81,6 @@ export default function HistoryChart({ account = 'all', title = 'Balance History
         </div>
       </div>
 
-      {/* Range selector */}
       {/* One line at every width: a segmented control that shares the width out on phones. */}
       <div role="group" aria-label="Range" className="flex gap-0.5 p-0.5 mb-4 rounded-lg bg-dark-700/70 sm:w-fit">
         {RANGES.map(r => (
@@ -120,17 +122,14 @@ export default function HistoryChart({ account = 'all', title = 'Balance History
                 axisLine={false}
                 tickLine={false}
                 tick={{ fontSize: 11, fill: '#9898a6' }}
-                minTickGap={40}
-                tickFormatter={d => {
-                  const dt = new Date(d)
-                  return dt.toLocaleDateString('en-SA', { month: 'short', year: '2-digit' })
-                }}
+                minTickGap={64}
+                tickFormatter={d => new Date(d).toLocaleDateString('en-GB', shortSpan ? { day: 'numeric', month: 'short' } : { month: 'short', year: 'numeric' })}
               />
               <YAxis
                 axisLine={false}
                 tickLine={false}
                 tick={{ fontSize: 11, fill: '#9898a6' }}
-                tickFormatter={v => `${(v / 1000).toFixed(0)}k`}
+                tickFormatter={fmtShort}
                 width={45}
               />
               <Tooltip content={<CustomTooltip />} />

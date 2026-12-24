@@ -1,9 +1,9 @@
 import { useState, useEffect, useMemo, useCallback } from 'react'
-import { ArrowLeft, ChevronDown, ChevronRight, Download, Search, RotateCcw, Link2, Plane, Check, X, AlertCircle } from 'lucide-react'
+import { ArrowLeft, ChevronDown, ChevronRight, Search, RotateCcw, Link2, Plane, Check, X, AlertCircle } from 'lucide-react'
 import RiyalSymbol from './RiyalSymbol'
 import Sar from './Sar'
 import Section from './Section'
-import { dots } from './ui'
+import { Hero, SectionTitle, dots } from './ui'
 import { fmtMoney, fmtCur, downloadCsv } from '../lib/format'
 import { fmtDate } from '../lib/dates'
 import { send } from '../lib/api'
@@ -28,7 +28,7 @@ const range = t => {
   if (!t.start_date) return ''
   const sameYear = t.start_date.slice(0, 4) === (t.end_date || t.start_date).slice(0, 4)
   return t.end_date && t.end_date !== t.start_date
-    ? `${fmtDate(t.start_date, !sameYear)} - ${fmtDate(t.end_date)}`
+    ? `${fmtDate(t.start_date, !sameYear)} to ${fmtDate(t.end_date)}`
     : fmtDate(t.start_date)
 }
 
@@ -74,7 +74,7 @@ function CountCheckbox({ checked, onChange, label }) {
         aria-hidden="true"
         className={`flex items-center justify-center w-5 h-5 rounded-md border transition-colors peer-focus-visible:outline-2 peer-focus-visible:outline-accent-light peer-focus-visible:outline-offset-2 ${
           checked
-            ? 'bg-indigo-600 border-indigo-500 text-white'
+            ? 'bg-accent border-accent text-white'
             : 'bg-dark-800 border-slate-500 hover:border-slate-300 text-transparent'
         }`}
       >
@@ -174,32 +174,15 @@ export default function Trips({ onUpdate, tripId: openId, onOpenTrip: setOpenId 
         { name: `${spendCats.length - 6} more`, amount: spendCats.slice(6).reduce((s, c) => s + c.amount, 0), isRollup: true }
       ]
 
-  const stats = [
-    ['Funded by you', sumOf('funded'), 'text-white'],
-    ['Still owed', sumOf('owed'), sumOf('owed') > 0 ? 'text-loss' : 'text-white'],
-    ['Paid for friends', sumOf('paidIn'), 'text-white']
-  ]
-
   return (
     <div className="space-y-5 sm:space-y-6">
       <ErrorBanner message={error} onDismiss={() => setError(null)} />
 
-      <div className="glass rounded-2xl p-6 sm:p-8">
-        <p className="text-xs sm:text-sm text-slate-400 uppercase tracking-widest">Travel · personal cost</p>
-        <div className="mt-2 flex items-center gap-3">
-          <RiyalSymbol size={30} className="text-slate-500" />
-          <span className="text-4xl sm:text-5xl font-bold tracking-tight text-white tabular-nums">{fmtMoney(total)}</span>
-        </div>
-
-        <dl className="mt-6 grid sm:grid-cols-3 sm:gap-4 divide-y divide-dark-600 sm:divide-y-0 border-t border-dark-600 sm:border-0">
-          {stats.map(([label, value, tone]) => (
-            <div key={label} className="flex sm:block items-baseline justify-between gap-3 py-3 sm:py-0">
-              <dt className="text-[13px] sm:text-xs sm:uppercase sm:tracking-wider text-slate-400">{label}</dt>
-              <dd className={`sm:mt-1 text-base sm:text-lg font-semibold ${tone}`}><Sar value={value} size={13} /></dd>
-            </div>
-          ))}
-        </dl>
-
+      <Hero label="Your Cost of Travel" value={total} stats={[
+        { label: 'Paid by You', value: sumOf('funded') },
+        { label: 'Still Owed', value: sumOf('owed'), tone: sumOf('owed') > 0 ? 'text-loss' : 'text-white' },
+        { label: 'Paid for Friends', value: sumOf('paidIn') }
+      ]}>
         <div className="mt-5"><CategoryBar categories={spendCats} height="h-2.5" /></div>
         <div className="mt-3.5 flex flex-wrap gap-x-5 gap-y-2">
           {legendCats.map(c => (
@@ -210,7 +193,7 @@ export default function Trips({ onUpdate, tripId: openId, onOpenTrip: setOpenId 
             </span>
           ))}
         </div>
-      </div>
+      </Hero>
 
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 sm:gap-5">
         {data.trips.map(t => (
@@ -236,11 +219,11 @@ export default function Trips({ onUpdate, tripId: openId, onOpenTrip: setOpenId 
 
             <dl className="mt-4 pt-3.5 border-t border-dark-600 grid grid-cols-2 gap-4 w-full">
               <div>
-                <dt className="text-xs text-slate-400">Funded</dt>
+                <dt className="text-xs text-slate-400">Paid by You</dt>
                 <dd className="mt-0.5 text-sm font-medium text-slate-100"><Sar value={t.funded} size={10} /></dd>
               </div>
               <div>
-                <dt className="text-xs text-slate-400">Still owed</dt>
+                <dt className="text-xs text-slate-400">Still Owed</dt>
                 <dd className={`mt-0.5 text-sm font-medium ${t.owed > 0 ? 'text-loss' : 'text-slate-400'}`}>
                   {t.owed > 0 ? <Sar value={t.owed} size={10} /> : 'Settled'}
                 </dd>
@@ -310,66 +293,32 @@ function TripDetail({ trip, data, categories, error, clearError, onBack, update,
     URL.revokeObjectURL(a.href)
   }
 
-  const heroStats = [
-    ['Funded by you', trip.funded, 'text-white'],
-    ['Still owed', trip.owed, trip.owed > 0 ? 'text-loss' : 'text-slate-300'],
-    trip.share > 0
-      ? ['Group share', trip.share, 'text-white']
-      : ['Itemised', trip.named, 'text-white']
-  ]
   const hasReconciliation = trip.paidIn > 0 || Math.abs(trip.unallocated) >= 0.005 || Boolean(trip.date_note)
 
   return (
     <div className="space-y-5 sm:space-y-6">
       <ErrorBanner message={error} onDismiss={clearError} />
 
-      <div className="flex flex-wrap items-center gap-2">
-        <button
-          type="button"
-          onClick={onBack}
-          className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[38px] px-3.5 glass glass-hover rounded-xl text-sm text-slate-200 hover:text-white transition-colors"
-        >
-          <ArrowLeft size={16} aria-hidden="true" /> All trips
-        </button>
-        <div className="ml-auto flex gap-2">
-          <button
-            type="button"
-            onClick={exportCsv}
-            className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[38px] px-3.5 glass glass-hover rounded-xl text-[13px] text-slate-200 hover:text-white transition-colors"
-          >
-            <Download size={14} aria-hidden="true" /> CSV
-          </button>
-          <button
-            type="button"
-            onClick={exportJson}
-            className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[38px] px-3.5 glass glass-hover rounded-xl text-[13px] text-slate-200 hover:text-white transition-colors"
-          >
-            <Download size={14} aria-hidden="true" /> JSON
-          </button>
-        </div>
-      </div>
+      <button
+        type="button"
+        onClick={onBack}
+        className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[38px] px-3.5 glass glass-hover rounded-xl text-sm text-slate-200 hover:text-white transition-colors"
+      >
+        <ArrowLeft size={16} aria-hidden="true" /> All trips
+      </button>
 
-      {/* Hero: calm total + 3 primary figures + collapsible reconciliation details */}
-      <div className="glass rounded-2xl p-6 sm:p-8">
-        <h2 className="text-2xl sm:text-3xl font-bold text-white">{trip.name}</h2>
-        <p className="mt-1 text-[13px] sm:text-sm text-slate-400">{dots([range(trip), trip.places])}</p>
-
-        <div className="mt-5 flex items-center gap-3">
-          <RiyalSymbol size={28} className="text-slate-500" />
-          <span className="text-4xl sm:text-5xl font-bold tracking-tight text-white tabular-nums">{fmtMoney(trip.total)}</span>
-        </div>
-
-        <dl className="mt-6 grid sm:grid-cols-3 sm:gap-4 divide-y divide-dark-600 sm:divide-y-0 border-t border-dark-600 sm:border-0">
-          {heroStats.map(([label, value, tone]) => (
-            <div key={label} className="flex sm:block items-baseline justify-between gap-3 py-3 sm:py-0">
-              <dt className="text-[13px] sm:text-xs sm:uppercase sm:tracking-wider text-slate-400">{label}</dt>
-              <dd className={`sm:mt-1 text-base sm:text-lg font-semibold ${tone}`}>
-                {label === 'Still owed' && value === 0 ? 'Settled' : <Sar value={value} size={13} />}
-              </dd>
-            </div>
-          ))}
-        </dl>
-
+      <Hero
+        value={trip.total}
+        heading={<div className="mb-4">
+          <h2 className="text-2xl sm:text-3xl font-bold text-white">{trip.name}</h2>
+          <p className="mt-1 text-[13px] sm:text-sm text-slate-400">{dots([range(trip), trip.places])}</p>
+        </div>}
+        stats={[
+          { label: 'Paid by You', value: trip.funded },
+          { label: 'Still Owed', value: trip.owed > 0 ? trip.owed : 'Settled', tone: trip.owed > 0 ? 'text-loss' : 'text-slate-300' },
+          trip.share > 0 ? { label: 'Share of Group Costs', value: trip.share } : { label: 'Itemised', value: trip.named }
+        ]}
+      >
         {hasReconciliation && (
           <details className="mt-5 pt-4 border-t border-dark-600 group">
             <summary className="list-none cursor-pointer inline-flex items-center gap-1.5 text-[13px] text-slate-400 hover:text-slate-200 py-1 select-none">
@@ -379,7 +328,7 @@ function TripDetail({ trip, data, categories, error, clearError, onBack, update,
             <div className="mt-3 space-y-3">
               <dl className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-[13px]">
                 <div className="rounded-xl bg-dark-700/70 px-3 py-2.5">
-                  <dt className="text-slate-400">Funded + owed</dt>
+                  <dt className="text-slate-400">Paid and still owed</dt>
                   <dd className="mt-0.5 font-medium text-white"><Sar value={trip.total} size={10} /></dd>
                 </div>
                 <div className="rounded-xl bg-dark-700/70 px-3 py-2.5">
@@ -387,7 +336,7 @@ function TripDetail({ trip, data, categories, error, clearError, onBack, update,
                   <dd className="mt-0.5 font-medium text-slate-100"><Sar value={trip.paidIn} size={10} /></dd>
                 </div>
                 <div className="rounded-xl bg-dark-700/70 px-3 py-2.5">
-                  <dt className="text-slate-400">Standalone itemised</dt>
+                  <dt className="text-slate-400">Itemised on its own</dt>
                   <dd className="mt-0.5 font-medium text-slate-100"><Sar value={trip.named} size={10} /></dd>
                 </div>
                 <div className="rounded-xl bg-dark-700/70 px-3 py-2.5">
@@ -402,7 +351,7 @@ function TripDetail({ trip, data, categories, error, clearError, onBack, update,
             </div>
           </details>
         )}
-      </div>
+      </Hero>
 
       {/* Legs */}
       {trip.legs.length > 0 && (
@@ -417,12 +366,12 @@ function TripDetail({ trip, data, categories, error, clearError, onBack, update,
                 aria-pressed={active}
                 className={`min-h-[44px] px-3.5 py-2 rounded-xl text-left text-sm transition-colors ${
                   active
-                    ? 'bg-indigo-600 text-white'
-                    : 'glass glass-hover text-slate-200 hover:text-white'
+                    ? 'bg-dark-500 border border-white/20 text-white'
+                    : 'glass glass-hover text-slate-300 hover:text-white'
                 }`}
               >
                 <span className="block font-medium leading-tight">{l.name}</span>
-                <span className={`block mt-0.5 text-xs ${active ? 'text-indigo-100' : 'text-slate-400'}`}>
+                <span className={`block mt-0.5 text-xs ${active ? 'text-slate-200' : 'text-slate-400'}`}>
                   {l.id === 'all' ? 'All costs' : <Sar value={l.total} size={9} />}
                 </span>
               </button>
@@ -435,7 +384,7 @@ function TripDetail({ trip, data, categories, error, clearError, onBack, update,
         {/* Categories */}
         <div className="xl:col-span-3 glass rounded-2xl p-5 sm:p-6">
           <div className="flex items-baseline justify-between gap-2 mb-3">
-            <h3 className="text-sm font-medium text-slate-300 uppercase tracking-wider">Spending by category</h3>
+            <SectionTitle>Spending by Category</SectionTitle>
             {leg !== 'all' && <span className="text-[13px] text-slate-400">{view.name}</span>}
           </div>
 
@@ -460,9 +409,9 @@ function TripDetail({ trip, data, categories, error, clearError, onBack, update,
                         : <span className="w-[15px] shrink-0" />}
                       <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: color(c.name) }} aria-hidden="true" />
                       <span className="text-[15px] text-slate-100 truncate">{c.name}</span>
-                      {rows.length > 0 && <span className="text-[13px] text-slate-400">{rows.length}</span>}
-                      <span className="ml-auto text-[15px] font-medium text-white tabular-nums"><Sar value={c.amount} size={11} /></span>
-                      <span className="w-10 text-right text-[13px] text-slate-400 tabular-nums">{pctText(pct)}</span>
+                      {rows.length > 0 && <span className="hidden sm:inline text-[13px] text-slate-400">{rows.length}</span>}
+                      <span className="ml-auto shrink-0 text-[15px] font-medium text-white tabular-nums"><Sar value={c.amount} size={11} /></span>
+                      <span className="w-9 shrink-0 text-right text-[13px] text-slate-400 tabular-nums">{pctText(pct)}</span>
                     </div>
                     <div className="mt-2 ml-[34px] h-1.5 rounded-full bg-dark-600/80 overflow-hidden" aria-hidden="true">
                       <div className="h-full rounded-full" style={{ width: `${Math.max(1, Math.min(100, pct))}%`, backgroundColor: color(c.name) }} />
@@ -482,7 +431,7 @@ function TripDetail({ trip, data, categories, error, clearError, onBack, update,
 
           {adjustmentCats.length > 0 && (
             <div className="mt-4 pt-4 border-t border-dark-600">
-              <p className="text-xs font-medium text-slate-400 uppercase tracking-wider mb-1.5">Adjustments & reconciliation</p>
+              <p className="text-[13px] text-slate-400 mb-1">Everything else</p>
               <div className="divide-y divide-dark-600/50">
                 {adjustmentCats.map(c => {
                   const rows = c.items.map(id => byId[id]).filter(Boolean)
@@ -537,7 +486,7 @@ function TripDetail({ trip, data, categories, error, clearError, onBack, update,
           {groups.length > 0 && (
             <Section
               id="trip_groups"
-              title="Shared groups"
+              title="Shared Groups"
               summary={view.owed > 0 ? <Sar value={view.owed} size={11} /> : null}
               defaultOpen
             >
@@ -546,8 +495,8 @@ function TripDetail({ trip, data, categories, error, clearError, onBack, update,
                   <div key={g.id} className="py-3">
                     <div className="flex items-baseline justify-between gap-2">
                       <span className="text-[15px] text-slate-100">{g.name}</span>
-                      <span className={`text-[15px] font-medium tabular-nums shrink-0 ${g.net_due > 0 ? 'text-loss' : 'text-gain'}`}>
-                        {g.net_due > 0 ? 'owe ' : 'owed '}{fmtCur(Math.abs(g.net_due), g.currency)}
+                      <span className={`text-[15px] font-medium tabular-nums shrink-0 ${g.net_due > 0.004 ? 'text-loss' : g.net_due < -0.004 ? 'text-gain' : 'text-slate-400'}`}>
+                        {Math.abs(g.net_due) <= 0.004 ? 'Settled' : <>{g.net_due > 0 ? 'You owe ' : 'Owed to you '}{fmtCur(Math.abs(g.net_due), g.currency)}</>}
                       </span>
                     </div>
                     <p className="mt-0.5 text-[13px] text-slate-400">
@@ -579,7 +528,7 @@ function TripDetail({ trip, data, categories, error, clearError, onBack, update,
                     <div key={f.id} className="py-1">
                       <ItemRow it={f} fx={fx} categories={categories} byId={byId} legName={trip.legs.length ? legName : null} update={update} reset={reset} />
                       {linkedTransfers.length > 0 && (
-                        <div className="ml-8 pb-2 space-y-1">
+                        <div className="ml-3 pb-2 space-y-1">
                           {linkedTransfers.map(t => (
                             <div key={t.id} className="flex items-center gap-2 text-xs text-slate-400">
                               <Link2 size={12} className="shrink-0 text-slate-500" aria-hidden="true" />
@@ -598,10 +547,10 @@ function TripDetail({ trip, data, categories, error, clearError, onBack, update,
         </div>
       </div>
 
-      {/* Card transactions: folded by default; matches shot.cjs button text */}
+      {/* Card transactions: folded by default; scripts/shot.cjs finds it by its title */}
       <Section
         id="trip_cards"
-        title="Card transactions"
+        title="Card Transactions"
         summary={
           <span className="text-[13px] font-normal text-slate-400">
             {countedCards} of {cards.length} counted
@@ -653,7 +602,7 @@ function TripDetail({ trip, data, categories, error, clearError, onBack, update,
                 onClick={() => setCardFilter(k)}
                 aria-pressed={cardFilter === k}
                 className={`min-h-[36px] sm:min-h-[30px] px-3 rounded-lg text-[13px] font-medium transition-colors ${
-                  cardFilter === k ? 'bg-indigo-600 text-white' : 'text-slate-300 hover:text-white'
+                  cardFilter === k ? 'bg-dark-500 text-white' : 'text-slate-300 hover:text-white'
                 }`}
               >
                 {l}
@@ -662,7 +611,7 @@ function TripDetail({ trip, data, categories, error, clearError, onBack, update,
           </div>
         </div>
 
-        <div className="divide-y divide-dark-600/60 max-h-[36rem] overflow-y-auto scrollbar-thin pr-1">
+        <div className="divide-y divide-dark-600/60 max-h-[36rem] overflow-y-auto scrollbar-thin -mx-2 px-2">
           {shownCards.length === 0 && (
             <p className="text-sm text-slate-400 py-6 text-center">No card transactions match your filters.</p>
           )}
@@ -671,6 +620,10 @@ function TripDetail({ trip, data, categories, error, clearError, onBack, update,
           ))}
         </div>
       </Section>
+
+      <p className="px-1 text-[13px] text-slate-400">
+        Download this trip as <button type="button" onClick={exportCsv} className="py-1 text-accent-light hover:text-white">CSV</button> or <button type="button" onClick={exportJson} className="py-1 text-accent-light hover:text-white">JSON</button>
+      </p>
     </div>
   )
 }
@@ -700,7 +653,7 @@ function ItemRow({ it, fx, byId, legName, categories, update, reset }) {
 
   return (
     <div className="py-0.5">
-      <div className="flex items-center gap-1.5 py-2.5 px-1 rounded-xl hover:bg-white/[0.03] transition-colors">
+      <div className="flex items-center gap-1.5 py-2.5 -mx-2 px-2 rounded-xl hover:bg-white/[0.03] transition-colors">
 
         <button
           type="button"
@@ -786,7 +739,7 @@ function ItemRow({ it, fx, byId, legName, categories, update, reset }) {
             </div>
             {it.kind === 'card' && (
               <div>
-                <label htmlFor={shareId} className="block text-xs text-slate-300 mb-1">Your share (SAR)</label>
+                <label htmlFor={shareId} className="block text-xs text-slate-300 mb-1">Your share, in <RiyalSymbol size={9} className="inline" /></label>
                 <input
                   id={shareId}
                   type="number"

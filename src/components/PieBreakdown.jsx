@@ -1,6 +1,7 @@
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip } from 'recharts'
 import RiyalSymbol from './RiyalSymbol'
-import { fmtMoney } from '../lib/format'
+import { SectionTitle } from './ui'
+import { fmtMoney, fmtShort } from '../lib/format'
 
 const PALETTES = {
   physical: ['#FFD60A', '#FF9F0A'],
@@ -70,8 +71,8 @@ export default function PieBreakdown({ summary }) {
 
   return (
     <div className="glass kpi-purple rounded-2xl p-6 h-full flex flex-col">
-      <h3 className="text-xs font-semibold text-[#D896FF] uppercase tracking-wider mb-3">Allocation</h3>
-      <div className="relative h-[220px]">
+      <SectionTitle color="#BF5AF2">Allocation</SectionTitle>
+      <div className="relative h-[220px] mt-3">
         <ResponsiveContainer width="100%" height="100%">
           <PieChart>
             <Pie
@@ -94,39 +95,20 @@ export default function PieBreakdown({ summary }) {
           </PieChart>
         </ResponsiveContainer>
         <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
-          <span className="text-[10px] uppercase tracking-wider text-slate-400">Gross</span>
-          <span className="text-sm font-bold text-white tabular-nums">{Math.round(totalAssets / 1000)}k</span>
+          <span className="text-[11px] text-slate-400">Gross</span>
+          <span className="text-sm font-bold text-white tabular-nums">{fmtShort(totalAssets)}</span>
         </div>
       </div>
 
-      <div className="space-y-2.5 mt-4">
-        {data.map(d => {
-          const share = (d.value / totalAssets) * 100
-          return (
-            <div key={d.name}>
-              <div className="flex items-center justify-between text-sm">
-                <div className="flex items-center gap-2 min-w-0">
-                  <div className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: d.color }} />
-                  <span className="text-slate-200 truncate">{d.name}</span>
-                </div>
-                <span className="text-slate-300 font-medium tabular-nums ml-2">{share.toFixed(1)}%</span>
-              </div>
-              <div className="mt-1 h-1 rounded-full bg-[#1c1c20] overflow-hidden">
-                <div className="h-full rounded-full" style={{ width: `${Math.max(2, share)}%`, backgroundColor: d.color }} />
-              </div>
-            </div>
-          )
-        })}
+      <div className="mt-4 space-y-2.5">
+        {data.map(d => (
+          <div key={d.name} className="flex items-center gap-2 text-sm">
+            <span className="size-2.5 rounded-full shrink-0" style={{ backgroundColor: d.color }} aria-hidden />
+            <span className="min-w-0 truncate text-slate-200">{d.name}</span>
+            <span className="ml-auto pl-2 text-slate-300 font-medium tabular-nums">{pct(d.value)}%</span>
+          </div>
+        ))}
       </div>
-
-      {summary.debts.total > 0 && (
-        <div className="flex items-center justify-between mt-auto pt-4 border-t border-white/[0.08] text-sm text-[#FF6961]">
-          <span>Owed to friends</span>
-          <span className="inline-flex items-center gap-1 font-medium tabular-nums">
-            −<RiyalSymbol size={11} />{fmtMoney(summary.debts.total)}
-          </span>
-        </div>
-      )}
     </div>
   )
 }

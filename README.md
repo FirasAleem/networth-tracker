@@ -171,9 +171,10 @@ Where you are (tab, Ledger or Trips, the open trip, an open holding) is kept in 
 back and forward work, a refresh stays put, and any view can be bookmarked.
 
 - **Dashboard**: the headline is **net worth**: bank + physical cash + savings/deposits
-  + investments, with no debts subtracted. Beside it: **after pending** (once the
-  confirmed pending items go through), **after debts** (after pending, minus
-  money owed to people). The Debts page adds **after everything** (after debts, minus
+  + investments, with no debts subtracted. Under it: **With Pending** (once the
+  confirmed pending items go through), **True Net** (after pending, minus
+  money owed to people) and the way to **Future**. The Debts page adds what is left after
+  paying **everything owed** (after debts, minus
   everything used on your cards, plans and pending authorisations included, plus refunds
   due back onto them). Cards for bank / physical cash / savings & deposits /
   investments / owed; an allocation pie; a
@@ -188,17 +189,22 @@ back and forward work, a refresh stays put, and any view can be bookmarked.
   skipped when a live price is unavailable rather than recording a value at
   cost, so a day can have no snapshot. The CSV balance history lives on the
   **Transactions** tab.
-- **Copy to Notes** (top-right) — copies a plain-text snapshot in the original
+- **The ··· menu** (top right) holds everything that isn't reading: **Edit by hand**, the AI handoff,
+  Export everything, Copy to Notes and demo mode. The site opens for reading, with no add, edit or
+  delete controls on the pages; Edit by hand shows them all until you press Done or reload.
+  Trips and Transactions have their own downloads at the foot of the page.
+- **Copy to Notes** (in the ··· menu): copies a plain-text snapshot in the original
   notes format (`x=… y=… 100x+y+z+3.75(s+a) = total`), regenerated from live
   data. The eye icon
   previews exactly what will be copied. Works over plain http on a LAN (falls
   back to `execCommand` when the Clipboard API is unavailable).
-- **Holdings** — add/edit/delete positions. Live price, market value, and P&L
+- **Holdings**: the total, what it cost and the profit, then every position by account (add, edit and
+  delete them with Edit by hand on). Live price, market value, and P&L
   update every 60s. Pick currency (USD auto-converts to SAR). An account holding
   both Tadawul and US stocks splits into Saudi market / US market sections (the US one totalled
   in dollars with riyals in brackets). Free shares (cost 0)
   show **Free** where the return would be.
-- **Cash & Bank**: the pencil edits a balance and any amount in it **held for others**,
+- **Cash & Bank**: with Edit by hand on, the pencil edits a balance and any amount in it **held for others**,
   which stays out of your totals (savings accounts have the same field).
 - **Savings & Deposits** — accounts that earn a profit. Type it in: usually a
   yearly rate (% p.a.) paid monthly or daily, sometimes a fixed expected amount per
@@ -244,7 +250,7 @@ back and forward work, a refresh stays put, and any view can be bookmarked.
   ex-dates (from Yahoo) at the latest rate per share, paid 10 days after the
   ex-date; once a dividend goes ex it shows as confirmed. A holding's **extra
   dividend shares** counts dividends you receive on shares you don't own.
-- **Demo mode** (flask button) — sets a cookie so every API call is answered from an
+- **Demo mode** (in the ··· menu): sets a cookie so every API call is answered from an
   in-memory sample database (`server/demo-data.js`): no real figure leaves the
   server, edits are thrown away (the sample resets daily and on restart), and uploads are refused.
 - **Installments** (on the Debts tab) — a credit-card purchase, by default a **balloon** plan like
@@ -265,7 +271,7 @@ back and forward work, a refresh stays put, and any view can be bookmarked.
   `DD.MM.YYYY` (1- or 2-digit day and month; if the second number is above 12 it's
   read as month/day). A trailing time is ignored.
 
-### Updating from an AI (the **AI** button, top-right)
+### Updating from an AI (**AI handoff** in the ··· menu, top right)
 
 The occasional catch-up: instead of typing balances and transactions in, give an AI
 the lot (statements, SMS alerts, screenshots, exports) and let it work out the changes.

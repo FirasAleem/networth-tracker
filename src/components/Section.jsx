@@ -20,8 +20,9 @@ export default function Section({ id, title, summary, defaultOpen = true, childr
     <div className="glass rounded-2xl">
       <div className="flex items-center px-5 sm:px-6 py-4">
         <button onClick={toggle} aria-expanded={open} className="flex-1 min-w-0 flex items-center gap-2.5 text-left">
-          <ChevronDown size={16} className={`shrink-0 text-slate-500 transition-transform ${open ? '' : '-rotate-90'}`} />
           <h3 className="text-sm font-medium text-slate-300 uppercase tracking-wider truncate">{title}</h3>
+          {/* After the title, so the title lines up with what is under it. */}
+          <ChevronDown size={16} className={`-ml-1 shrink-0 text-slate-500 transition-transform ${open ? '' : '-rotate-90'}`} />
           {summary != null && <span className="ml-auto pl-2 text-sm font-semibold text-white whitespace-nowrap">{summary}</span>}
         </button>
       </div>

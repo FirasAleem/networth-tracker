@@ -1,5 +1,6 @@
-import { ChevronRight, CalendarClock } from 'lucide-react'
+import { ChevronRight } from 'lucide-react'
 import Sar from './Sar'
+import { SectionTitle } from './ui'
 import { fmtDate } from '../lib/dates'
 
 // Dashboard teaser for Debts: the confirmed money still to move, soonest first.
@@ -9,13 +10,13 @@ export function PendingCard({ summary, onOpen }) {
   return (
     <div className="glass kpi-orange rounded-2xl p-6 h-full">
       <div className="flex items-center justify-between mb-3">
-        <h3 className="text-sm font-medium text-[#FF9F0A] uppercase tracking-wider inline-flex items-center gap-2"><CalendarClock size={15} className="text-[#FF9F0A]" /> Pending</h3>
-        <button onClick={onOpen} className="text-xs text-accent-light hover:text-white inline-flex items-center gap-0.5">Debts & forecast <ChevronRight size={14} /></button>
+        <SectionTitle color="#FF9F0A">Pending</SectionTitle>
+        <button onClick={onOpen} className="text-[13px] text-accent-light hover:text-white inline-flex items-center gap-0.5">Debts and forecast <ChevronRight size={14} /></button>
       </div>
       <p className="text-2xl font-semibold text-white"><Sar value={summary.pendingNet} size={16} sign /></p>
-      <div className="mt-4 grid grid-cols-1 lg:grid-cols-2 gap-x-8">
+      <div className={`mt-3 grid grid-cols-1 gap-x-10 ${open.length > 1 ? 'lg:grid-cols-2' : ''}`}>
         {open.slice(0, 8).map(p => (
-          <div key={p.id} className="flex items-center justify-between gap-3 py-1.5 text-sm border-b border-dark-600">
+          <div key={p.id} className="flex items-center justify-between gap-3 py-2 text-sm border-t border-white/[0.07]">
             <span className="text-slate-300 truncate inline-flex items-center gap-1.5">
               <span className="truncate">{p.label}</span>
               {summary.dadClearingSync?.synced && summary.dadClearingSync.pendingItemId === p.id && (

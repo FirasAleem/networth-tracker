@@ -146,7 +146,7 @@ export function buildFutureProjection({
       invTracker += gain
       synthetic.push({
         date: d,
-        label: `Investments growth (${investAnnualPct > 0 ? '+' : ''}${investAnnualPct}%/yr)`,
+        label: `Investment growth (${String(investAnnualPct).replace('-', '−')}% a year)`,
         kind: 'growth',
         status: 'modeled',
         cash: 0,
@@ -331,7 +331,7 @@ export function buildFutureProjection({
       earningBaseSar: hasHeld ? modeledBase : (ov.balance != null ? modeledBase : null),
       defaultEarningBaseSar: balSar,
       ratePct: ov.rate != null ? Number(ov.rate) : (a.profit_rate != null ? Number(a.profit_rate) : null),
-      rateLabel: (ov.rate != null ? `${ov.rate}% p.a.` : (a.profit_rate != null ? `${a.profit_rate}% p.a.` : (a.maturity_date ? `Matures ${a.maturity_date}` : 'Fixed')))
+      rateLabel: (ov.rate != null ? `${ov.rate}% a year` : (a.profit_rate != null ? `${a.profit_rate}% a year` : (a.maturity_date ? `Matures ${a.maturity_date}` : 'Fixed')))
         + (a.payout && a.type === 'savings' ? ` · ${a.payout}` : '')
         + (a.reward_monthly > 0 ? ' + rewards' : ''),
       projectedSar: earned,
@@ -353,8 +353,8 @@ export function buildFutureProjection({
       balanceSar: h.marketValueSAR,
       rateLabel: [
         divEarned > 0 ? 'Dividends' : null,
-        investAnnualPct !== 0 ? `${investAnnualPct > 0 ? '+' : ''}${investAnnualPct}%/yr` : null,
-      ].filter(Boolean).join(' + '),
+        investAnnualPct !== 0 ? `growth of ${String(investAnnualPct).replace('-', '−')}% a year` : null,
+      ].filter(Boolean).join(' and ').replace(/^g/, 'G'),
       projectedSar: divEarned + growthEarned,
       projectedEndSar: h.marketValueSAR + divEarned + growthEarned,
     })

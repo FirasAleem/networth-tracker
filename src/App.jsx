@@ -1,11 +1,9 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
-import { FlaskConical, Download } from 'lucide-react'
 import NetWorthHeader from './components/NetWorthHeader'
 import PieBreakdown from './components/PieBreakdown'
 import Holdings from './components/Holdings'
 import DashboardHoldings from './components/DashboardHoldings'
 import HoldingDetail from './components/HoldingDetail'
-import CopyToNotes from './components/CopyToNotes'
 import CashAccounts from './components/CashAccounts'
 import SavingsDeposits from './components/SavingsDeposits'
 import HistoryChart from './components/HistoryChart'
@@ -13,8 +11,10 @@ import Transactions from './components/Transactions'
 import Trips from './components/Trips'
 import Debts from './components/Debts'
 import { PendingCard } from './components/DashboardCards'
-import Handoff from './components/Handoff'
+import ToolsMenu from './components/ToolsMenu'
 import FutureProjection from './components/FutureProjection'
+import { Segmented } from './components/ui'
+import { EditContext } from './lib/edit'
 
 const TABS = [
   { id: 'dashboard', label: 'Dashboard', short: 'Home' },
@@ -44,6 +44,7 @@ export default function App() {
   const [route, setRoute] = useState(readRoute)
   const [summary, setSummary] = useState(null)
   const [loading, setLoading] = useState(true)
+  const [editing, setEditing] = useState(false)
   const openedHolding = useRef(false) // opened by a click here, so closing can just go back
   useEffect(() => {
     const onHash = () => setRoute(readRoute())
@@ -89,23 +90,29 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen overflow-x-hidden">
+    <EditContext value={editing}>
+    <div className="min-h-screen overflow-x-clip">
       {demo && (
         <div className="bg-amber-500/15 border-b border-amber-500/30 text-amber-300 text-xs sm:text-sm text-center px-4 py-2">
           {guest ? 'Sample data: play around, it resets daily' : 'Demo mode: sample data'}
+          {!guest && <button onClick={() => setDemo(false)} className="ml-3 font-medium underline underline-offset-2 hover:text-white">Exit</button>}
+        </div>
+      )}
+      {editing && (
+        <div className="sticky top-0 z-40 flex items-center justify-center gap-4 bg-dark-700 border-b border-white/10 text-sm text-slate-200 px-4 py-2">
+          Editing is on
+          <button onClick={() => setEditing(false)} className="h-8 px-4 rounded-full bg-accent hover:bg-accent-light text-[13px] font-medium text-white">Done</button>
         </div>
       )}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6">
-        {/* Nav */}
-        {/* On phones the tabs get their own full-width row under the actions. */}
-        <div className="flex flex-wrap items-center gap-2 mb-8">
-          <nav className="order-last sm:order-none w-full sm:w-auto min-w-0 flex items-center gap-1 p-1 glass rounded-xl overflow-x-auto scrollbar-none">
+        <div className="flex items-center gap-2 mb-6 sm:mb-8">
+          <nav className="flex-1 sm:flex-none min-w-0 flex items-center gap-0.5 sm:gap-1 p-1 glass rounded-xl overflow-x-auto scrollbar-none">
             {TABS.map(t => (
               <button
                 key={t.id}
                 onClick={() => open(t.id)}
                 aria-current={!showFuture && tab === t.id ? 'page' : undefined}
-                className={`flex-1 sm:flex-none px-2.5 sm:px-5 py-2 rounded-lg text-sm font-medium whitespace-nowrap transition-all ${
+                className={`flex-auto sm:flex-none px-1.5 sm:px-5 py-2 rounded-lg text-sm font-medium whitespace-nowrap transition-all ${
                   !showFuture && tab === t.id
                     ? 'bg-[#0070E0] text-white shadow-sm'
                     : 'text-slate-400 hover:text-white hover:bg-dark-600'
@@ -116,33 +123,7 @@ export default function App() {
               </button>
             ))}
           </nav>
-          <div className="ml-auto flex items-center gap-2 shrink-0">
-            {!guest && (<>
-              <button
-                onClick={() => setDemo(!demo)}
-                aria-pressed={demo}
-                title={demo ? 'Leave demo mode' : 'Demo mode: show sample data instead of yours'}
-                className={`flex items-center gap-1.5 p-3 sm:px-3 sm:py-3 glass rounded-xl text-sm transition-colors ${
-                  demo ? 'text-amber-300 border-amber-500/40' : 'text-slate-400 hover:text-white'
-                }`}
-              >
-                <FlaskConical size={18} />
-                <span className="hidden sm:inline">{demo ? 'Exit demo' : 'Demo'}</span>
-              </button>
-              <Handoff demo={demo} onApplied={fetchSummary} />
-              <a
-                href="/api/export/full.md"
-                download
-                title="Download everything as one Markdown file, for an AI"
-                aria-label="Download everything as Markdown"
-                className="flex items-center gap-1.5 p-3 glass rounded-xl text-sm text-slate-400 hover:text-white transition-colors"
-              >
-                <Download size={18} />
-                <span className="hidden sm:inline">Export</span>
-              </a>
-            </>)}
-            <CopyToNotes summary={summary} />
-          </div>
+          <ToolsMenu summary={summary} guest={guest} demo={demo} onDemo={setDemo} editing={editing} onEditing={setEditing} onApplied={fetchSummary} />
         </div>
 
         {showFuture && (
@@ -183,20 +164,7 @@ export default function App() {
 
         {!showFuture && tab === 'transactions' && (
           <div className="animate-fade-in space-y-6">
-            <div role="group" aria-label="Transactions view" className="flex gap-1 p-1 glass rounded-xl w-fit">
-              {SUBTABS.map(([id, label]) => (
-                <button
-                  key={id}
-                  onClick={() => go({ sub: id === 'ledger' ? null : id, trip: null })}
-                  aria-pressed={sub === id}
-                  className={`px-4 py-1.5 rounded-lg text-sm font-medium transition-colors ${
-                    sub === id ? 'bg-dark-600 text-white' : 'text-slate-400 hover:text-white'
-                  }`}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
+            <Segmented label="Transactions view" options={SUBTABS} value={sub} onChange={id => go({ sub: id === 'ledger' ? null : id, trip: null })} />
             {sub === 'trips' ? <Trips tripId={route.trip || null} onOpenTrip={id => go({ trip: id })} onUpdate={fetchSummary} /> : <Transactions />}
           </div>
         )}
@@ -211,5 +179,6 @@ export default function App() {
         />
       )}
     </div>
+    </EditContext>
   )
 }

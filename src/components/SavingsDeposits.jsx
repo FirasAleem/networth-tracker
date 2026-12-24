@@ -4,6 +4,8 @@ import RiyalSymbol from './RiyalSymbol'
 import { fmtMoney } from '../lib/format'
 import { today, toLocalDate, fmtDate } from '../lib/dates'
 import { send } from '../lib/api'
+import { useEditing } from '../lib/edit'
+import { SectionTitle, dots } from './ui'
 
 const INPUT = 'w-full px-3 py-2 bg-dark-600 border border-dark-500 rounded-lg text-white text-sm focus:outline-none focus:border-accent'
 const EMPTY = {
@@ -78,7 +80,7 @@ function Cur({ usd }) {
 function Amt({ value, usd }) {
   return usd
     ? <>${fmtMoney(value)}</>
-    : <><RiyalSymbol size={10} />{' '}{fmtMoney(value)}</>
+    : <span className="inline-flex items-center gap-0.5"><RiyalSymbol size={9} />{fmtMoney(value)}</span>
 }
 
 // Muted "a · b · c" line; falsy parts are skipped.
@@ -110,6 +112,9 @@ function SavingsBody({ row, usd }) {
         <span className={`text-2xl font-semibold ${notMine ? 'text-slate-400' : 'text-white'}`}>{fmtMoney(row.amount)}</span>
       </div>
       {notMine && <CountsLine value={row.effective} usd={usd} />}
+      {!notMine && row.pending > 0 && (
+        <p className="mt-2 text-xs text-slate-400"><Amt value={row.effective} usd={usd} /> is yours, the rest is held for others</p>
+      )}
     </>
   )
 }
@@ -118,8 +123,8 @@ function DepositBody({ row, usd }) {
   const notMine = !!row.profit_only
   const pct = termProgress(row)
   const term = row.start_date && row.maturity_date
-    ? `${fmtDate(row.start_date)} → ${fmtDate(row.maturity_date)}`
-    : row.maturity_date && `matures ${fmtDate(row.maturity_date)}`
+    ? `${fmtDate(row.start_date)} to ${fmtDate(row.maturity_date)}`
+    : row.maturity_date && `Matures ${fmtDate(row.maturity_date)}`
 
   return (
     <>
@@ -127,7 +132,7 @@ function DepositBody({ row, usd }) {
         <Cur usd={usd} />
         <span className={`text-2xl font-semibold ${notMine ? 'text-slate-400' : 'text-white'}`}>{fmtMoney(row.amount)}</span>
       </div>
-      <Detail parts={[row.profit_rate != null && `${row.profit_rate}% p.a.`, term]} />
+      <Detail parts={[row.profit_rate != null && `${row.profit_rate}% a year`, term]} />
       {pct != null && (
         <div
           role="progressbar"
@@ -146,19 +151,14 @@ function DepositBody({ row, usd }) {
             {notMine ? 'Matured: move the profit to cash' : 'Matured: move it to cash'}
           </span>
         </div>
-      ) : row.daysLeft != null && (
-        <div className="mt-2 text-xs text-slate-400">
-          {row.daysLeft} {row.daysLeft === 1 ? 'day' : 'days'} left
-        </div>
-      )}
-      {notMine ? (
-        <CountsLine value={row.effective} usd={usd} />
-      ) : row.expectedProfit != null && (
-        <div className="mt-1 text-xs text-slate-500">
-          Expected profit <span className="text-gain">+<Amt value={row.expectedProfit} usd={usd} /></span>{' '}
-          {row.matured ? 'included' : 'at maturity'}
-        </div>
-      )}
+      ) : null}
+      <p className="mt-2 text-xs text-slate-400">
+        {dots([
+          !row.matured && row.daysLeft != null && `${row.daysLeft} ${row.daysLeft === 1 ? 'day' : 'days'} left`,
+          !notMine && row.expectedProfit != null && <><span className="text-gain">+<Amt value={row.expectedProfit} usd={usd} /></span> {row.matured ? 'profit included' : 'at the end'}</>
+        ])}
+      </p>
+      {notMine && <CountsLine value={row.effective} usd={usd} />}
     </>
   )
 }
@@ -168,6 +168,7 @@ export default function SavingsDeposits({ summary, onUpdate }) {
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
   const formRef = useRef(null)
+  const editing = useEditing()
 
   const cash = summary?.cash || []
   const rows = [...cash.filter(a => a.type === 'savings'), ...cash.filter(a => a.type === 'deposit')]
@@ -209,14 +210,14 @@ export default function SavingsDeposits({ summary, onUpdate }) {
   return (
     <div className="glass kpi-cyan rounded-2xl p-6">
       <div className="flex items-center justify-between mb-4">
-        <h3 className="text-sm font-medium text-slate-300 uppercase tracking-wider flex items-center gap-2"><span className="size-2 rounded-full bg-[#32ADE6]" aria-hidden />Savings &amp; Deposits</h3>
-        <button
+        <SectionTitle color="#32ADE6">Savings &amp; Deposits</SectionTitle>
+        {(editing || form) && <button
           onClick={() => (form ? setForm(null) : openForm({ ...EMPTY }))}
           className="flex items-center gap-1 text-xs text-accent-light hover:text-white transition-colors"
         >
           {form ? <X size={14} /> : <Plus size={14} />}
-          {form ? 'Cancel' : 'Add'}
-        </button>
+          {form ? 'Cancel' : 'Add account'}
+        </button>}
       </div>
 
       {form && (
@@ -275,7 +276,7 @@ export default function SavingsDeposits({ summary, onUpdate }) {
                 <option value="USD">USD</option>
               </select>
             </Field>
-            <Field label="Profit rate % p.a.">
+            <Field label="Profit rate, % a year">
               <input
                 type="number"
                 step="any"
@@ -386,15 +387,15 @@ export default function SavingsDeposits({ summary, onUpdate }) {
                   <span className="min-w-0 grow basis-36 text-sm text-slate-300 truncate">{row.name}</span>
                   <div className="ml-auto flex items-center gap-1 shrink-0">
                     {row.profit_only ? (
-                      <span className="text-xs text-slate-500 px-2 py-0.5 border border-dark-500 rounded whitespace-nowrap">not mine</span>
+                      <span className="text-xs text-slate-500 px-2 py-0.5 border border-dark-500 rounded whitespace-nowrap">Not mine</span>
                     ) : null}
-                    <button
+                    {editing && <button
                       onClick={() => openForm(toForm(row))}
                       aria-label={`Edit ${row.name}`}
                       className="p-1.5 text-slate-500 hover:text-accent transition-colors"
                     >
                       <Pencil size={13} />
-                    </button>
+                    </button>}
                   </div>
                 </div>
                 {row.type === 'deposit' ? (

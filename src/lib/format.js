@@ -6,6 +6,14 @@ export function fmtMoney(n) {
   }).format(n || 0)
 }
 
+// A figure short enough for a chart axis: "75M", "1.25M", "288k", "2.5k".
+export function fmtShort(n) {
+  const a = Math.abs(n || 0)
+  const trim = (v, d) => String(Number(v.toFixed(d)))
+  const s = a >= 999_500 ? `${trim(a / 1e6, 2)}M` : a >= 1000 ? `${trim(a / 1000, a < 10_000 ? 1 : 0)}k` : trim(a, 0)
+  return n < 0 && s !== '0' ? `−${s}` : s
+}
+
 // Quantity: whole numbers show no decimals; fractional shares show at most
 // 2 decimals (trailing zeros trimmed). Full precision is kept in the DB.
 export function fmtQty(n) {

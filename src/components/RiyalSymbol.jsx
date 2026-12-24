@@ -38,8 +38,9 @@ export default function RiyalSymbol({ size = 24, className = '', copyable = true
       </span>
     )
   }
+  // relative: the hidden copy of the character is absolute, and would otherwise stretch the page
   return (
-    <span className="inline-flex items-center" aria-label="Saudi Riyal">
+    <span className="relative inline-flex items-center" aria-label="Saudi Riyal">
       <svg
         xmlns="http://www.w3.org/2000/svg"
         viewBox="0 0 1124.14 1256.39"
