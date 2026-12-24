@@ -112,9 +112,6 @@ function SavingsBody({ row, usd }) {
         <span className={`text-2xl font-semibold ${notMine ? 'text-slate-400' : 'text-white'}`}>{fmtMoney(row.amount)}</span>
       </div>
       {notMine && <CountsLine value={row.effective} usd={usd} />}
-      {!notMine && row.pending > 0 && (
-        <p className="mt-2 text-xs text-slate-400"><Amt value={row.effective} usd={usd} /> is yours, the rest is held for others</p>
-      )}
     </>
   )
 }
