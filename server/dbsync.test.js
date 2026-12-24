@@ -86,6 +86,22 @@ test('syncDadClearing fetches from DBSYNC_URL and degrades cleanly on network fa
   })
 })
 
+test('a request made while the feed is still answering waits for that answer', async () => {
+  resetDadClearingSyncCache()
+  let calls = 0
+  let answer
+  const opts = {
+    dbsyncUrl: 'http://dbsync.test',
+    fetchImpl: () => { calls += 1; return new Promise(resolve => { answer = () => resolve({ ok: true, json: async () => ({ available: false, reason: 'test' }) }) }) },
+  }
+  const first = syncDadClearing(opts)
+  const second = syncDadClearing(opts)
+  answer()
+  assert.equal((await second).error, 'test')
+  assert.equal(await first, await second)
+  assert.equal(calls, 1)
+})
+
 // Card figures as the review app returns them. Cards and amounts are made up.
 const figure = (card, over = {}) => ({ card, available: 6500, asOf: '2027-03-10T14:00:00+03:00', due: { amount: 1200.5, date: '2027-04-05', typed: false }, unseen: false, ...over })
 const cardRow = last4 => get('SELECT available, available_as_of, statement_due, statement_due_date FROM cards WHERE last4 = ?', [last4])

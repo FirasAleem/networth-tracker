@@ -73,11 +73,11 @@ export async function syncDadClearing({
   }
 
   const now = Date.now()
-  if (!force && lastAttemptAt && (now - lastAttemptAt) < ttlMs) {
-    return lastSync
-  }
   if (inflight && !force) {
     return inflight
+  }
+  if (!force && lastAttemptAt && (now - lastAttemptAt) < ttlMs) {
+    return lastSync
   }
 
   const runSync = async () => {
@@ -86,7 +86,7 @@ export async function syncDadClearing({
     try {
       const res = await fetchImpl(endpoint, {
         headers: { Accept: 'application/json' },
-        signal: AbortSignal.timeout(refresh ? 25000 : 5000),
+        signal: AbortSignal.timeout(25000), // it reads Dollarbird first when its own copy is over two minutes old
       })
       if (!res.ok) throw new Error(`HTTP ${res.status}`)
       const data = await res.json()
@@ -200,8 +200,8 @@ export async function syncCards({
 } = {}) {
   const baseUrl = String(dbsyncUrl || '').trim().replace(/\/+$/, '')
   if (!baseUrl) return lastCards
-  if (!force && lastCardsAttemptAt && Date.now() - lastCardsAttemptAt < ttlMs) return lastCards
   if (cardsInflight && !force) return cardsInflight
+  if (!force && lastCardsAttemptAt && Date.now() - lastCardsAttemptAt < ttlMs) return lastCards
   lastCardsAttemptAt = Date.now()
   const attempt = fetchCards(baseUrl, fetchImpl).finally(() => { if (cardsInflight === attempt) cardsInflight = null })
   cardsInflight = attempt
@@ -271,8 +271,8 @@ export async function syncRefunds({
 } = {}) {
   const baseUrl = String(dbsyncUrl || '').trim().replace(/\/+$/, '')
   if (!baseUrl) return lastRefunds
-  if (!force && lastRefundsAttemptAt && Date.now() - lastRefundsAttemptAt < ttlMs) return lastRefunds
   if (refundsInflight && !force) return refundsInflight
+  if (!force && lastRefundsAttemptAt && Date.now() - lastRefundsAttemptAt < ttlMs) return lastRefunds
   lastRefundsAttemptAt = Date.now()
   const attempt = fetchRefunds(baseUrl, fetchImpl).finally(() => { if (refundsInflight === attempt) refundsInflight = null })
   refundsInflight = attempt

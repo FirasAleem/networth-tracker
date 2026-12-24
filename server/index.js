@@ -1,4 +1,5 @@
 import express from 'express'
+import compression from 'compression'
 import fs from 'fs'
 import path from 'path'
 import { fileURLToPath } from 'url'
@@ -38,6 +39,7 @@ app.use(async (req, res, next) => {
 })
 
 app.get('/api/health', (req, res) => res.json({ ok: true }))
+app.use(compression())
 app.use(express.json({ limit: '5mb' })) // handoff files can be large
 
 const USD_TO_SAR = 3.75
@@ -227,11 +229,12 @@ async function fetchSingleQuote(ticker) {
   }
 }
 
-async function fetchPrices(tickers) {
+// `quick` takes the last quote however old it is, and only fetches a ticker that has none.
+async function fetchPrices(tickers, { quick = false } = {}) {
   const now = Date.now()
   const stale = tickers.filter(t => {
     const c = priceCache[t]
-    return !c || now - c.ts > ttlFor(t)
+    return !c || (!quick && now - c.ts > ttlFor(t))
   })
 
   if (stale.length > 0) {
@@ -303,7 +306,7 @@ app.use(transactionsRouter({ noDemo }))
 // SAR per unit of each currency. USD is pegged; EUR follows EUR/USD: a manual override if set, else the
 // live quote, else the reference rate stored with the trip data. Trips always use the reference rates
 // (`fx_ref`): a past expense is never revalued at today's rate.
-async function currentFx() {
+async function currentFx(opts) {
   const ref = { SAR: 1, USD: USD_TO_SAR, ...getSetting('fx_ref', {}) }
   const refEurUsd = ref.EUR ? ref.EUR / ref.USD : null
   const manual = Number(getSetting('eurusd_manual'))
@@ -314,7 +317,7 @@ async function currentFx() {
     eurusd = manual
     source = 'manual'
   } else {
-    const q = (await fetchPrices(['EURUSD=X']))['EURUSD=X']
+    const q = (await fetchPrices(['EURUSD=X'], opts))['EURUSD=X']
     if (q?.price) {
       eurusd = q.price
       source = 'live'
@@ -348,14 +351,14 @@ function tripData() {
 // Unbilled installments aren't counted as debt in netWorth: the devices they pay for aren't counted
 // as assets either. Once billed they're part of the card balance; payments come out of cash (the forecast).
 
-async function computeSummary() {
+async function computeSummary(opts) {
   const holdings = all('SELECT h.*, (SELECT COUNT(*) FROM lots l WHERE l.holding_id = h.id) AS lot_count FROM holdings h')
   const cash = all('SELECT * FROM cash_accounts')
   const plans = all('SELECT * FROM installments')
   const pending = all("SELECT * FROM pending_items ORDER BY status = 'done', COALESCE(date, '0000'), id")
 
   const tickers = [...new Set(holdings.map(h => h.ticker))]
-  const [prices, fx] = await Promise.all([tickers.length > 0 ? fetchPrices(tickers) : {}, currentFx()])
+  const [prices, fx] = await Promise.all([tickers.length > 0 ? fetchPrices(tickers, opts) : {}, currentFx(opts)])
 
   // Effective cash = balance minus any pending amounts (e.g. money held for someone); a matured
   // deposit also counts its profit, and a profit-only account counts only that. See accountValue.
@@ -428,11 +431,14 @@ async function computeSummary() {
   }
 }
 
+// Waits for the live feeds and prices, which can take several seconds. `?quick=1` answers at once with the
+// last figures held here; the page shows those, then asks again without it.
 app.get('/api/summary', async (req, res) => {
   const demo = isDemo(req)
-  if (!demo) await Promise.all([syncDadClearing(), syncCards(), syncRefunds()])
+  const quick = req.query.quick === '1'
+  if (!demo && !quick) await Promise.all([syncDadClearing(), syncCards(), syncRefunds()])
   res.json({
-    ...(await computeSummary()),
+    ...(await computeSummary({ quick })),
     dadClearingSync: demo ? null : getDadClearingSyncState(),
     cardsSync: demo ? null : getCardsSyncState(),
     guest: !!req.guest,
@@ -685,6 +691,8 @@ app.use(adminRouter({ noDemo, setDeviceCookie, recordSnapshot }))
 // ── Serve frontend in production ──
 
 if (process.env.NODE_ENV === 'production') {
+  // Built files carry a hash in their name, so a browser can keep them for good.
+  app.use('/assets', express.static(path.join(__dirname, '..', 'dist', 'assets'), { immutable: true, maxAge: '1y' }), (req, res) => res.sendStatus(404))
   app.use(express.static(path.join(__dirname, '..', 'dist')))
   app.get('*', (req, res) => {
     res.sendFile(path.join(__dirname, '..', 'dist', 'index.html'))

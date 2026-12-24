@@ -60,23 +60,30 @@ export default function App() {
   const guest = !!summary?.guest // someone else on the tailnet: always the read-only sample
   const demo = demoOn() || guest
 
-  const fetchSummary = useCallback(async () => {
-    try {
-      const res = await fetch('/api/summary')
-      const data = await res.json()
-      setSummary(data)
-    } catch (e) {
-      console.error('Failed to fetch summary:', e)
-    } finally {
+  // The figures the server already has come first, then the same with fresh prices and live feeds, which
+  // can take seconds. A newer call makes an older one stop, so a late answer never undoes an edit.
+  const latest = useRef(0)
+  const load = useCallback(async urls => {
+    const call = ++latest.current
+    for (const url of urls) {
+      try {
+        const res = await fetch(url)
+        const data = await res.json()
+        if (call !== latest.current) return
+        setSummary(data)
+      } catch (e) {
+        console.error('Failed to fetch summary:', e)
+      }
       setLoading(false)
     }
   }, [])
+  const fetchSummary = useCallback(() => load(['/api/summary?quick=1', '/api/summary']), [load])
 
   useEffect(() => {
     fetchSummary()
-    const interval = setInterval(fetchSummary, 60_000)
+    const interval = setInterval(() => load(['/api/summary']), 60_000)
     return () => clearInterval(interval)
-  }, [fetchSummary])
+  }, [fetchSummary, load])
 
   const open = id => { go({ tab: id === 'dashboard' ? null : id, sub: null, trip: null, holding: null, future: null }); window.scrollTo({ top: 0 }) }
   const openFuture = () => { go({ tab: null, future: '1', holding: null }); window.scrollTo({ top: 0 }) }
