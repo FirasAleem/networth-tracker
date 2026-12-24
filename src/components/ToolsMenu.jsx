@@ -5,8 +5,10 @@ import { buildNotesText, copyText } from '../lib/notes'
 
 const ITEM = 'w-full flex items-center gap-3 min-h-11 sm:min-h-9 px-3 rounded-lg text-left text-sm text-slate-200 hover:bg-dark-600 hover:text-white transition-colors'
 
-// Everything that isn't reading, behind one button: the editing switch, the AI handoff, the exports,
-// Copy to Notes and demo mode.
+const BUTTON = 'flex flex-1 sm:flex-none items-center justify-center gap-1.5 max-[359px]:gap-1 h-11 px-2 max-[359px]:px-1 sm:px-3.5 glass glass-hover rounded-xl text-[13px] max-[359px]:text-xs sm:text-sm whitespace-nowrap transition-colors'
+
+// The three everyday tools as small buttons (Copy to Notes, demo mode, the AI handoff), and a menu for the
+// rest: the editing switch, the full export and a look at what Copy to Notes copies.
 export default function ToolsMenu({ summary, guest, demo, onDemo, editing, onEditing, onApplied }) {
   const [open, setOpen] = useState(false)
   const [copied, setCopied] = useState(false)
@@ -32,45 +34,44 @@ export default function ToolsMenu({ summary, guest, demo, onDemo, editing, onEdi
   }
 
   return (
-    <div ref={box} className="relative ml-auto shrink-0">
-      <button ref={button} onClick={() => setOpen(o => !o)} aria-expanded={open} aria-label="Edit and tools" title="Edit and tools"
-        className={`flex items-center justify-center size-[46px] glass glass-hover rounded-xl transition-colors ${open ? 'text-white' : 'text-slate-400 hover:text-white'}`}>
-        <Ellipsis size={20} />
+    <div className="w-full sm:w-auto sm:ml-auto flex items-center gap-2">
+      <button className={`${BUTTON} ${copied ? 'text-gain' : 'text-slate-400 hover:text-white'}`} onClick={copy} aria-label={copied ? 'Copied' : 'Copy to Notes'} title="Copy the figures for Notes">
+        {copied ? <Check size={16} className="shrink-0" /> : <ClipboardCopy size={16} className="shrink-0" />}
+        <span className="sm:hidden">Notes</span><span className="hidden sm:inline">Copy to Notes</span>
       </button>
-
-      {open && (
-        <div className="absolute right-0 mt-2 z-30 w-72 max-w-[calc(100vw-2rem)] p-1.5 rounded-xl bg-dark-700 border border-white/10 shadow-2xl animate-fade-in">
-          <button className={ITEM} aria-pressed={editing} onClick={() => { onEditing(!editing); setOpen(false) }}>
-            <Pencil size={16} className="shrink-0 text-slate-400" />{editing ? 'Stop editing' : 'Edit by hand'}
+      {!guest && (
+        <>
+          <button className={`${BUTTON} ${demo ? 'text-amber-300' : 'text-slate-400 hover:text-white'}`} onClick={() => onDemo(!demo)} aria-pressed={demo} aria-label="Demo mode" title={demo ? 'Back to your own figures' : 'Show sample figures instead of yours'}>
+            <FlaskConical size={16} className="shrink-0" />Demo
           </button>
-          {!guest && (
-            <>
-              <button className={ITEM} onClick={() => { setOpen(false); handoff.current.showModal() }}>
-                <Sparkles size={16} className="shrink-0 text-slate-400" />AI handoff
-              </button>
+          <button className={`${BUTTON} text-slate-400 hover:text-white`} onClick={() => handoff.current.showModal()} title="Update the tracker with an AI">
+            <Sparkles size={16} className="shrink-0" />AI handoff
+          </button>
+        </>
+      )}
+      <div ref={box} className="relative shrink-0">
+        <button ref={button} onClick={() => setOpen(o => !o)} aria-expanded={open} aria-label="More" title="More"
+          className={`flex items-center justify-center size-11 glass glass-hover rounded-xl transition-colors ${open ? 'text-white' : 'text-slate-400 hover:text-white'}`}>
+          <Ellipsis size={20} />
+        </button>
+
+        {open && (
+          <div className="absolute right-0 mt-2 z-30 w-72 max-w-[calc(100vw-2rem)] p-1.5 rounded-xl bg-dark-700 border border-white/10 shadow-2xl animate-fade-in">
+            <button className={ITEM} aria-pressed={editing} onClick={() => { onEditing(!editing); setOpen(false) }}>
+              <Pencil size={16} className="shrink-0 text-slate-400" />{editing ? 'Stop editing' : 'Edit by hand'}
+            </button>
+            {!guest && (
               <a className={ITEM} href="/api/export/full.md" download title="Everything as one Markdown file, for an AI" onClick={() => setOpen(false)}>
                 <Download size={16} className="shrink-0 text-slate-400" />Export everything
               </a>
-            </>
-          )}
-          <div className="my-1.5 border-t border-white/10" />
-          <div className="flex items-center gap-1">
-            <button className={ITEM} onClick={copy}>
-              {copied ? <Check size={16} className="shrink-0 text-gain" /> : <ClipboardCopy size={16} className="shrink-0 text-slate-400" />}{copied ? 'Copied' : 'Copy to Notes'}
+            )}
+            <button className={ITEM} onClick={() => setPreview(p => !p)} aria-expanded={preview}>
+              <Eye size={16} className="shrink-0 text-slate-400" />See what goes to Notes
             </button>
-            <button onClick={() => setPreview(p => !p)} aria-expanded={preview} aria-label="See what Copy to Notes copies" title="See what is copied"
-              className={`shrink-0 flex items-center justify-center size-11 sm:size-9 rounded-lg hover:bg-dark-600 hover:text-white ${preview ? 'text-white' : 'text-slate-400'}`}>
-              <Eye size={16} />
-            </button>
+            {preview && <pre className="mx-1.5 mb-1.5 p-3 rounded-lg bg-dark-900 text-[13px] text-slate-200 whitespace-pre-wrap break-words font-mono leading-relaxed">{notes}</pre>}
           </div>
-          {preview && <pre className="mx-1.5 mb-1.5 p-3 rounded-lg bg-dark-900 text-[13px] text-slate-200 whitespace-pre-wrap break-words font-mono leading-relaxed">{notes}</pre>}
-          {!guest && (
-            <button className={ITEM} onClick={() => onDemo(!demo)}>
-              <FlaskConical size={16} className="shrink-0 text-slate-400" />{demo ? 'Exit demo mode' : 'Demo mode'}
-            </button>
-          )}
-        </div>
-      )}
+        )}
+      </div>
       {!guest && <Handoff dialog={handoff} demo={demo} onApplied={onApplied} />}
     </div>
   )

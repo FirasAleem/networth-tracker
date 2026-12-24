@@ -105,14 +105,15 @@ export default function App() {
         </div>
       )}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6">
-        <div className="flex items-center gap-2 mb-6 sm:mb-8">
-          <nav className="flex-1 sm:flex-none min-w-0 flex items-center gap-0.5 sm:gap-1 p-1 glass rounded-xl overflow-x-auto scrollbar-none">
+        {/* The tools share the tabs' line where both fit; on phones and tablets they get their own line above. */}
+        <div className="flex flex-col-reverse lg:flex-row lg:items-center gap-2 mb-6 sm:mb-8">
+          <nav className="min-w-0 flex items-center gap-0.5 sm:gap-1 p-1 glass rounded-xl overflow-x-auto scrollbar-none">
             {TABS.map(t => (
               <button
                 key={t.id}
                 onClick={() => open(t.id)}
                 aria-current={!showFuture && tab === t.id ? 'page' : undefined}
-                className={`flex-auto sm:flex-none px-1.5 max-[359px]:px-1 sm:px-5 py-2 rounded-lg text-sm max-[359px]:text-xs font-medium whitespace-nowrap transition-all ${
+                className={`flex-auto lg:flex-none px-1.5 max-[359px]:px-1 sm:px-5 py-2 rounded-lg text-sm max-[359px]:text-xs font-medium whitespace-nowrap transition-all ${
                   !showFuture && tab === t.id
                     ? 'bg-[#0070E0] text-white shadow-sm'
                     : 'text-slate-400 hover:text-white hover:bg-dark-600'
