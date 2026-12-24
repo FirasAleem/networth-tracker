@@ -39,7 +39,10 @@ Local invariants:
   to someone else is not a debt to him.
 - The site is for reading; changes mostly come from an AI through the API or the handoff. Put every control that
   changes data behind `useEditing()` (`src/lib/edit.js`, the "Edit by hand" switch in `ToolsMenu.jsx`). With it off,
-  tapping a row may only show more about it. A new tool goes in that menu, not in the header.
+  tapping a row may only show more about it. The header holds Copy to Notes, Demo and AI handoff as small buttons, by the
+  owner's choice; any other new tool goes in the ··· menu beside them.
+- Never make the page wait for a live feed or a price: it draws from `/api/summary?quick=1` (what the server already
+  holds), then asks `/api/summary` for the fresh figures.
 - One look for each part, all in `src/components/ui.jsx`: `Hero` tops a page, `SectionTitle` (or the foldable `Section`)
   heads a card, `Segmented` picks a view. Names of figures and headings are in title case ("Physical Cash"), buttons
   and sentences in sentence case. Riyals are ⃁ (`Sar`), minus signs are −, never "SAR" or a hyphen.

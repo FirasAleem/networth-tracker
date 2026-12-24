@@ -167,7 +167,7 @@ CSVs in `seed/`, then reset the DB (see above) to re-seed.
 
 ## Using the app
 
-Where you are (tab, Ledger or Trips, the open trip, an open holding) is kept in the URL, so
+Where you are (tab, Bank & Cash or Trips, the open trip, an open holding) is kept in the URL, so
 back and forward work, a refresh stays put, and any view can be bookmarked.
 
 - **Dashboard**: the headline is **net worth**: bank + physical cash + savings/deposits
@@ -181,6 +181,8 @@ back and forward work, a refresh stays put, and any view can be bookmarked.
   **net-worth chart** drawn from daily snapshots with a time-range selector
   (1D…Max) that also shows the period P&L; the pending teaser; and a
   **holdings list** with live value and P&L per position.
+  The page draws at once from the figures the server already holds (`/api/summary?quick=1`), then
+  updates when fresh prices and the live feeds answer, which can take several seconds.
   The server records a snapshot of net worth every hour, whether or not the
   page is open, keyed by the Riyadh calendar date (the last one of the day wins);
   debts and the after-debts figure ride along in its breakdown. History from 18 Jan 2022 to
@@ -189,14 +191,14 @@ back and forward work, a refresh stays put, and any view can be bookmarked.
   skipped when a live price is unavailable rather than recording a value at
   cost, so a day can have no snapshot. The CSV balance history lives on the
   **Transactions** tab.
-- **The ··· menu** (top right) holds everything that isn't reading: **Edit by hand**, the AI handoff,
-  Export everything, Copy to Notes and demo mode. The site opens for reading, with no add, edit or
+- **At the top**: small buttons for **Copy to Notes**, **Demo** and **AI handoff**, and a **··· menu** with **Edit by hand**,
+  Export everything and a look at what Copy to Notes copies. The site opens for reading, with no add, edit or
   delete controls on the pages; Edit by hand shows them all until you press Done or reload.
   Trips and Transactions have their own downloads at the foot of the page.
-- **Copy to Notes** (in the ··· menu): copies a plain-text snapshot in the original
+- **Copy to Notes** (at the top): copies a plain-text snapshot in the original
   notes format (`x=… y=… 100x+y+z+3.75(s+a) = total`), regenerated from live
-  data. The eye icon
-  previews exactly what will be copied. Works over plain http on a LAN (falls
+  data. **See what goes to Notes** in the ··· menu
+  shows exactly what will be copied. Works over plain http on a LAN (falls
   back to `execCommand` when the Clipboard API is unavailable).
 - **Holdings**: the total, what it cost and the profit, then every position by account (add, edit and
   delete them with Edit by hand on). Live price, market value, and P&L
@@ -250,7 +252,7 @@ back and forward work, a refresh stays put, and any view can be bookmarked.
   ex-dates (from Yahoo) at the latest rate per share, paid 10 days after the
   ex-date; once a dividend goes ex it shows as confirmed. A holding's **extra
   dividend shares** counts dividends you receive on shares you don't own.
-- **Demo mode** (in the ··· menu): sets a cookie so every API call is answered from an
+- **Demo mode** (**Demo**, at the top): sets a cookie so every API call is answered from an
   in-memory sample database (`server/demo-data.js`): no real figure leaves the
   server, edits are thrown away (the sample resets daily and on restart), and uploads are refused.
 - **Installments** (on the Debts tab) — a credit-card purchase, by default a **balloon** plan like
@@ -260,7 +262,8 @@ back and forward work, a refresh stays put, and any view can be bookmarked.
   tap each payment as you make it. Plans aren't subtracted from anything (the devices aren't
   counted as assets either), but their payments are in the forecast.
   Only these plans are tracked, not the card's regular balance, and only in SAR.
-- **Transactions** — toggle between **Combined / Bank / Cash** to filter both the
+- **Transactions, Bank & Cash**: a record of money in and out of the bank account and physical cash, typed in, imported from
+  a CSV or added by an AI update. Nothing feeds it by itself, and balances and net worth never use it. Toggle between **Combined / Bank / Cash** to filter both the
   balance-history chart (built from the transactions) and the list. Add manually,
   **Import CSV** (choose which account to tag it as), or **Export CSV**. Import
   skips rows already present for that account (same date, type, amount and
@@ -271,7 +274,7 @@ back and forward work, a refresh stays put, and any view can be bookmarked.
   `DD.MM.YYYY` (1- or 2-digit day and month; if the second number is above 12 it's
   read as month/day). A trailing time is ignored.
 
-### Updating from an AI (**AI handoff** in the ··· menu, top right)
+### Updating from an AI (**AI handoff**, at the top)
 
 The occasional catch-up: instead of typing balances and transactions in, give an AI
 the lot (statements, SMS alerts, screenshots, exports) and let it work out the changes.

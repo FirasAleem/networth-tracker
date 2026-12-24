@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-24 (Faster opening, tools back at the top)
+- The page no longer waits for live feeds and prices. It draws from the figures the server already holds (`/api/summary?quick=1`) and updates when the fresh ones arrive. Before, the first visit in a while showed a spinner until the slowest feed answered or gave up after 5 seconds.
+- That feed now has 25 seconds to answer, so its figure is no longer marked as failed when it is only slow. A second request made while one is running waits for the same answer.
+- Replies are compressed, built files are kept by the browser until they change, and the Inter font comes from this server instead of Google.
+- **Copy to Notes**, **Demo** and **AI handoff** are small buttons at the top again, on their own line on phones and tablets. The ··· menu keeps Edit by hand and Export everything, and shows what Copy to Notes copies.
+- The Ledger is now called **Bank & Cash** and says what it holds.
+- Savings cards no longer say how much of a balance is yours. What counts is unchanged.
+
 ## 2026-12-24 (Private data check)
 - A push is stopped when an added line or commit message matches a figure or name in the live database (`scripts/check-private.py`, run by `.githooks/pre-push`).
 - Test and example values were replaced with made up ones throughout the history, so commit ids from before this date changed.
