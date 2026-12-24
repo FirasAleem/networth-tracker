@@ -323,7 +323,7 @@ function TripDetail({ trip, data, categories, error, clearError, onBack, update,
       >
         {hasReconciliation && (
           <details className="mt-5 pt-4 border-t border-dark-600 group">
-            <summary className="list-none cursor-pointer inline-flex items-center gap-1.5 text-[13px] text-slate-400 hover:text-slate-200 py-1 select-none">
+            <summary className="list-none cursor-pointer inline-flex items-center gap-1.5 text-[13px] text-slate-400 hover:text-slate-200 py-2 -my-1 select-none">
               <ChevronRight size={15} className="transition-transform group-open:rotate-90" aria-hidden="true" />
               <span>How this adds up</span>
             </summary>
@@ -624,7 +624,7 @@ function TripDetail({ trip, data, categories, error, clearError, onBack, update,
       </Section>
 
       <p className="px-1 text-[13px] text-slate-400">
-        Download this trip as <button type="button" onClick={exportCsv} className="py-1 text-accent-light hover:text-white">CSV</button> or <button type="button" onClick={exportJson} className="py-1 text-accent-light hover:text-white">JSON</button>
+        Download this trip as <button type="button" onClick={exportCsv} className="p-2 -mx-1 text-accent-light hover:text-white">CSV</button> or <button type="button" onClick={exportJson} className="p-2 -mx-1 text-accent-light hover:text-white">JSON</button>
       </p>
     </div>
   )

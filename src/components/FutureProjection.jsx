@@ -221,7 +221,7 @@ export default function FutureProjection({ summary, onBack }) {
 
             <div className="h-64 sm:h-80 -ml-1">
               <ResponsiveContainer width="100%" height="100%">
-                <ComposedChart data={proj.chartSeries} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+                <ComposedChart data={proj.chartSeries} margin={{ top: 8, right: 14, left: 0, bottom: 0 }}>
                   <defs>
                     <linearGradient id="fpInv" x1="0" y1="0" x2="0" y2="1">
                       <stop offset="0%" stopColor="#BF5AF2" stopOpacity={0.50} />
@@ -353,7 +353,7 @@ export default function FutureProjection({ summary, onBack }) {
                 <div className="flex items-start justify-between gap-4">
                   <p className="text-[13px] text-slate-400">Try different numbers. Nothing here changes your data.</p>
                   {isModeled && (
-                    <button type="button" onClick={resetModel} className="shrink-0 inline-flex items-center gap-1.5 text-[13px] text-accent-light hover:text-white">
+                    <button type="button" onClick={resetModel} className="shrink-0 py-2 -my-2 inline-flex items-center gap-1.5 text-[13px] text-accent-light hover:text-white">
                       <RotateCcw size={13} /> Reset
                     </button>
                   )}
@@ -366,7 +366,7 @@ export default function FutureProjection({ summary, onBack }) {
                       <Segmented label="Yearly growth" options={RETURN_PRESETS.map(p => [p, `${p}%`])} value={investPct} onChange={setInvestPct} />
                       <label className={BOX}>
                         <input type="number" step="0.5" min="-50" max="50" value={investPct} onChange={e => setInvestPct(Number(e.target.value) || 0)}
-                          aria-label="Yearly growth of investments, percent" className="w-12 bg-transparent text-white text-right focus:outline-none tabular-nums" />
+                          aria-label="Yearly growth of investments, percent" className="h-full w-12 bg-transparent text-white text-right focus:outline-none tabular-nums" />
                         <span className="text-slate-400">%</span>
                       </label>
                     </div>
@@ -378,7 +378,7 @@ export default function FutureProjection({ summary, onBack }) {
                       <label className={BOX}>
                         <RiyalSymbol size={10} className="text-slate-400" />
                         <input type="number" step="250" value={monthlyFlow} onChange={e => setMonthlyFlow(Number(e.target.value) || 0)}
-                          aria-label="Money added each month, in riyals" className="w-20 bg-transparent text-white text-right focus:outline-none tabular-nums" />
+                          aria-label="Money added each month, in riyals" className="h-full w-20 bg-transparent text-white text-right focus:outline-none tabular-nums" />
                       </label>
                     </div>
                   </div>
@@ -399,14 +399,14 @@ export default function FutureProjection({ summary, onBack }) {
                           const balance = accountOverrides[src.name]?.balance
                           return (
                             <div key={src.name} className="flex flex-wrap items-center gap-x-3 gap-y-2 py-2.5">
-                              <span className="min-w-0 flex-1 basis-32 truncate text-[13px] text-slate-400">{src.name}</span>
+                              <span className="min-w-0 flex-1 basis-20 text-[13px] text-slate-400">{src.name}</span>
                               {balance != null && <button type="button" onClick={() => setAccountBalance(src.name, '')} className="text-[13px] text-accent-light hover:text-white">Reset</button>}
                               {src.enabled && (
                                 <label className={BOX}>
                                   <RiyalSymbol size={9} className="text-slate-400" />
                                   <input type="number" step="5000" min="0" placeholder={Math.round(src.defaultEarningBaseSar || 0).toString()} value={balance ?? ''}
                                     onChange={e => setAccountBalance(src.name, e.target.value)} aria-label={`Balance that earns in ${src.name}`}
-                                    className="w-24 bg-transparent text-white text-right focus:outline-none tabular-nums" />
+                                    className="h-full w-24 bg-transparent text-white text-right focus:outline-none tabular-nums" />
                                 </label>
                               )}
                               <Toggle label={<span className="sr-only">{src.name} earns</span>} checked={src.enabled} onChange={on => toggleAccount(src.name, on)} />

@@ -64,11 +64,11 @@ export default function NetWorthHeader({ summary, onOpen, onOpenFuture }) {
 
   return (
     <div className="space-y-5">
-      <div className="hero-oled rounded-2xl p-6 sm:p-8 text-center">
+      <div className="hero-oled rounded-2xl p-5 sm:p-8 text-center">
         <p className="text-xs font-semibold text-slate-400 uppercase tracking-[0.16em] mb-2">Gross Assets</p>
         <div className="flex items-center justify-center gap-3.5 animate-count">
           <RiyalSymbol size={34} className="text-slate-500" />
-          <span className={`${fmtMoney(summary.gross).length > 10 ? 'text-[2rem]' : 'text-5xl'} sm:text-6xl font-bold tracking-tight text-white tabular-nums`}>
+          <span className={`${fmtMoney(summary.gross).length > 10 ? 'text-[clamp(1.5rem,8vw,2rem)]' : 'text-[clamp(2rem,11.5vw,3rem)]'} sm:text-6xl font-bold tracking-tight text-white tabular-nums`}>
             {fmtMoney(summary.gross)}
           </span>
         </div>
@@ -101,7 +101,7 @@ export default function NetWorthHeader({ summary, onOpen, onOpenFuture }) {
         )}
 
         <div className="mt-6 grid grid-cols-2 sm:grid-cols-3 gap-2.5 max-w-2xl mx-auto">
-          <HeroLink onClick={() => onOpen?.('debts')} label="With Pending" sub={<><Sar value={summary.pendingNet} size={9} sign /> to come</>}
+          <HeroLink onClick={() => onOpen?.('debts')} label="With Pending" sub={<><Sar value={summary.pendingNet} size={9} sign /> due</>}
             tone="bg-[#FF9F0A]/[0.08] hover:bg-[#FF9F0A]/[0.15] border-[#FF9F0A]/30" ink="text-[#FFB340]">
             <Sar value={summary.afterPending} />
           </HeroLink>
@@ -129,7 +129,7 @@ export default function NetWorthHeader({ summary, onOpen, onOpenFuture }) {
               // A button centres its content when the row stretches it, so every tile lays itself out from the top.
               className={`flex flex-col items-start justify-start text-left glass ${card.kpi} rounded-xl p-3.5 sm:p-4 xl:p-5 transition-all ${card.wide ? 'col-span-2 lg:col-span-1' : ''}`}
             >
-              <div className="flex items-center gap-2.5 mb-2.5">
+              <div className="flex items-center gap-2.5 min-h-8 mb-2.5">
                 <div className={`w-7 h-7 sm:w-8 sm:h-8 rounded-lg shrink-0 flex items-center justify-center ${card.squircle}`}>
                   <card.icon size={16} strokeWidth={2.2} />
                 </div>

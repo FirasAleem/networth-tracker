@@ -308,7 +308,7 @@ function CardRow({ c, onUpdate, live }) {
       title={<span className="inline-flex items-center gap-x-2 flex-wrap">
         <span>{c.name}{c.last4 && <span className="text-slate-500"> ··{c.last4}</span>}</span>
         {live && (
-          <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border ${live === 'live' ? 'bg-[#30D158]/15 text-[#30D158] border-[#30D158]/30' : 'bg-[#FF9F0A]/15 text-[#FF9F0A] border-[#FF9F0A]/30'}`}>
+          <span className={`text-[11px] font-semibold px-2 py-0.5 rounded-full border ${live === 'live' ? 'bg-[#30D158]/15 text-[#30D158] border-[#30D158]/30' : 'bg-[#FF9F0A]/15 text-[#FF9F0A] border-[#FF9F0A]/30'}`}>
             {live === 'live' ? 'Live' : 'Sync offline'}
           </span>
         )}
@@ -514,7 +514,7 @@ function PendingItems({ summary, onUpdate, owed = false }) {
         title={isLiveDad ? (
           <span className="inline-flex items-center gap-2 flex-wrap">
             <span>{p.label}</span>
-            <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border ${dadSync.synced ? 'bg-[#30D158]/15 text-[#30D158] border-[#30D158]/30' : 'bg-[#FF9F0A]/15 text-[#FF9F0A] border-[#FF9F0A]/30'}`}>
+            <span className={`text-[11px] font-semibold px-2 py-0.5 rounded-full border ${dadSync.synced ? 'bg-[#30D158]/15 text-[#30D158] border-[#30D158]/30' : 'bg-[#FF9F0A]/15 text-[#FF9F0A] border-[#FF9F0A]/30'}`}>
               {dadSync.synced ? 'Live' : 'Sync offline'}
             </span>
           </span>
@@ -675,7 +675,7 @@ function Forecast({ summary }) {
 
       <div className="mt-5 h-56 sm:h-64 -ml-1">
         <ResponsiveContainer width="100%" height="100%">
-          <LineChart data={daily} margin={{ top: 5, right: 4, left: 0, bottom: 0 }}>
+          <LineChart data={daily} margin={{ top: 5, right: 12, left: 0, bottom: 0 }}>
             <XAxis dataKey="date" tickFormatter={d => fmtDate(d, false)} tick={{ fontSize: 11, fill: '#7c8799' }} axisLine={false} tickLine={false} minTickGap={36} />
             <YAxis tickFormatter={fmtShort} tick={{ fontSize: 11, fill: '#7c8799' }} axisLine={false} tickLine={false} width={46} domain={['auto', 'auto']} />
             <ReferenceLine y={0} stroke="#32323f" />

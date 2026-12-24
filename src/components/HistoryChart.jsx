@@ -88,7 +88,7 @@ export default function HistoryChart({ account = 'all', title = 'Balance History
             key={r.key}
             onClick={() => setRange(r.key)}
             aria-pressed={range === r.key}
-            className={`flex-1 sm:flex-none min-w-0 px-0 sm:px-2.5 h-7 rounded-md text-xs font-medium transition-colors ${
+            className={`flex-1 sm:flex-none min-w-0 px-0 sm:px-2.5 h-9 sm:h-7 rounded-md text-xs font-medium transition-colors ${
               range === r.key ? 'bg-[#5E5CE6] text-white shadow-sm' : 'text-slate-400 hover:text-white'
             }`}
           >
@@ -105,7 +105,7 @@ export default function HistoryChart({ account = 'all', title = 'Balance History
       ) : (
         <div className={fill ? 'flex-1 min-h-0' : ''} style={fill ? { minHeight: height } : { height }}>
           <ResponsiveContainer width="100%" height="100%">
-            <AreaChart data={series} margin={{ top: 4, right: 4, bottom: 0, left: 0 }}>
+            <AreaChart data={series} margin={{ top: 4, right: 12, bottom: 0, left: 0 }}>
               <defs>
                 <linearGradient id="nwStroke" x1="0" y1="0" x2="1" y2="0">
                   <stop offset="0%" stopColor={isUp ? '#BF5AF2' : '#FF375F'} />

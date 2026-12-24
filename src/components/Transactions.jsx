@@ -174,7 +174,7 @@ export default function Transactions() {
         )}
       </div>
 
-      {transactions.length > 0 && <p className="px-1 text-[13px] text-slate-400">Download <a href="/api/transactions/export" target="_blank" rel="noreferrer" className="text-accent-light hover:text-white">every transaction as CSV</a></p>}
+      {transactions.length > 0 && <p className="px-1 text-[13px] text-slate-400">Download <a href="/api/transactions/export" target="_blank" rel="noreferrer" className="inline-block py-2 text-accent-light hover:text-white">every transaction as CSV</a></p>}
     </div>
   )
 }
