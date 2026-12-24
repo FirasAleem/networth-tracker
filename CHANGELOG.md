@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-24 (Private data check)
+- A push is stopped when an added line or commit message matches a figure or name in the live database (`scripts/check-private.py`, run by `.githooks/pre-push`).
+- Test and example values were replaced with made up ones throughout the history, so commit ids from before this date changed.
+
 ## 2026-12-24 (Second pass over every page)
 - With **Edit by hand** off, nothing on any page can change data. Before, a stray tap could switch how a debt is settled, tick an installment, or open an edit form. Rows now open to their details only.
 - Names, notes and balances wrap instead of being cut off. A long transaction note shows two lines, and the rest on a tap. The Future timeline shows its running balance in full.

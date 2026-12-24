@@ -3,6 +3,11 @@
 Use relevant sections of `README.md` for the app, deployment, two-repo data model,
 and server backup flow. Private financial data belongs in gitignored files or the
 designated private data repo, never in the public code repo.
+This repo is public. Every number, name and account detail in code, tests, comments, docs and commit
+messages must be made up, never copied or rounded from the owner's data, a screenshot or an API reply.
+A push that matches real data is stopped by `.githooks/pre-push` (`scripts/check-private.py`). In a new clone run
+`git config core.hooksPath .githooks`; off the server also set `privacy.host` and `privacy.path`. Never skip it with
+`--no-verify`. It catches exact matches only, so it does not replace the rule.
 
 Local invariants:
 - Source and runtime live on the server (`~/docker/networth-tracker`); build and test there.
