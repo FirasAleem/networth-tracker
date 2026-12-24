@@ -143,9 +143,11 @@ export default function Transactions() {
 
       <div className="glass rounded-2xl p-5 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <SectionTitle>Ledger</SectionTitle>
+          <SectionTitle>Bank &amp; Cash</SectionTitle>
           {accounts.length > 1 && <Segmented label="Account" options={[['all', 'All'], ...accounts.map(a => [a, a])]} value={filter} onChange={v => { setFilter(v); setAll(false) }} />}
         </div>
+
+        <p className="mt-2 text-[13px] text-slate-400">Money in and out of your bank account and cash, added by hand, from a file or by an AI update. A record only: balances and net worth don't use it.</p>
 
         {transactions.length === 0 && <p className="mt-4 text-sm text-slate-400">No transactions{filter !== 'all' ? ` for ${filter}` : ''} yet.</p>}
         {listed.map((t, i) => {

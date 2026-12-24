@@ -22,7 +22,7 @@ const TABS = [
   { id: 'holdings', label: 'Holdings' },
   { id: 'transactions', label: 'Transactions' },
 ]
-const SUBTABS = [['ledger', 'Ledger'], ['trips', 'Trips']]
+const SUBTABS = [['ledger', 'Bank & Cash'], ['trips', 'Trips']]
 
 // Demo mode lives in a cookie so the server answers every request from its sample database.
 const demoOn = () => /(?:^|;\s*)nw_demo=1(?:;|$)/.test(document.cookie)
