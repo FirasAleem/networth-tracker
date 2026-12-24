@@ -240,7 +240,7 @@ export default function Installments({ summary, onUpdate }) {
                 </div>
               }
             >
-              {form?.id === plan.id ? formEl : (
+              {editing && form?.id === plan.id ? formEl : (
                 <div className="space-y-3">
                   <p className="text-[13px] text-slate-400">
                     <Sar value={plan.perInstallment} /> × {plan.count}
@@ -248,7 +248,7 @@ export default function Installments({ summary, onUpdate }) {
                     {' · '}{plan.paid} of {plan.payments ?? plan.count} paid
                   </p>
                   {/* Tap a payment to tick up to it, or tap a paid one to undo back to it. */}
-                  <div role="group" aria-label={`${plan.name} payments`} className="flex flex-wrap gap-1.5">
+                  {editing && <div role="group" aria-label={`${plan.name} payments`} className="flex flex-wrap gap-1.5">
                     {Array.from({ length: plan.payments ?? plan.count }, (_, i) => {
                       const paid = i < plan.paid
                       const last = isBalloon && i === plan.count // the balloon is the final payment
@@ -265,15 +265,15 @@ export default function Installments({ summary, onUpdate }) {
                         </button>
                       )
                     })}
-                  </div>
-                  <Pill onClick={() => openForm(toForm(plan))}>Edit plan</Pill>
+                  </div>}
+                  {editing && <Pill onClick={() => openForm(toForm(plan))}>Edit plan</Pill>}
                 </div>
               )}
             </Row>
           )
         })}
       </div>
-      {form && !form.id ? <div className="mt-3">{formEl}</div> : editing && <AddButton onClick={() => { setOpenId(null); openForm({ ...EMPTY }) }}>Add a plan</AddButton>}
+      {editing && form && !form.id ? <div className="mt-3">{formEl}</div> : editing && <AddButton onClick={() => { setOpenId(null); openForm({ ...EMPTY }) }}>Add a plan</AddButton>}
     </Section>
   )
 }

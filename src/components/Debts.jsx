@@ -56,7 +56,7 @@ export default function Debts({ summary, onUpdate }) {
       <PendingItems owed summary={summary} onUpdate={onUpdate} />
 
       {summary.debts.creditors.map(c => <Creditor key={c.creditor} c={c} fx={summary.fx} onUpdate={onUpdate} />)}
-      {adding
+      {editing && adding
         ? <div className="glass rounded-2xl p-5 sm:p-6"><DebtForm initial={{ creditor: '' }} onDone={() => { setAdding(false); onUpdate() }} onCancel={() => setAdding(false)} /></div>
         : editing && <div className="px-1 -mt-2"><AddButton onClick={() => setAdding(true)}>Add a debt to someone else</AddButton></div>}
       {/* Two columns once there's room (iPad, Mac); one on phones. */}
@@ -117,11 +117,13 @@ function Creditor({ c, fx, onUpdate }) {
             {c.routes.map(r => {
               const best = c.routes.every(o => o === r || r.sar <= o.sar + 0.005)
               const savings = other ? Math.abs(sel.sar - other.sar) : 0
+              const chosen = r.route === c.route
+              const Tag = editing ? 'button' : 'div'
               return (
-                <button key={r.route} onClick={() => choose(r.route)} aria-pressed={r.route === c.route}
-                  className={`text-left p-4 rounded-xl border transition-colors ${r.route === c.route ? 'border-[#0A84FF] bg-[#0A84FF]/10' : 'border-white/[0.06] bg-dark-700 hover:border-white/20'}`}>
+                <Tag key={r.route} {...(editing && { type: 'button', onClick: () => choose(r.route), 'aria-pressed': chosen })}
+                  className={`text-left p-4 rounded-xl border transition-colors ${chosen ? 'border-[#0A84FF] bg-[#0A84FF]/10' : `border-white/[0.06] bg-dark-700 ${editing ? 'hover:border-white/20' : ''}`}`}>
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-sm font-medium text-slate-100">Settle in {r.route}</span>
+                    <span className="text-sm font-medium text-slate-100">{chosen && !editing ? 'Settling' : 'Settle'} in {r.route}</span>
                     {best && savings > 0.01 && (
                       <span className="text-xs font-medium px-2 py-0.5 rounded-full bg-[#30D158]/15 text-[#30D158]">
                         Saves <Sar value={savings} size={9} />
@@ -130,11 +132,11 @@ function Creditor({ c, fx, onUpdate }) {
                   </div>
                   <p className="mt-0.5 text-[13px] text-slate-400">{nativeText(r.native)}</p>
                   <p className="mt-2 text-xl font-semibold text-white"><Sar value={r.sar} size={14} /></p>
-                </button>
+                </Tag>
               )
             })}
           </div>
-          {editRate ? (
+          {editing && editRate ? (
             <form onSubmit={e => { e.preventDefault(); saveRate(rate || null) }} className="mt-3 flex flex-wrap items-center gap-2">
               <input aria-label="Your bank’s EUR/USD rate" autoFocus type="number" step="any" min="0" value={rate} onChange={e => setRate(e.target.value)} placeholder={fx.eurusd.toFixed(4)} className={`${INPUT} w-32`} />
               <Pill primary type="submit">Use this rate</Pill>
@@ -151,9 +153,9 @@ function Creditor({ c, fx, onUpdate }) {
                   <span>Break-even <strong className="text-slate-200 font-medium tabular-nums">{c.breakEven.toFixed(4)}</strong></span>
                 )}
               </div>
-              {fx.source === 'manual'
+              {editing && (fx.source === 'manual'
                 ? <button onClick={() => { setRate(''); saveRate(null) }} className="text-[#409CFF] hover:text-white font-medium">Use live rate</button>
-                : <button onClick={() => setEditRate(true)} className="text-[#409CFF] hover:text-white font-medium">Set bank rate</button>}
+                : <button onClick={() => setEditRate(true)} className="text-[#409CFF] hover:text-white font-medium">Set bank rate</button>)}
             </div>
           )}
         </>
@@ -164,13 +166,13 @@ function Creditor({ c, fx, onUpdate }) {
           <Row key={r.id} title={r.label}
             subtitle={dots([r.route && `Only if settling in ${r.route}`, r.note])}
             value={r.currency === 'SAR' ? <Sar value={r.amount} /> : fmtCur(r.amount, r.currency)}
-            open={form?.id === r.id}
-            onToggle={() => setForm(form?.id === r.id ? null : { ...r, route: r.route || '', note: r.note || '' })}>
+            open={editing && form?.id === r.id}
+            onToggle={editing ? () => setForm(form?.id === r.id ? null : { ...r, route: r.route || '', note: r.note || '' }) : undefined}>
             {form?.id === r.id && <DebtForm initial={form} onDone={done} onCancel={() => setForm(null)} onDelete={() => remove(r)} />}
           </Row>
         ))}
       </div>
-      {form && !form.id
+      {editing && form && !form.id
         ? <div className="mt-3"><DebtForm initial={form} onDone={done} onCancel={() => setForm(null)} /></div>
         : editing && <AddButton onClick={() => setForm({ creditor: c.creditor })}>Add an item</AddButton>}
     </Section>
@@ -218,8 +220,8 @@ function Cards({ summary, onUpdate }) {
         {cards.map(c => <CardRow key={c.id} c={c} onUpdate={onUpdate} live={summary.cardsSync?.cardIds?.includes(c.id) ? (summary.cardsSync.synced ? 'live' : 'offline') : null} />)}
         {rewards.map(r => <RewardRow key={r.id} r={r} onUpdate={onUpdate} />)}
       </div>
-      {adding === 'card' && <RowForm table="cards" fields={CARD_FIELDS} initial={{ name: '', last4: '', credit_limit: '', available: '', available_as_of: today() }} onDone={added} onCancel={() => setAdding(null)} />}
-      {adding === 'reward' && <RowForm table="rewards" fields={REWARD_FIELDS} initial={{ name: '', unit: 'points', balance: '', value_per_unit: '', as_of: today() }} onDone={added} onCancel={() => setAdding(null)} />}
+      {editing && adding === 'card' && <RowForm table="cards" fields={CARD_FIELDS} initial={{ name: '', last4: '', credit_limit: '', available: '', available_as_of: today() }} onDone={added} onCancel={() => setAdding(null)} />}
+      {editing && adding === 'reward' && <RowForm table="rewards" fields={REWARD_FIELDS} initial={{ name: '', unit: 'points', balance: '', value_per_unit: '', as_of: today() }} onDone={added} onCancel={() => setAdding(null)} />}
       {editing && !adding && (
         <div className="mt-1 flex gap-6">
           <AddButton onClick={() => setAdding('card')}>Add card</AddButton>
@@ -269,6 +271,7 @@ function CardRow({ c, onUpdate, live }) {
   const [open, setOpen] = useState(false)
   const [mode, setMode] = useState(null) // 'edit' | 'refund'
   const [refund, setRefund] = useState({ label: '', amount: '' })
+  const editing = useEditing()
   const pct = c.used == null || !c.credit_limit ? 0 : Math.min(100, Math.max(0, (c.used / c.credit_limit) * 100))
   // Red only when the limit is reached, amber when it's close.
   const bar = pct >= 99.5 || c.available < 0 ? 'bg-loss' : pct >= 85 ? 'bg-amber-400' : 'bg-accent-light'
@@ -294,6 +297,7 @@ function CardRow({ c, onUpdate, live }) {
     onUpdate()
   }
 
+  const details = c.plans.length > 0 || c.credits.length > 0
   const attention = [
     c.statement_due > 0 && <span key="s" className="text-amber-400">Statement <Sar value={c.statement_due} size={9} /> due{c.statement_due_date ? ` ${fmtDate(c.statement_due_date, false)}` : ''}</span>,
     c.creditsTotal > 0 && <span key="r" className="text-gain"><Sar value={c.creditsTotal} size={9} sign /> refund{c.credits.length > 1 ? 's' : ''} due</span>
@@ -312,7 +316,7 @@ function CardRow({ c, onUpdate, live }) {
       subtitle={c.available == null ? 'Available credit not set' : dots([<>Available <Sar value={c.available} size={9} /></>, c.available_as_of && fmtDate(c.available_as_of, false)])}
       value={c.used == null ? null : <Sar value={c.used} size={12} />}
       valueSub={<>of <Sar value={c.credit_limit} size={9} /></>}
-      open={open} onToggle={() => { setOpen(o => !o); setMode(null) }}
+      open={open && (details || editing)} onToggle={details || editing ? () => { setOpen(o => !o); setMode(null) } : undefined}
       below={<>
         <div role="progressbar" aria-label={`${c.name} used`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(pct)} className="mt-3 h-1.5 rounded-full bg-dark-600 overflow-hidden">
           <div className={`h-full rounded-full ${bar}`} style={{ width: `${pct}%` }} />
@@ -321,7 +325,7 @@ function CardRow({ c, onUpdate, live }) {
       </>}
     >
       <div className="space-y-3">
-        {(c.plans.length > 0 || c.credits.length > 0) && (
+        {details && (
           <div className="rounded-xl bg-dark-700/70 px-3.5 divide-y divide-dark-600 text-[13px]">
             {c.plans.map(p => (
               <div key={p.id} className="flex justify-between gap-3 py-2.5">
@@ -336,10 +340,10 @@ function CardRow({ c, onUpdate, live }) {
                   <span className="text-gain"><Sar value={p.amount} size={9} sign /></span>
                 </div>
                 {p.source_ref && <p className="mt-0.5 text-slate-400">Closes by itself when the bank texts</p>}
-                <div className="mt-1 flex gap-4">
+                {editing && <div className="mt-1 flex gap-4">
                   <button onClick={() => settle(p, 'done')} title="Then update Available" className="text-accent-light hover:text-white">It arrived</button>
                   <button onClick={() => settle(p, 'delete')} className="text-slate-400 hover:text-loss">Remove</button>
-                </div>
+                </div>}
               </div>
             ))}
             {c.creditsTotal > 0 && c.availableAfter != null && (
@@ -350,16 +354,16 @@ function CardRow({ c, onUpdate, live }) {
             )}
           </div>
         )}
-        {mode === 'edit' && <RowForm table="cards" id={c.id} fields={CARD_FIELDS} initial={c} onDone={done} onCancel={() => setMode(null)} onDelete={remove}
+        {editing && mode === 'edit' && <RowForm table="cards" id={c.id} fields={CARD_FIELDS} initial={c} onDone={done} onCancel={() => setMode(null)} onDelete={remove}
           note={live ? 'Available credit and the statement follow the bank texts. What you type here holds until the next text about this card.' : null} />}
-        {mode === 'refund' && (
+        {editing && mode === 'refund' && (
           <form onSubmit={addRefund} className={`${FORM} sm:grid-cols-3`}>
             <Field label="Refund for" className="col-span-2"><input autoFocus value={refund.label} onChange={e => setRefund(r => ({ ...r, label: e.target.value }))} required className={INPUT} /></Field>
             <Field label={<>Amount in <RiyalSymbol size={9} className="inline" /></>} className="col-span-2 sm:col-span-1"><input type="number" step="any" min="0" value={refund.amount} onChange={e => setRefund(r => ({ ...r, amount: e.target.value }))} required className={INPUT} /></Field>
             <FormButtons onCancel={() => setMode(null)} />
           </form>
         )}
-        {!mode && (
+        {editing && !mode && (
           <div className="flex flex-wrap gap-2">
             <Pill onClick={() => setMode('edit')}>Edit card</Pill>
             <Pill onClick={() => setMode('refund')}>Add a refund due</Pill>
@@ -372,6 +376,7 @@ function CardRow({ c, onUpdate, live }) {
 
 function RewardRow({ r, onUpdate }) {
   const [edit, setEdit] = useState(false)
+  const editing = useEditing()
   async function remove() {
     if (!confirm(`Delete “${r.name}”?`)) return
     const err = await send('DELETE', `/api/rows/rewards/${r.id}`)
@@ -387,7 +392,7 @@ function RewardRow({ r, onUpdate }) {
       open={edit} onToggle={() => setEdit(e => !e)}
     >
       <p className="text-[13px] text-slate-400">Points aren't counted as money anywhere.</p>
-      <RowForm table="rewards" id={r.id} fields={REWARD_FIELDS} initial={r} onDone={() => { setEdit(false); onUpdate() }} onCancel={() => setEdit(false)} onDelete={remove} />
+      {editing && <RowForm table="rewards" id={r.id} fields={REWARD_FIELDS} initial={r} onDone={() => { setEdit(false); onUpdate() }} onCancel={() => setEdit(false)} onDelete={remove} />}
     </Row>
   )
 }
@@ -522,11 +527,11 @@ function PendingItems({ summary, onUpdate, owed = false }) {
           plan && `Pays the ${plan.name} installment`
         ])}
         value={alone ? null : owed ? <Sar value={p.amount} /> : <span className={p.amount > 0 ? 'text-gain' : 'text-loss'}><Sar value={p.amount} sign /></span>}
-        open={openId === p.id} onToggle={() => { setOpenId(openId === p.id ? null : p.id); close() }}>
-        {form?.id === p.id ? formEl : (
+        open={openId === p.id && !!(p.note || editing)} onToggle={p.note || editing ? () => { setOpenId(openId === p.id ? null : p.id); close() } : undefined}>
+        {editing && form?.id === p.id ? formEl : (
           <div className="space-y-3">
             {p.note && <p className="text-[13px] leading-relaxed text-slate-400 max-w-prose">{p.note}</p>}
-            <div className="flex flex-wrap gap-2">
+            {editing && <div className="flex flex-wrap gap-2">
               {isLiveDad && (
                 <Pill onClick={syncDadNow} disabled={syncingDad}>
                   {syncingDad ? 'Syncing…' : 'Sync from Dollarbird'}
@@ -536,7 +541,7 @@ function PendingItems({ summary, onUpdate, owed = false }) {
                 {isDone ? 'Not done after all' : p.amount > 0 ? 'Mark received' : 'Mark paid'}
               </Pill>
               <Pill onClick={() => setForm(toForm(p))}>Edit</Pill>
-            </div>
+            </div>}
           </div>
         )}
       </Row>
@@ -571,7 +576,7 @@ function PendingItems({ summary, onUpdate, owed = false }) {
           <div><p className="text-xs text-slate-400">Net</p><p className="text-white"><Sar value={net} sign /></p></div>
         </div>
       )}
-      {form && !form.id ? <div className="mt-3">{formEl}</div> : (editing || done.length > 0) && (
+      {editing && form && !form.id ? <div className="mt-3">{formEl}</div> : (editing || done.length > 0) && (
         <div className="mt-1 flex items-center justify-between gap-4">
           {editing && <AddButton onClick={() => { setOpenId(null); setForm({ label: '', dir: 'in', amount: '', date: '', status: owed ? 'expected' : 'confirmed', installment_id: '', note: '', person: '', since_date: owed ? today() : '', agreed: 1 }) }}>{owed ? 'Add what someone owes you' : 'Add something pending'}</AddButton>}
           {done.length > 0 && (

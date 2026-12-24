@@ -7,6 +7,7 @@ import { Hero, SectionTitle, dots } from './ui'
 import { fmtMoney, fmtCur, downloadCsv } from '../lib/format'
 import { fmtDate } from '../lib/dates'
 import { send } from '../lib/api'
+import { useEditing } from '../lib/edit'
 
 // Base categories; any others already used in the data are offered too (see `categories` below).
 const CATEGORIES = [
@@ -244,6 +245,7 @@ export default function Trips({ onUpdate, tripId: openId, onOpenTrip: setOpenId 
 
 function TripDetail({ trip, data, categories, error, clearError, onBack, update, reset }) {
   const { fx } = data
+  const editing = useEditing()
   const [leg, setLeg] = useState('all')
   const [open, setOpen] = useState(() => new Set())
   const [query, setQuery] = useState('')
@@ -559,7 +561,7 @@ function TripDetail({ trip, data, categories, error, clearError, onBack, update,
         defaultOpen={false}
       >
         <p className="mb-4 text-[13px] text-slate-400">
-          Counted charges appear in the categories above. Tap any row to change its category, share, or note.
+          Counted charges appear in the categories above. Tap a row {editing ? 'to change its category, share or note' : 'for its details'}.
         </p>
 
         <div className="flex flex-wrap items-center gap-2.5 mb-4">
@@ -628,9 +630,10 @@ function TripDetail({ trip, data, categories, error, clearError, onBack, update,
   )
 }
 
-// One trip line: calm summary row plus an inline detail & edit drawer opened on tap.
+// One trip line. Tapping it shows its details, and the controls to change them when editing is on.
 function ItemRow({ it, fx, byId, legName, categories, update, reset }) {
   const [edit, setEdit] = useState(false)
+  const editing = useEditing()
   const [share, setShare] = useState(it.share ?? '')
   const [note, setNote] = useState(it.note ?? '')
   useEffect(() => { setShare(it.share ?? ''); setNote(it.note ?? '') }, [it.share, it.note])
@@ -712,7 +715,7 @@ function ItemRow({ it, fx, byId, legName, categories, update, reset }) {
               {it.note}
             </p>
           )}
-          <div className="flex flex-wrap items-end gap-3">
+          {editing && <div className="flex flex-wrap items-end gap-3">
             {(isCardCheck || isFundingToggle) && (
               <label className="inline-flex items-center gap-2 min-h-[40px] sm:min-h-[36px] px-3 rounded-xl bg-dark-600 border border-dark-500 text-xs text-slate-200 cursor-pointer">
                 <input
@@ -772,9 +775,11 @@ function ItemRow({ it, fx, byId, legName, categories, update, reset }) {
                 <RotateCcw size={13} aria-hidden="true" /> Reset
               </button>
             )}
-          </div>
+          </div>}
           <p className="text-xs text-slate-400">
             {dots([
+              !editing && it.category,
+              !editing && isCardCheck && (it.counts ? 'Counted' : 'Not counted'),
               it.source,
               it.kind === 'card' ? <span key="p">Posted <Sar value={it.gross || 0} size={9} /></span> : null
             ])}
