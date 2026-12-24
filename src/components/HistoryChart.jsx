@@ -105,7 +105,7 @@ export default function HistoryChart({ account = 'all', title = 'Balance History
       ) : (
         <div className={fill ? 'flex-1 min-h-0' : ''} style={fill ? { minHeight: height } : { height }}>
           <ResponsiveContainer width="100%" height="100%">
-            <AreaChart data={series} margin={{ top: 4, right: 12, bottom: 0, left: 0 }}>
+            <AreaChart data={series} margin={{ top: 4, right: 26, bottom: 0, left: 0 }}>
               <defs>
                 <linearGradient id="nwStroke" x1="0" y1="0" x2="1" y2="0">
                   <stop offset="0%" stopColor={isUp ? '#BF5AF2' : '#FF375F'} />

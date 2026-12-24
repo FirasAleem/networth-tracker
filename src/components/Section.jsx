@@ -23,7 +23,7 @@ export default function Section({ id, title, summary, defaultOpen = true, childr
           <h3 className="text-sm font-medium text-slate-300 uppercase tracking-wider break-words">{title}</h3>
           {/* After the title, so the title lines up with what is under it. */}
           <ChevronDown size={16} className={`-ml-1 shrink-0 text-slate-500 transition-transform ${open ? '' : '-rotate-90'}`} />
-          {summary != null && <span className="ml-auto pl-2 text-sm font-semibold text-white whitespace-nowrap">{summary}</span>}
+          {summary != null && <span className="ml-auto pl-2 text-sm font-semibold text-white text-right">{summary}</span>}
         </button>
       </div>
       {open && <div className="px-5 sm:px-6 pb-5 sm:pb-6">{children}</div>}

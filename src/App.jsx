@@ -95,7 +95,7 @@ export default function App() {
       {demo && (
         <div className="bg-amber-500/15 border-b border-amber-500/30 text-amber-300 text-xs sm:text-sm text-center px-4 py-2">
           {guest ? 'Sample data: play around, it resets daily' : 'Demo mode: sample data'}
-          {!guest && <button onClick={() => setDemo(false)} className="ml-3 font-medium underline underline-offset-2 hover:text-white">Exit</button>}
+          {!guest && <button onClick={() => setDemo(false)} className="ml-1 px-2 py-2 -my-2 font-medium underline underline-offset-2 hover:text-white">Exit</button>}
         </div>
       )}
       {editing && (
@@ -112,7 +112,7 @@ export default function App() {
                 key={t.id}
                 onClick={() => open(t.id)}
                 aria-current={!showFuture && tab === t.id ? 'page' : undefined}
-                className={`flex-auto sm:flex-none px-1.5 sm:px-5 py-2 rounded-lg text-sm font-medium whitespace-nowrap transition-all ${
+                className={`flex-auto sm:flex-none px-1.5 max-[359px]:px-1 sm:px-5 py-2 rounded-lg text-sm max-[359px]:text-xs font-medium whitespace-nowrap transition-all ${
                   !showFuture && tab === t.id
                     ? 'bg-[#0070E0] text-white shadow-sm'
                     : 'text-slate-400 hover:text-white hover:bg-dark-600'

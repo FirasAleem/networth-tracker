@@ -679,7 +679,7 @@ function Forecast({ summary }) {
 
       <div className="mt-5 h-56 sm:h-64 -ml-1">
         <ResponsiveContainer width="100%" height="100%">
-          <LineChart data={daily} margin={{ top: 5, right: 12, left: 0, bottom: 0 }}>
+          <LineChart data={daily} margin={{ top: 5, right: 26, left: 0, bottom: 0 }}>
             <XAxis dataKey="date" tickFormatter={d => fmtDate(d, false)} tick={{ fontSize: 11, fill: '#7c8799' }} axisLine={false} tickLine={false} minTickGap={36} />
             <YAxis tickFormatter={fmtShort} tick={{ fontSize: 11, fill: '#7c8799' }} axisLine={false} tickLine={false} width={46} domain={['auto', 'auto']} />
             <ReferenceLine y={0} stroke="#32323f" />

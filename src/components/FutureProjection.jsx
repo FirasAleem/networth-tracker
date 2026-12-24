@@ -221,7 +221,7 @@ export default function FutureProjection({ summary, onBack }) {
 
             <div className="h-64 sm:h-80 -ml-1">
               <ResponsiveContainer width="100%" height="100%">
-                <ComposedChart data={proj.chartSeries} margin={{ top: 8, right: 14, left: 0, bottom: 0 }}>
+                <ComposedChart data={proj.chartSeries} margin={{ top: 8, right: 26, left: 0, bottom: 0 }}>
                   <defs>
                     <linearGradient id="fpInv" x1="0" y1="0" x2="0" y2="1">
                       <stop offset="0%" stopColor="#BF5AF2" stopOpacity={0.50} />

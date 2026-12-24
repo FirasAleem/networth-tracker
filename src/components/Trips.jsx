@@ -39,7 +39,7 @@ const counts = it => it.kind === 'shared' || ((it.kind === 'funding' || it.kind 
 
 const isLoose = name => name === 'Not itemised' || name === 'Paid from other money'
 const isAdjustment = c => isLoose(c.name) || c.name === 'Rounding vs group balances' || c.amount < 0
-const looseLabel = v => (v < 0 ? 'Paid from other money' : 'Not itemised')
+const looseLabel = v => (v < 0 ? 'Paid from Other Money' : 'Not Itemised')
 const looseHint = v => v < 0
   ? "Itemised costs paid outside this trip's recorded funding (daily spending, Chase, or authorisations that never posted). The trip total excludes them."
   : 'Funded trip money not yet tied to a specific item. Count card charges below to break it down.'
@@ -413,10 +413,12 @@ function TripDetail({ trip, data, categories, error, clearError, onBack, update,
                       <span className="min-w-0 text-[15px] text-slate-100">{c.name}</span>
                       {rows.length > 0 && <span className="hidden sm:inline text-[13px] text-slate-400">{rows.length}</span>}
                       <span className="ml-auto shrink-0 text-[15px] font-medium text-white tabular-nums"><Sar value={c.amount} size={11} /></span>
-                      <span className="w-9 shrink-0 text-right text-[13px] text-slate-400 tabular-nums">{pctText(pct)}</span>
                     </div>
-                    <div className="mt-2 ml-[34px] h-1.5 rounded-full bg-dark-600/80 overflow-hidden" aria-hidden="true">
-                      <div className="h-full rounded-full" style={{ width: `${Math.max(1, Math.min(100, pct))}%`, backgroundColor: color(c.name) }} />
+                    <div className="mt-1 ml-[25px] flex items-center gap-2.5">
+                      <div className="flex-1 h-1.5 rounded-full bg-dark-600/80 overflow-hidden" aria-hidden="true">
+                        <div className="h-full rounded-full" style={{ width: `${Math.max(1, Math.min(100, pct))}%`, backgroundColor: color(c.name) }} />
+                      </div>
+                      <span className="w-9 shrink-0 text-right text-[13px] text-slate-400 tabular-nums">{pctText(pct)}</span>
                     </div>
                   </button>
                   {isOpen && (
@@ -650,6 +652,12 @@ function ItemRow({ it, fx, byId, legName, categories, update, reset }) {
     legName && legName[it.trip_id] && it.trip_id !== Object.keys(legName)[0] ? legName[it.trip_id] : null
   ])
 
+  // What stands behind the amount: your part of a shared bill, or what a payment went to.
+  const extra = it.kind === 'shared'
+    ? `${fmtCur(it.share || 0, it.currency)} of ${fmtCur(it.gross || 0, it.currency)}${it.paid ? ` · paid ${fmtCur(it.paid, it.currency)}` : ''}`
+    : it.kind === 'card' ? !!it.counts && it.share != null && <>of <Sar value={it.gross} size={9} /></>
+    : it.kind === 'funding' && (it.counts ? it.category : 'Pool')
+
   const shareId = `share-${it.id}`
   const noteId = `note-${it.id}`
   const catId = `cat-${it.id}`
@@ -677,32 +685,25 @@ function ItemRow({ it, fx, byId, legName, categories, update, reset }) {
                   <span className="shrink-0 text-[11px] px-1.5 py-0.5 rounded-md bg-indigo-500/20 text-indigo-200">Shared</span>
                 )}
               </div>
-              {sub && <p className="mt-0.5 text-[13px] text-slate-400">{sub}</p>}
             </div>
 
             <div className="text-right shrink-0">
               {it.kind === 'shared' ? (
                 <>
                   <p className="text-[14px] sm:text-[15px] font-medium text-slate-100 tabular-nums"><Sar value={sar} size={10} /></p>
-                  <p className="mt-0.5 text-xs text-slate-400 tabular-nums">
-                    {fmtCur(it.share || 0, it.currency)} of {fmtCur(it.gross || 0, it.currency)}
-                    {it.paid ? ` · paid ${fmtCur(it.paid, it.currency)}` : ''}
-                  </p>
                 </>
               ) : (
                 <>
                   <p className={`text-[14px] sm:text-[15px] font-medium tabular-nums ${isCounted ? 'text-slate-100' : 'text-slate-400'}`}>
                     <Sar value={it.kind === 'card' && it.counts ? sar : it.gross || 0} size={10} />
                   </p>
-                  {it.kind === 'card' && !!it.counts && it.share != null && (
-                    <p className="mt-0.5 text-xs text-slate-400 tabular-nums">of <Sar value={it.gross} size={9} /></p>
-                  )}
-                  {it.kind === 'funding' && (
-                    <p className="mt-0.5 text-xs text-slate-400">{it.counts ? it.category : 'Pool'}</p>
-                  )}
                 </>
               )}
             </div>
+          </div>
+          <div className="mt-0.5 flex flex-wrap items-baseline justify-between gap-x-3 text-[13px] text-slate-400">
+            {sub && <span>{sub}</span>}
+            {extra && <span className="ml-auto text-xs tabular-nums">{extra}</span>}
           </div>
         </button>
       </div>

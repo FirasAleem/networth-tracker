@@ -222,7 +222,7 @@ export default function HoldingDetail({ holding, usdToSar = 3.75, onClose, onUpd
             <div className="h-[260px] flex items-center justify-center text-slate-500 text-sm">No price history available</div>
           ) : (
             <ResponsiveContainer width="100%" height={260}>
-              <AreaChart data={series} margin={{ top: 4, right: 12, bottom: 0, left: 0 }}>
+              <AreaChart data={series} margin={{ top: 4, right: 26, bottom: 0, left: 0 }}>
                 <defs>
                   <linearGradient id="hdGrad" x1="0" y1="0" x2="0" y2="1">
                     <stop offset="0%" stopColor={isUp ? '#30D158' : '#FF453A'} stopOpacity={0.25} />
