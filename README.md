@@ -227,8 +227,8 @@ back and forward work, a refresh stays put, and any view can be bookmarked.
   share) to move it into its category. The total never changes. Every edit can be
   reset. Export a trip as CSV or JSON.
 - **Debts**: every list (cards, pending, installments, a person's items) shows each row as a name,
-  one short line and the amount; tap a row for its notes and actions (Edit, Mark received, It
-  arrived), and delete from inside the edit form. Each person you owe is a section that folds down to the amount. A creditor
+  one short line and the amount; tap a row for its notes and details. With **Edit by hand** on
+  (the ··· menu), it also shows its actions (Edit, Mark received, It arrived), and delete is inside the edit form. Each person you owe is a section that folds down to the amount. A creditor
   with two ways to settle (e.g. a carried balance in EUR or its original USD) shows both;
   only the chosen one counts, valued at the live EUR/USD (or your bank's rate), with the
   rate at which they'd cost the same. **Cards**: each card's limit and latest available
@@ -239,13 +239,13 @@ back and forward work, a refresh stays put, and any view can be bookmarked.
   money coming from a named person, with a total each, how long each item has waited and a
   "Not agreed yet" mark for a disputed sum; it adds nothing to net worth. **Pending** lists other money
   in or out of the bank (reimbursements, statements); a payment can be linked to an
-  installment plan so marking it done ticks that installment. The **forecast** runs the
+  installment plan so marking it done ticks that installment. The **forecast**, folded until you open it, runs the
   next 12 months in two layers, the bank (which pays the bills) and bank + savings: dated
   pending items, every scheduled installment and billed statement, expected savings profit
   (with a rate: rate × days / 360 on the balance so far, so it compounds; plus any monthly
   rewards set on the account) and dividends. It says when the bank dips below zero and how
   much would need moving in from savings, and warns only if bank and savings together run
-  short. The chart shows the two cash layers; tap Net worth or After debts to add those lines.
+  short. The chart shows the two cash layers; tap Net Worth or After Debts to add those lines.
   The next few events are listed by month (Show all for the rest). Items with no date are listed apart instead of being placed on today. Dividends repeat last year's
   ex-dates (from Yahoo) at the latest rate per share, paid 10 days after the
   ex-date; once a dividend goes ex it shows as confirmed. A holding's **extra

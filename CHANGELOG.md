@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-24 (Second pass over every page)
+- With **Edit by hand** off, nothing on any page can change data. Before, a stray tap could switch how a debt is settled, tick an installment, or open an edit form. Rows now open to their details only.
+- Names, notes and balances wrap instead of being cut off. A long transaction note shows two lines, and the rest on a tap. The Future timeline shows its running balance in full.
+- A holding opens with its chart first, then purchases and the five latest matching transactions. The sheet closes with Escape and holds the page behind it still.
+- Debts: the forecast is folded until opened, with any "runs short" or "runs low" date in its heading.
+- Trips: a line's name and amount share the first row, and everything else sits under them.
+- Bigger tap areas on phones, whole date labels at the right edge of charts, and a menu that fits a 320 point screen.
+- Capitals match across the forecast, trip and pending figures.
+
 ## 2026-12-24 (Calmer pages)
 - The site opens for reading. Add, edit and delete controls stay hidden until **Edit by hand** is switched on in the new ··· menu, which also holds the AI handoff, Export everything, Copy to Notes and demo mode. Nothing was removed, and no route, export or import format changed.
 - Dashboard: the five tiles line up from the top ("Owed to Friends" sat lower because a stretched button centres its content), "Physical Cash" has its capital, all headings share one style, holding amounts line up in a column, and the three buttons under the headline are one size. The bars repeating the allocation ring are gone.

@@ -32,9 +32,9 @@ Local invariants:
   a net worth figure. `agreed` 0 (a disputed sum) is always `expected`, never `confirmed`.
 - Follow another app into that list only when its own books hold a sum due to the owner. A share or balance that belongs
   to someone else is not a debt to him.
-- The site is for reading; changes mostly come from an AI through the API or the handoff. Put every add, edit and
-  delete control behind `useEditing()` (`src/lib/edit.js`, the "Edit by hand" switch in `ToolsMenu.jsx`), or behind
-  tapping the row it belongs to. A new tool goes in that menu, not in the header.
+- The site is for reading; changes mostly come from an AI through the API or the handoff. Put every control that
+  changes data behind `useEditing()` (`src/lib/edit.js`, the "Edit by hand" switch in `ToolsMenu.jsx`). With it off,
+  tapping a row may only show more about it. A new tool goes in that menu, not in the header.
 - One look for each part, all in `src/components/ui.jsx`: `Hero` tops a page, `SectionTitle` (or the foldable `Section`)
   heads a card, `Segmented` picks a view. Names of figures and headings are in title case ("Physical Cash"), buttons
   and sentences in sentence case. Riyals are ⃁ (`Sar`), minus signs are −, never "SAR" or a hyphen.
