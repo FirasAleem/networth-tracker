@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect, useMemo, useRef } from 'react'
 import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer, ReferenceLine } from 'recharts'
 import { X, Plus, Trash2 } from 'lucide-react'
 import RiyalSymbol from './RiyalSymbol'
@@ -21,6 +21,15 @@ export default function HoldingDetail({ holding, usdToSar = 3.75, onClose, onUpd
   const [lots, setLots] = useState([])
   const [lotForm, setLotForm] = useState({ quantity: '', cost_price: '', purchase_date: '' })
   const [txns, setTxns] = useState([])
+  const [allTrades, setAllTrades] = useState(false)
+  const box = useRef(null)
+  // A real dialog: Escape closes it, the keyboard stays inside, and the page behind holds still.
+  useEffect(() => {
+    if (!box.current.open) box.current.showModal()
+    const { overflow } = document.body.style
+    document.body.style.overflow = 'hidden'
+    return () => { document.body.style.overflow = overflow }
+  }, [])
 
   const editing = useEditing()
   const hasPurchase = !!holding.purchase_date
@@ -136,19 +145,19 @@ export default function HoldingDetail({ holding, usdToSar = 3.75, onClose, onUpd
   }
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/70 p-0 sm:p-4 animate-fade-in"
-      onClick={onClose}
+    <dialog
+      ref={box}
+      aria-labelledby="holding-name"
+      onCancel={e => { e.preventDefault(); onClose() }}
+      onClick={e => { if (e.target === e.currentTarget) onClose() }}
+      className="m-0 mt-auto sm:m-auto w-full max-w-none sm:max-w-2xl max-h-[92dvh] p-0 overflow-y-auto overscroll-contain scrollbar-thin bg-dark-800 text-inherit border border-dark-600 rounded-t-2xl sm:rounded-2xl backdrop:bg-black/70 animate-fade-in"
     >
-      <div
-        className="bg-dark-800 border border-dark-600 rounded-t-2xl sm:rounded-2xl w-full sm:max-w-2xl max-h-[92vh] overflow-y-auto scrollbar-thin"
-        onClick={e => e.stopPropagation()}
-      >
+      <div className="pb-6">
         {/* Header */}
         <div className="flex items-start justify-between gap-4 p-6 pb-4">
           <div>
             <div className="flex items-center gap-2">
-              <h2 className="text-xl font-semibold text-white">{holding.name || holding.ticker}</h2>
+              <h2 id="holding-name" className="text-xl font-semibold text-white">{holding.name || holding.ticker}</h2>
               {holding.isFree && (
                 <span className="text-xs px-2 py-0.5 rounded-full bg-dark-600 text-slate-300">Free</span>
               )}
@@ -188,6 +197,68 @@ export default function HoldingDetail({ holding, usdToSar = 3.75, onClose, onUpd
           )}
         </div>
 
+        {/* Mode toggle + change */}
+        <div className="px-6 pt-5 flex items-center justify-between gap-4 flex-wrap">
+          <Segmented label="Chart" options={[['price', 'Share price'], ['value', 'Total value']]} value={mode} onChange={setMode} />
+          {series.length >= 2 && (
+            <p className="text-sm text-slate-400">
+              <span className={`font-medium ${isUp ? 'text-gain' : 'text-loss'}`}><Native value={change} currency={mode === 'price' ? holding.currency : 'SAR'} size={10} sign /></span>
+              {pct != null && ` · ${isUp ? '+' : '−'}${Math.abs(pct).toFixed(1)}%`}
+            </p>
+          )}
+        </div>
+
+        {/* Range + scope */}
+        <div className="px-6 pt-3 flex items-center justify-between gap-3 flex-wrap">
+          <Segmented fill label="Range" options={RANGES.map(r => [r.key, r.key])} value={range} onChange={setRange} />
+          {hasPurchase && <Segmented label="History" options={[['owned', 'Since bought'], ['all', 'All history']]} value={scope} onChange={setScope} />}
+        </div>
+
+        {/* Chart */}
+        <div className="px-6 pt-4">
+          {loading ? (
+            <div className="h-[260px] flex items-center justify-center text-slate-500 text-sm">Loading…</div>
+          ) : series.length < 2 ? (
+            <div className="h-[260px] flex items-center justify-center text-slate-500 text-sm">No price history available</div>
+          ) : (
+            <ResponsiveContainer width="100%" height={260}>
+              <AreaChart data={series} margin={{ top: 4, right: 12, bottom: 0, left: 0 }}>
+                <defs>
+                  <linearGradient id="hdGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor={isUp ? '#30D158' : '#FF453A'} stopOpacity={0.25} />
+                    <stop offset="100%" stopColor={isUp ? '#30D158' : '#FF453A'} stopOpacity={0} />
+                  </linearGradient>
+                </defs>
+                <XAxis
+                  dataKey="date" axisLine={false} tickLine={false} minTickGap={64}
+                  tick={{ fontSize: 11, fill: '#7c8799' }}
+                  tickFormatter={d => new Date(d).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' })}
+                />
+                <YAxis
+                  axisLine={false} tickLine={false} width={48}
+                  tick={{ fontSize: 11, fill: '#7c8799' }}
+                  domain={['auto', 'auto']}
+                  tickFormatter={fmtShort}
+                />
+                <Tooltip content={<CustomTooltip />} />
+                {costRef != null && (
+                  <ReferenceLine y={costRef} stroke="#64748b" strokeDasharray="4 4" strokeOpacity={0.6} />
+                )}
+                <Area
+                  type="monotone"
+                  dataKey={mode === 'value' ? 'value' : 'price'}
+                  stroke={isUp ? '#30D158' : '#FF453A'}
+                  strokeWidth={2}
+                  fill="url(#hdGrad)"
+                  isAnimationActive={false}
+                />
+              </AreaChart>
+            </ResponsiveContainer>
+          )}
+          {costRef != null && series.length >= 2 && (
+            <p className="text-xs text-slate-500 mt-2">The dashed line is what you paid</p>
+          )}
+        </div>
         {/* Purchase lots */}
         {(lots.length > 0 || editing) && <div className="px-6 pt-5">
           <div className="mb-2"><SectionTitle>Purchases</SectionTitle></div>
@@ -227,7 +298,7 @@ export default function HoldingDetail({ holding, usdToSar = 3.75, onClose, onUpd
           <div className="px-6 pt-5">
             <div className="mb-2"><SectionTitle>In Transactions</SectionTitle></div>
             <div className="space-y-1">
-              {trades.map(t => (
+              {(allTrades ? trades : trades.slice(0, 5)).map(t => (
                 <div key={t.id} className="flex items-center justify-between gap-3 text-sm bg-dark-700/50 rounded-lg px-3 py-2">
                   <div className="min-w-0">
                     <span className="text-slate-300">{t.category || ''}</span>
@@ -240,72 +311,13 @@ export default function HoldingDetail({ holding, usdToSar = 3.75, onClose, onUpd
                 </div>
               ))}
             </div>
+            {trades.length > 5 && (
+              <button type="button" onClick={() => setAllTrades(a => !a)} aria-expanded={allTrades} className="mt-1 py-2 text-sm text-accent-light hover:text-white">{allTrades ? 'Show less' : `Show all ${trades.length}`}</button>
+            )}
           </div>
         )}
 
-        {/* Mode toggle + change */}
-        <div className="px-6 pt-5 flex items-center justify-between gap-4 flex-wrap">
-          <Segmented label="Chart" options={[['price', 'Share price'], ['value', 'Total value']]} value={mode} onChange={setMode} />
-          {series.length >= 2 && (
-            <p className="text-sm text-slate-400">
-              <span className={`font-medium ${isUp ? 'text-gain' : 'text-loss'}`}><Native value={change} currency={mode === 'price' ? holding.currency : 'SAR'} size={10} sign /></span>
-              {pct != null && ` · ${isUp ? '+' : '−'}${Math.abs(pct).toFixed(1)}%`}
-            </p>
-          )}
-        </div>
-
-        {/* Range + scope */}
-        <div className="px-6 pt-3 flex items-center justify-between gap-3 flex-wrap">
-          <Segmented fill label="Range" options={RANGES.map(r => [r.key, r.key])} value={range} onChange={setRange} />
-          {hasPurchase && <Segmented label="History" options={[['owned', 'Since bought'], ['all', 'All history']]} value={scope} onChange={setScope} />}
-        </div>
-
-        {/* Chart */}
-        <div className="p-6 pt-4">
-          {loading ? (
-            <div className="h-[260px] flex items-center justify-center text-slate-500 text-sm">Loading…</div>
-          ) : series.length < 2 ? (
-            <div className="h-[260px] flex items-center justify-center text-slate-500 text-sm">No price history available</div>
-          ) : (
-            <ResponsiveContainer width="100%" height={260}>
-              <AreaChart data={series} margin={{ top: 4, right: 4, bottom: 0, left: 0 }}>
-                <defs>
-                  <linearGradient id="hdGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor={isUp ? '#30D158' : '#FF453A'} stopOpacity={0.25} />
-                    <stop offset="100%" stopColor={isUp ? '#30D158' : '#FF453A'} stopOpacity={0} />
-                  </linearGradient>
-                </defs>
-                <XAxis
-                  dataKey="date" axisLine={false} tickLine={false} minTickGap={64}
-                  tick={{ fontSize: 11, fill: '#7c8799' }}
-                  tickFormatter={d => new Date(d).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' })}
-                />
-                <YAxis
-                  axisLine={false} tickLine={false} width={48}
-                  tick={{ fontSize: 11, fill: '#7c8799' }}
-                  domain={['auto', 'auto']}
-                  tickFormatter={fmtShort}
-                />
-                <Tooltip content={<CustomTooltip />} />
-                {costRef != null && (
-                  <ReferenceLine y={costRef} stroke="#64748b" strokeDasharray="4 4" strokeOpacity={0.6} />
-                )}
-                <Area
-                  type="monotone"
-                  dataKey={mode === 'value' ? 'value' : 'price'}
-                  stroke={isUp ? '#30D158' : '#FF453A'}
-                  strokeWidth={2}
-                  fill="url(#hdGrad)"
-                  isAnimationActive={false}
-                />
-              </AreaChart>
-            </ResponsiveContainer>
-          )}
-          {costRef != null && series.length >= 2 && (
-            <p className="text-xs text-slate-500 mt-2">The dashed line is what you paid</p>
-          )}
-        </div>
       </div>
-    </div>
+    </dialog>
   )
 }
