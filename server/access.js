@@ -41,6 +41,13 @@ export function clientIp(req) {
 // proxy in between. Through the proxy or Docker's port mapping a request never looks like this.
 export const isDirect = req => !req.headers['x-forwarded-for'] && /^(127\.|::1$|::ffff:127\.)/.test(req.socket.remoteAddress || '')
 
+// Optional: a login proxy in front that has already let the owner in says so in a header, for example
+// OWNER_HEADER="X-Allowed: yes". Set it only if that proxy drops the header when a browser sends it.
+export function ownerByHeader(req, setting = process.env.OWNER_HEADER) {
+  const [name, value] = String(setting || '').split(':').map(s => s.trim())
+  return Boolean(name && value) && req.headers[name.toLowerCase()] === value
+}
+
 export function createAccess({ api = localApi, owner = process.env.TAILNET_OWNER || undefined, ttlMs = 60_000 } = {}) {
   const seen = new Map() // tailnet ip → { role, until }; only answers Tailscale gave are kept
   // 'owner' (your own tailnet device), 'guest' (the LAN, anyone else on the tailnet), or null (refuse).

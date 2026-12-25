@@ -60,6 +60,9 @@ refused.
   (`server/access.js`) whether the device belongs to the account that owns the server.
   Set `TAILNET_OWNER` to a Tailscale user ID if the server is a tagged node. Without
   the socket, tailnet devices are guests unless paired.
+- **Login proxy**: if a proxy in front already decides who gets in, set `OWNER_HEADER` (for example
+  `X-Allowed: yes`) and it is the owner who arrives with that header. The proxy must drop the header
+  when a browser sends it. Off unless set.
 - Keep the port behind a proxy that sets `X-Forwarded-For`; that header is how the app
   sees the real address. Requests from inside the container (loopback, no proxy) are
   the owner, which is what `pair.js` and local development rely on.

@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026-12-25 (One login in front)
+- A login proxy in front can say that the owner has arrived (`OWNER_HEADER`), so the browser needs no pairing of its own. Off unless set.
+
 ## 2026-12-24 (Faster opening, tools back at the top)
 - The page no longer waits for live feeds and prices. It draws from the figures the server already holds (`/api/summary?quick=1`) and updates when the fresh ones arrive. Before, the first visit in a while showed a spinner until the slowest feed answered or gave up after 5 seconds.
 - That feed now has 25 seconds to answer, so its figure is no longer marked as failed when it is only slow. A second request made while one is running waits for the same answer.

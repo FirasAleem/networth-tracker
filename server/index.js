@@ -9,7 +9,7 @@ import { parseCSV, parseDate, csvToTransactions, splitNew } from './csv.js'
 import { riyadhToday, accountValue, installmentState, debtSummary, forecastEvents, projectDividends } from './calc.js'
 import { computeTrips } from './trips.js'
 import { fillDemo } from './demo-data.js'
-import { createAccess, clientIp, isDirect } from './access.js'
+import { createAccess, clientIp, isDirect, ownerByHeader } from './access.js'
 import { COOKIE, COOKIE_DAYS, deviceFor, cookieToken } from './devices.js'
 import { holdingsRouter } from './routes/holdings.js'
 import { transactionsRouter } from './routes/transactions.js'
@@ -27,7 +27,7 @@ const PORT = process.env.PORT || 2307
 const access = createAccess()
 const setDeviceCookie = (res, t) => res.cookie(COOKIE, t, { httpOnly: true, secure: true, sameSite: 'lax', maxAge: COOKIE_DAYS * 86_400_000 })
 app.use(async (req, res, next) => {
-  let role = isDirect(req) ? 'owner' : await access(clientIp(req))
+  let role = isDirect(req) || ownerByHeader(req) ? 'owner' : await access(clientIp(req))
   if (!role) return res.status(403).type('text').send('Not available from this device.')
   const t = cookieToken(req)
   if (t && deviceFor(t)) {

@@ -16,7 +16,7 @@ Local invariants:
 - Debt routes are alternatives; only the chosen one counts. Trips use the stored `fx_ref`
   rates, debts the live/manual EUR/USD.
 - Access (`server/access.js`, `server/devices.js`): the owner is a paired browser (cookie) or a
-  tailnet device owned by the server's Tailscale account; the LAN and friends on the shared tailnet
+  tailnet device owned by the server's Tailscale account, or arrives with `OWNER_HEADER` from a login proxy; the LAN and friends on the shared tailnet
   are demo guests (their /api requests run on the in-memory demo DB). Never make an address range
   the owner by itself, and keep `noDemo` on any route that writes files or loses the request's
   async context (multer uploads, handoff apply).

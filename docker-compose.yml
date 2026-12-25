@@ -17,6 +17,8 @@ services:
       - NODE_ENV=production
       - PORT=2307
       - DB_PATH=/app/data/networth.db
+      # Only behind a login proxy that sets this header itself (server/access.js)
+      - OWNER_HEADER=${OWNER_HEADER:-}
       - DBSYNC_URL=http://dollarbird-autosync:4310
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:2307/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]

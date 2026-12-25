@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createAccess, clientIp, isDirect } from './access.js'
+import { createAccess, clientIp, isDirect, ownerByHeader } from './access.js'
 
 // Fake Tailscale: the server's owner is user 1; 100.64.0.2 is a friend's device (user 2).
 const users = { '100.64.0.1': 1, 'fd7a:115c:a1e0::1': 1, '100.64.0.2': 2 }
@@ -45,4 +45,12 @@ test('the client address is the proxy’s last X-Forwarded-For entry', () => {
   assert.equal(clientIp(req('100.64.0.2')), '100.64.0.2')
   assert.equal(clientIp(req('192.168.0.9, 100.64.0.2')), '100.64.0.2') // a spoofed first entry is ignored
   assert.equal(clientIp(req(null)), '172.18.0.1')
+})
+
+test('a header from a login proxy counts only when it is set up, and only with the right value', () => {
+  const req = { headers: { 'x-allowed': 'yes' } }
+  assert.equal(ownerByHeader(req, 'X-Allowed: yes'), true)
+  assert.equal(ownerByHeader({ headers: { 'x-allowed': 'view' } }, 'X-Allowed: yes'), false)
+  assert.equal(ownerByHeader({ headers: {} }, 'X-Allowed: yes'), false)
+  for (const off of [undefined, '', 'X-Allowed', 'X-Allowed:']) assert.equal(ownerByHeader(req, off), false)
 })

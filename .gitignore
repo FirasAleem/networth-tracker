@@ -6,3 +6,4 @@ data/
 # Personal financial data — never commit. Samples are committed instead.
 server/seed-data.js
 seed/*.csv
+.env
