@@ -31,7 +31,7 @@ function setDemo(on) {
   window.location.reload()
 }
 
-// Where you are lives in the URL hash (#tab=transactions&sub=trips&trip=…, &holding=3), so the
+// Where you are lives in the URL hash (#tab=transactions&sub=trips&year=…&trip=…, &holding=3), so the
 // browser's back and forward step through it and a refresh lands on the same view.
 const readRoute = () => Object.fromEntries(new URLSearchParams(window.location.hash.slice(1)))
 function go(patch) {
@@ -85,7 +85,7 @@ export default function App() {
     return () => clearInterval(interval)
   }, [fetchSummary, load])
 
-  const open = id => { go({ tab: id === 'dashboard' ? null : id, sub: null, trip: null, holding: null, future: null }); window.scrollTo({ top: 0 }) }
+  const open = id => { go({ tab: id === 'dashboard' ? null : id, sub: null, year: null, trip: null, holding: null, future: null }); window.scrollTo({ top: 0 }) }
   const openFuture = () => { go({ tab: null, future: '1', holding: null }); window.scrollTo({ top: 0 }) }
 
   if (loading) {
@@ -172,8 +172,8 @@ export default function App() {
 
         {!showFuture && tab === 'transactions' && (
           <div className="animate-fade-in space-y-6">
-            <Segmented label="Transactions view" options={SUBTABS} value={sub} onChange={id => go({ sub: id === 'ledger' ? null : id, trip: null })} />
-            {sub === 'trips' ? <Trips tripId={route.trip || null} onOpenTrip={id => go({ trip: id })} onUpdate={fetchSummary} /> : <Transactions />}
+            <Segmented label="Transactions view" options={SUBTABS} value={sub} onChange={id => go({ sub: id === 'ledger' ? null : id, year: null, trip: null })} />
+            {sub === 'trips' ? <Trips tripId={route.trip || null} year={route.year} onGo={go} onUpdate={fetchSummary} /> : <Transactions />}
           </div>
         )}
       </div>

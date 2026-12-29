@@ -3,9 +3,10 @@ import { ArrowLeft, ChevronDown, ChevronRight, Search, RotateCcw, Link2, Plane, 
 import RiyalSymbol from './RiyalSymbol'
 import Sar from './Sar'
 import Section from './Section'
-import { Hero, SectionTitle, dots } from './ui'
+import { Hero, SectionTitle, Segmented, dots } from './ui'
 import { fmtMoney, fmtCur, downloadCsv } from '../lib/format'
 import { fmtDate } from '../lib/dates'
+import { tripYear, tripsByYear } from '../lib/tripYears'
 import { send } from '../lib/api'
 import { useEditing } from '../lib/edit'
 
@@ -103,8 +104,8 @@ function ErrorBanner({ message, onDismiss }) {
   )
 }
 
-// The open trip lives in the URL (App's route), so back and refresh keep it.
-export default function Trips({ onUpdate, tripId: openId, onOpenTrip: setOpenId }) {
+// The open trip and the year live in the URL (App's route), so back and refresh keep them.
+export default function Trips({ onUpdate, tripId: openId, year: wantedYear, onGo }) {
   const [data, setData] = useState(null)
   const [error, setError] = useState(null)
 
@@ -146,23 +147,24 @@ export default function Trips({ onUpdate, tripId: openId, onOpenTrip: setOpenId 
         categories={categories}
         error={error}
         clearError={() => setError(null)}
-        onBack={() => setOpenId(null)}
+        onBack={() => onGo({ trip: null, year: tripYear(trip) })}
         update={update}
         reset={reset}
       />
     )
   }
 
-  const total = data.trips.reduce((s, t) => s + t.total, 0)
-  const sumOf = k => data.trips.reduce((s, t) => s + t[k], 0)
+  const { years, year, shown } = tripsByYear(data.trips, wantedYear)
+  const total = shown.reduce((s, t) => s + t.total, 0)
+  const sumOf = k => shown.reduce((s, t) => s + t[k], 0)
 
   // Roll up positive spending categories for a calm, legible legend (top 6 + Other).
   const spendMap = new Map()
-  for (const t of data.trips) {
-    for (const c of t.categories) {
-      if (isAdjustment(c) || c.amount <= 0) continue
-      spendMap.set(c.name, (spendMap.get(c.name) || 0) + c.amount)
-    }
+  // Where someone else paid for part of a trip, each of its categories counts by the part that was yours.
+  for (const t of shown) {
+    const parts = t.categories.filter(c => !isAdjustment(c) && c.amount > 0)
+    const yours = Math.min(1, Math.max(0, t.total / (parts.reduce((s, c) => s + c.amount, 0) || 1)))
+    for (const c of parts) spendMap.set(c.name, (spendMap.get(c.name) || 0) + c.amount * yours)
   }
   const spendCats = [...spendMap.entries()]
     .map(([name, amount]) => ({ name, amount }))
@@ -179,7 +181,9 @@ export default function Trips({ onUpdate, tripId: openId, onOpenTrip: setOpenId 
     <div className="space-y-5 sm:space-y-6">
       <ErrorBanner message={error} onDismiss={() => setError(null)} />
 
-      <Hero label="Your Cost of Travel" value={total} stats={[
+      {years.length > 0 && <Segmented label="Year" options={years.map(y => [y, y])} value={year} onChange={y => onGo({ year: y })} />}
+
+      <Hero label={dots(['Your Cost of Travel', year])} value={total} stats={[
         { label: 'Paid by You', value: sumOf('funded') },
         { label: 'Still Owed', value: sumOf('owed'), tone: sumOf('owed') > 0 ? 'text-loss' : 'text-white' },
         { label: 'Paid for Friends', value: sumOf('paidIn') }
@@ -197,11 +201,11 @@ export default function Trips({ onUpdate, tripId: openId, onOpenTrip: setOpenId 
       </Hero>
 
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 sm:gap-5">
-        {data.trips.map(t => (
+        {shown.map(t => (
           <button
             type="button"
             key={t.id}
-            onClick={() => setOpenId(t.id)}
+            onClick={() => onGo({ trip: t.id })}
             className="flex flex-col h-full text-left glass glass-hover rounded-2xl p-5 sm:p-6 transition-colors"
           >
             <div className="flex items-start justify-between gap-3 w-full">

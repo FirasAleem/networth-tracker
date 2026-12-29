@@ -170,7 +170,7 @@ CSVs in `seed/`, then reset the DB (see above) to re-seed.
 
 ## Using the app
 
-Where you are (tab, Bank & Cash or Trips, the open trip, an open holding) is kept in the URL, so
+Where you are (tab, Bank & Cash or Trips, the trips' year, the open trip, an open holding) is kept in the URL, so
 back and forward work, a refresh stays put, and any view can be bookmarked.
 
 - **Dashboard**: the headline is **net worth**: bank + physical cash + savings/deposits
@@ -223,7 +223,8 @@ back and forward work, a refresh stays put, and any view can be bookmarked.
   profit from day one, or a savings account's expected yearly profit), never
   the principal.
 - **Trips** (a sub-tab of Transactions) — each trip's **personal cost = what you funded + what you still owe
-  its shared-expense groups**, never friends' or family's shares. A trip has legs
+  its shared-expense groups**, never friends' or family's shares. Tabs at the top split them by the year
+  each trip starts in, newest first. A trip has legs
   (child trips) whose costs roll up once. Drill from the total to categories to
   each item: your share of every Splitwise/Splid bill (at the group's own rate,
   never today's), the funding transfers and the card top-ups behind them, and
