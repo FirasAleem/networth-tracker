@@ -77,3 +77,8 @@ test('Dollarbird rows not yet confirmed (scheduled future entries) are skipped',
   const { txns } = csvToTransactions(rows)
   assert.deepEqual(txns.map(t => t.description), ['Coffee'])
 })
+
+test('a Type column counts only when it says income or expense', () => {
+  const { txns } = csvToTransactions([['Date', 'Amount', 'Type'], ['2026-03-01', '-10', 'Card Payment'], ['2026-03-02', '20', ' Income '], ['2026-03-03', '30', 'Expense']])
+  assert.deepEqual(txns.map(t => t.type), ['expense', 'income', 'expense'])
+})

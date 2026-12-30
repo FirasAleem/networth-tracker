@@ -169,6 +169,7 @@ app.put('/api/installments/:id', (req, res) => {
 })
 
 app.delete('/api/installments/:id', (req, res) => {
+  run('UPDATE pending_items SET installment_id = NULL WHERE installment_id = ?', [req.params.id])
   run('DELETE FROM installments WHERE id = ?', [req.params.id])
   res.json({ ok: true })
 })
@@ -182,6 +183,7 @@ let priceCache = {}
 const OPEN_TTL = 60_000           // 1 min during market hours
 const CLOSED_TTL = 6 * 3_600_000  // 6 h when the market is shut
 
+const YF_TIMEOUT = 8000
 const YF_HEADERS = { 'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)' }
 
 // Read the current wall-clock weekday/time in a given IANA timezone.
@@ -212,7 +214,7 @@ function ttlFor(ticker) {
 
 async function fetchSingleQuote(ticker) {
   const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(ticker)}?range=5d&interval=1d`
-  const res = await fetch(url, { headers: YF_HEADERS })
+  const res = await fetch(url, { headers: YF_HEADERS, signal: AbortSignal.timeout(YF_TIMEOUT) })
   if (!res.ok) return null
   const data = await res.json()
   const result = data.chart?.result?.[0]
@@ -267,7 +269,7 @@ async function fetchDividends(ticker) {
   if (c && Date.now() - c.ts < 12 * 3_600_000) return c.value
   try {
     const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(ticker)}?range=2y&interval=1d&events=div`
-    const r = await fetch(url, { headers: YF_HEADERS })
+    const r = await fetch(url, { headers: YF_HEADERS, signal: AbortSignal.timeout(YF_TIMEOUT) })
     const divs = (await r.json()).chart?.result?.[0]?.events?.dividends || {}
     const value = Object.values(divs).map(d => ({ date: new Date(d.date * 1000).toISOString().slice(0, 10), amount: d.amount }))
     divCache[ticker] = { value, ts: Date.now() }
@@ -285,7 +287,7 @@ app.get('/api/price-history/:ticker', async (req, res) => {
     const p1 = Math.floor(new Date(from).getTime() / 1000)
     const p2 = Math.floor(Date.now() / 1000)
     const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(req.params.ticker)}?period1=${p1}&period2=${p2}&interval=1d`
-    const r = await fetch(url, { headers: YF_HEADERS })
+    const r = await fetch(url, { headers: YF_HEADERS, signal: AbortSignal.timeout(YF_TIMEOUT) })
     const json = await r.json()
     const result = json.chart?.result?.[0]
     if (!result) return res.json([])
@@ -418,7 +420,8 @@ async function computeSummary(opts) {
   })
   const cardsUsed = cards.reduce((s, c) => s + (c.used || 0), 0)
   const cardCredits = cards.reduce((s, c) => s + c.creditsTotal, 0)
-  const planRemaining = cards.reduce((s, c) => s + c.planRemaining, 0)
+  // Plans are only taken back out of a card whose used amount is known, or they would add money.
+  const planRemaining = cards.reduce((s, c) => s + (c.used == null ? 0 : c.planRemaining), 0)
 
   return {
     gross, afterPending, pendingNet,
@@ -448,7 +451,9 @@ app.get('/api/summary', async (req, res) => {
 })
 
 app.post('/api/sync/dad-clearing', noDemo, async (req, res) => {
-  const [sync] = await Promise.all([syncDadClearing({ force: true, refresh: true }), syncCards({ force: true }), syncRefunds({ force: true })])
+  // The refunds come from the list that the clearing's refresh renews, so they wait for it.
+  const [sync] = await Promise.all([syncDadClearing({ force: true, refresh: true }), syncCards({ force: true })])
+  await syncRefunds({ force: true })
   res.json({ ok: Boolean(sync?.synced), sync, summary: await computeSummary() })
 })
 
@@ -575,7 +580,8 @@ function pendingParams(b) {
   const amount = Number(b.amount)
   const status = b.status || 'confirmed'
   if (!label) return { error: 'label is required' }
-  if (!Number.isFinite(amount) || amount === 0) return { error: 'amount must be a non-zero number (+ in, − out)' }
+  // A sum that follows another app (source_ref) may have come down to nothing
+  if (!Number.isFinite(amount) || (amount === 0 && !b.source_ref)) return { error: 'amount must be a non-zero number (+ in, − out)' }
   if (!PENDING_STATUS.includes(status)) return { error: `status must be one of: ${PENDING_STATUS.join(', ')}` }
   if (badDate(b.date)) return { error: 'date must be a date (YYYY-MM-DD) or empty' }
   if (badDate(b.since_date)) return { error: 'since_date must be a date (YYYY-MM-DD) or empty' }
@@ -606,7 +612,7 @@ app.put('/api/pending/:id', async (req, res) => {
   const prev = get('SELECT * FROM pending_items WHERE id = ?', [req.params.id])
   if (!prev) return res.status(404).json({ error: 'No such item' })
   // Who owes it, since when and whether it is agreed stay as they are unless sent
-  const { error, params } = pendingParams({ person: prev.person, since_date: prev.since_date, agreed: prev.agreed, ...req.body })
+  const { error, params } = pendingParams({ person: prev.person, since_date: prev.since_date, agreed: prev.agreed, ...req.body, source_ref: prev.source_ref })
   if (error) return res.status(400).json({ error })
   // A refund that follows the review app's list is closed there first, so the two never disagree
   if (!isDemo(req) && params[3] === 'done' && prev.status !== 'done') {

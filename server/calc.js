@@ -140,11 +140,14 @@ export function projectDividends({ today, holdings, history, months = 12, lagDay
       const pay = plusDays(d.date, lagDays)
       if (d.date <= today && pay >= today) add(pay, d.amount, 'confirmed')
     }
+    // Two payouts are the same one when they are closer than half the usual gap (monthly payers), at most 45 days
+    const gaps = divs.slice(1).map((d, i) => Date.parse(d.date) - Date.parse(divs[i].date)).sort((a, b) => a - b)
+    const same = Math.min(45 * DAY, (gaps[gaps.length >> 1] ?? Infinity) / 2)
     const latest = divs.at(-1).amount
     for (const d of divs.filter(d => d.date > plusDays(today, -365) && d.date <= today)) {
       for (let k = 1; k <= Math.ceil(months / 12) + 1; k++) {
         const pay = plusDays(addMonths(d.date, 12 * k), lagDays)
-        if (pay <= today || pay > end || taken.some(x => Math.abs(Date.parse(x) - Date.parse(pay)) < 45 * DAY)) continue
+        if (pay <= today || pay > end || taken.some(x => Math.abs(Date.parse(x) - Date.parse(pay)) < same)) continue
         add(pay, latest, 'expected')
       }
     }

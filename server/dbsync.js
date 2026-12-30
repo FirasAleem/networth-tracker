@@ -254,7 +254,7 @@ export function resetRefundsSyncCache() {
 
 async function fetchRefunds(baseUrl, fetchImpl) {
   try {
-    const res = await fetchImpl(`${baseUrl}/api/refunds`, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(5000) })
+    const res = await fetchImpl(`${baseUrl}/api/refunds`, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(25_000) })
     if (!res.ok) throw new Error(`HTTP ${res.status}`)
     lastRefunds = { synced: true, ...applyRefundsToDb(await res.json()), checkedAt: new Date().toISOString(), error: null }
   } catch (err) {

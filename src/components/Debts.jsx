@@ -538,7 +538,7 @@ function PendingItems({ summary, onUpdate, owed = false }) {
                 </Pill>
               )}
               <Pill onClick={() => save(p, { status: !isDone ? 'done' : p.agreed === 0 ? 'expected' : 'confirmed' })} title={isDone ? undefined : 'Then update the account balance'}>
-                {isDone ? 'Not done after all' : p.amount > 0 ? 'Mark received' : 'Mark paid'}
+                {isDone ? 'Not done after all' : p.amount >= 0 ? 'Mark received' : 'Mark paid'}
               </Pill>
               <Pill onClick={() => setForm(toForm(p))}>Edit</Pill>
             </div>}
@@ -607,7 +607,7 @@ function Forecast({ summary }) {
   const [lines, setLines] = useState({ liquid: true, cash: true, gross: false, net: false })
   const [all, setAll] = useState(false)
   // Refetch whenever anything it depends on changes (the summary is refreshed after every edit).
-  const key = JSON.stringify([summary.pending, summary.cards, summary.installments.map(p => [p.id, p.paid]), summary.gross.toFixed(0), summary.netWorth.toFixed(0)])
+  const key = JSON.stringify([summary.pending, summary.cards, summary.installments, summary.gross.toFixed(0), summary.netWorth.toFixed(0)])
   useEffect(() => { fetch('/api/forecast').then(r => r.json()).then(setData).catch(() => {}) }, [key])
 
   const rows = useMemo(() => {

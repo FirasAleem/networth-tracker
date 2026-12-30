@@ -53,7 +53,9 @@ router.get('/api/history', (req, res) => {
 })
 
 router.post('/api/transactions', (req, res) => {
-  const { date, category, description, amount, type, account } = req.body
+  const { date, category, description, type, account } = req.body
+  const amount = Math.abs(Number(req.body.amount)) // the type holds the sign
+  if (!amount) return res.status(400).json({ error: 'amount must be a number other than zero' })
   const result = run(
     'INSERT INTO transactions (date, category, description, amount, type, account) VALUES (?, ?, ?, ?, ?, ?)',
     [date, category || '', description || '', amount, type || 'expense', account || '']

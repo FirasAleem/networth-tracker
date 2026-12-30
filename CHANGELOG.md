@@ -1,5 +1,10 @@
 # Changelog
 
+- Review fixes: monthly dividends keep all twelve payouts in the forecast; editing a savings account keeps its note; price
+  requests give up after 8 seconds; the refund list is read after the refresh, with 25 seconds to answer; deleting a plan
+  unlinks its pending items; a handoff can not confirm a sum that is not agreed; an import ignores a Type column that says
+  neither income nor expense; a trip shows what others owe you; 1D in the history covers one day.
+
 - Clarify trip item names and location evidence without changing ledger records; keep original descriptions in the item disclosure and offer date/amount ordering.
 
 - Keep trip review evidence collapsed at the bottom of each trip, with headline totals and the ledger first.

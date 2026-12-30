@@ -109,3 +109,12 @@ test('the Markdown export has every table but the tokens, plus computed figures,
   })
   assert.equal(mdBlock('T', [{ a: 'x|y', b: 'l1\nl2', c: [1, 2] }], 2), '## T\n\n| a | b | c |\n| --- | --- | --- |\n| x\\|y | l1<br>l2 | 1, 2 |')
 })
+
+test('a sum that is not agreed can not come in as confirmed', () => {
+  useDb(fresh(), () => {
+    const add = set => applyHandoff(doc([{ table: 'pending_items', set: { label: 'Claim', amount: 5, ...set } }]))[0].error
+    assert.match(add({ agreed: 0 }), /not agreed/)
+    assert.equal(add({ agreed: 0, status: 'expected' }), undefined)
+    assert.match(applyHandoff(doc([{ table: 'pending_items', id: 1, set: { agreed: 0 } }]))[0].error, /not agreed/)
+  })
+})

@@ -73,12 +73,14 @@ export function csvToTransactions(rows) {
     const desc = descIdx >= 0 ? (cols[descIdx] || '') : ''
     const description = [label, desc].filter(Boolean).join(' — ').replace(/\s+/g, ' ').trim()
 
+    const type = typeIdx >= 0 ? (cols[typeIdx] || '').trim().toLowerCase() : ''
     txns.push({
       date,
       category: catIdx >= 0 ? (cols[catIdx] || '') : '',
       description,
       amount: Math.abs(amount),
-      type: typeIdx >= 0 ? cols[typeIdx] : (amount < 0 ? 'expense' : 'income')
+      // A bank's own word ("Card Payment") is neither: the sign decides
+      type: type === 'income' || type === 'expense' ? type : (amount < 0 ? 'expense' : 'income')
     })
   }
   return { txns, invalid }

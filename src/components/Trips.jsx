@@ -108,6 +108,9 @@ function ErrorBanner({ message, onDismiss }) {
 }
 
 // The open trip and the year live in the URL (App's route), so back and refresh keep them.
+// What you owe the others on a trip; below zero they owe you.
+const owedTone = v => v > 0.004 ? 'text-loss' : v < -0.004 ? 'text-gain' : 'text-slate-400'
+
 export default function Trips({ onUpdate, tripId: openId, year: wantedYear, onGo }) {
   const [data, setData] = useState(null)
   const [error, setError] = useState(null)
@@ -232,9 +235,9 @@ export default function Trips({ onUpdate, tripId: openId, year: wantedYear, onGo
                 <dd className="mt-0.5 text-sm font-medium text-slate-100"><Sar value={t.funded} size={10} /></dd>
               </div>
               <div>
-                <dt className="text-xs text-slate-400">Still Owed</dt>
-                <dd className={`mt-0.5 text-sm font-medium ${t.owed > 0 ? 'text-loss' : 'text-slate-400'}`}>
-                  {t.owed > 0 ? <Sar value={t.owed} size={10} /> : 'Settled'}
+                <dt className="text-xs text-slate-400">{t.owed < -0.004 ? 'Owed to You' : 'Still Owed'}</dt>
+                <dd className={`mt-0.5 text-sm font-medium ${owedTone(t.owed)}`}>
+                  {Math.abs(t.owed) > 0.004 ? <Sar value={Math.abs(t.owed)} size={10} /> : 'Settled'}
                 </dd>
               </div>
             </dl>
@@ -337,7 +340,7 @@ function TripDetail({ trip, data, categories, error, clearError, onBack, update,
         </div>}
         stats={headline?.stats || [
           { label: 'Recorded Funding', value: trip.funded },
-          { label: 'Still Owed', value: trip.owed > 0 ? trip.owed : 'Settled', tone: trip.owed > 0 ? 'text-loss' : 'text-slate-300' },
+          { label: trip.owed < -0.004 ? 'Owed to You' : 'Still Owed', value: Math.abs(trip.owed) > 0.004 ? Math.abs(trip.owed) : 'Settled', tone: owedTone(trip.owed) },
           trip.share > 0 ? { label: 'Share of Group Costs', value: trip.share } : { label: 'Itemised', value: trip.named }
         ]}
       >

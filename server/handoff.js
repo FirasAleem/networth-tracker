@@ -152,6 +152,10 @@ function applyOne(c) {
     if (col.pk) throw new Error(`put the id in "id", not in "set"`)
     set[k] = value(c.table, col, v)
   }
+  if (c.table === 'pending_items') {
+    const row = { agreed: 1, status: 'confirmed', ...before, ...set }
+    if (row.agreed === 0 && row.status === 'confirmed') throw new Error('a sum that is not agreed yet is "expected", not "confirmed"')
+  }
 
   if (before) {
     const changed = Object.keys(set).filter(k => before[k] !== set[k])

@@ -24,7 +24,8 @@ function toForm(row) {
     start_date: blank(row.start_date), maturity_date: blank(row.maturity_date), expected_profit: blank(row.expected_profit),
     profit_only: !!row.profit_only, // stored as 0/1
     include: row.include ?? 1,
-    reward_monthly: blank(row.reward_monthly)
+    reward_monthly: blank(row.reward_monthly),
+    note: row.note ?? null // not shown here, kept on save
   }
 }
 
@@ -46,7 +47,8 @@ function toPayload(f) {
     expected_profit: num(f.expected_profit),
     profit_only: f.profit_only,
     include: f.include,
-    reward_monthly: savings ? num(f.reward_monthly) : null
+    reward_monthly: savings ? num(f.reward_monthly) : null,
+    note: f.note ?? null
   }
 }
 

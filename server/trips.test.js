@@ -212,3 +212,10 @@ test('forecast: card refunds never count as bank cash; a billed statement is pai
   })
   assert.deepEqual(ev.map(e => [e.date, e.label, e.cash]), [['2026-12-10', 'Gold statement', -500]])
 })
+
+test('a monthly payer keeps all twelve payouts of the year', () => {
+  const monthly = Array.from({ length: 12 }, (_, m) => ({ date: `2026-${String(m + 1).padStart(2, '0')}-03`, amount: 1 }))
+  const ev = projectDividends({ today: '2026-12-30', holdings: [{ ticker: 'M', quantity: 100, currency: 'USD' }], history: { M: monthly } })
+  assert.equal(ev.length, 12)
+  assert.equal(new Set(ev.map(e => e.date.slice(0, 7))).size, 12)
+})

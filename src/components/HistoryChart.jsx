@@ -34,8 +34,9 @@ export default function HistoryChart({ account = 'all', title = 'Balance History
       startIdx = i === -1 ? data.length - 1 : i
     }
     const series = data.slice(startIdx)
-    // Baseline = balance just before the window (so the delta reflects the period).
-    const baseline = startIdx > 0 ? data[startIdx - 1].balance : (series[0]?.balance ?? 0)
+    // Baseline = the balance on the first day of the range, or the last one before it when that day has none
+    // (and for the year so far, which starts from the last day of the old year).
+    const baseline = startIdx > 0 && (r.ytd || data[startIdx].date > cutoff) ? data[startIdx - 1].balance : (series[0]?.balance ?? 0)
     const end = series.length ? series[series.length - 1].balance : baseline
     const change = end - baseline
     // % is only meaningful against a real prior balance — not the first-ever
