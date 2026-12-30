@@ -1,9 +1,10 @@
 import { useState, useEffect, useMemo, useCallback } from 'react'
-import { ArrowLeft, ChevronDown, ChevronRight, Search, RotateCcw, Link2, Plane, Check, X, AlertCircle } from 'lucide-react'
+import { ArrowLeft, ChevronDown, ChevronRight, Search, RotateCcw, Link2, Plane, Check, X, AlertCircle, MapPin, ExternalLink, Route } from 'lucide-react'
 import RiyalSymbol from './RiyalSymbol'
 import Sar from './Sar'
 import TripEvidence from './TripEvidence'
 import { newestFirst } from '../lib/tripOrder'
+import { withTripMetadata, uniqueTripContext, itemComparator, mapHref, fundingHeadline } from '../lib/tripMetadata'
 import Section from './Section'
 import { Hero, SectionTitle, Segmented, dots } from './ui'
 import { fmtMoney, fmtCur, downloadCsv } from '../lib/format'
@@ -258,16 +259,16 @@ function TripDetail({ trip, data, categories, error, clearError, onBack, update,
   const [query, setQuery] = useState('')
   const [cardCat, setCardCat] = useState('all')
   const [cardFilter, setCardFilter] = useState('all') // all | counted | evidence
+  const [order, setOrder] = useState('newest')
 
   const ids = useMemo(() => new Set([trip.id, ...trip.legs.map(l => l.id)]), [trip])
   const legName = useMemo(() => Object.fromEntries([[trip.id, 'Whole trip'], ...trip.legs.map(l => [l.id, l.name])]), [trip])
   const labels = data.review?.trips?.[trip.id]?.labels
-  // A reviewed display name only applies to the exact source record it describes.
-  const displayItems = useMemo(() => data.items.map(i=>{
-    const tag = labels?.[i.id]
-    return tag && tag.title === i.title && tag.date === i.date && tag.gross === i.gross ? {...i, displayTitle:tag.label} : i
-  }), [data.items, labels])
-  const items = displayItems.filter(i => ids.has(i.trip_id)).sort(newestFirst)
+  const metadata = data.rowMetadata?.rows
+  // Display metadata is private and source-guarded; original accounting fields survive untouched.
+  const displayItems = useMemo(() => data.items.map(i=>withTripMetadata(i,metadata?.[i.id],labels?.[i.id])), [data.items, labels, metadata])
+  const sortItems = itemComparator(order, i => i.kind === 'shared' || (i.kind === 'card' && i.counts) ? sarOf(i,fx) : i.gross || 0)
+  const items = displayItems.filter(i => ids.has(i.trip_id)).sort(sortItems)
   const inLeg = i => leg === 'all' || i.trip_id === leg
   const byId = useMemo(() => Object.fromEntries(displayItems.map(i => [i.id, i])), [displayItems])
   const view = leg === 'all' ? trip : trip.legs.find(l => l.id === leg)
@@ -282,8 +283,9 @@ function TripDetail({ trip, data, categories, error, clearError, onBack, update,
   const shownCards = cards.filter(c =>
     (cardCat === 'all' || (c.category || 'Other') === cardCat) &&
     (cardFilter === 'all' || (cardFilter === 'counted' ? c.counts : !c.counts)) &&
-    (!q || `${c.title} ${c.note || ''}`.toLowerCase().includes(q)))
+    (!q || ` ${c.title} ${c.displayTitle || ''} ${c.tripMetadata?.location || ''} ${c.tripMetadata?.merchant || ''} ${c.tripMetadata?.detail || ''} ${c.note || ''}`.toLowerCase().includes(q)))
   const groups = data.groups.filter(g => (leg === 'all' ? ids.has(g.trip_id) : g.trip_id === leg))
+  const sharedPayments = items.filter(i=>i.kind==='shared' && inLeg(i) && !i.share)
 
   const spendingCats = view.categories.filter(c => !isAdjustment(c) && c.amount > 0)
   const adjustmentCats = view.categories.filter(c => isAdjustment(c) || c.amount <= 0)
@@ -296,7 +298,10 @@ function TripDetail({ trip, data, categories, error, clearError, onBack, update,
       id: i.id, trip: legName[i.trip_id], kind: i.kind, category: i.category, title: i.title, date: i.date, posted_date: i.posted_date,
       currency: i.currency, group: i.group_name, group_bill: i.gross, your_share: i.kind === 'shared' ? i.share : i.share ?? '',
       you_paid: i.paid, sar_counted: counts(i) ? sarOf(i, fx).toFixed(2) : 0, counts: counts(i) ? 'yes' : 'no',
-      link: i.link, confidence: i.confidence, source: i.source, note: i.note, edited: i.edited_at || ''
+      link: i.link, confidence: i.confidence, source: i.source, note: i.note, edited: i.edited_at || '',
+      display_title: i.displayTitle || i.title, merchant: i.tripMetadata?.merchant || '', location: i.tripMetadata?.location || '',
+      review_confidence: i.tripMetadata?.confidence || '', review_note: i.tripMetadata?.detail || '',
+      review_sources: i.tripMetadata?.sources?.join(' | ') || ''
     })))
   }
   function exportJson() {
@@ -309,6 +314,7 @@ function TripDetail({ trip, data, categories, error, clearError, onBack, update,
   }
 
   const hasReconciliation = trip.paidIn > 0 || Math.abs(trip.unallocated) >= 0.005 || Boolean(trip.date_note)
+  const headline = fundingHeadline(data.rowMetadata?.headlines?.[trip.id],trip,data.items)
 
   return (
     <div className="space-y-5 sm:space-y-6">
@@ -323,18 +329,31 @@ function TripDetail({ trip, data, categories, error, clearError, onBack, update,
       </button>
 
       <Hero
-        label="Recorded Funding and Group Debt"
+        label={headline?.label || "Recorded Funding and Group Debt"}
         value={trip.total}
         heading={<div className="mb-4">
           <h2 className="text-2xl sm:text-3xl font-bold text-white">{trip.name}</h2>
           <p className="mt-1 text-[13px] sm:text-sm text-slate-400">{dots([range(trip), trip.places])}</p>
         </div>}
-        stats={[
+        stats={headline?.stats || [
           { label: 'Recorded Funding', value: trip.funded },
           { label: 'Still Owed', value: trip.owed > 0 ? trip.owed : 'Settled', tone: trip.owed > 0 ? 'text-loss' : 'text-slate-300' },
           trip.share > 0 ? { label: 'Share of Group Costs', value: trip.share } : { label: 'Itemised', value: trip.named }
         ]}
       >
+        {headline && <div aria-label="Funding and Beneficiaries" className="mt-4 pt-4 border-t border-white/[0.08] space-y-3">
+          <p className="text-[13px] leading-relaxed text-slate-300">{headline.allocationNote}</p>
+          <div>
+            <h3 className="text-xs font-medium text-slate-400 uppercase tracking-wider">Who Benefited</h3>
+            <dl className="mt-2 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
+              {headline.beneficiaries.map(b=><div key={b.label} className="rounded-xl bg-dark-700/70 px-3 py-2.5 min-w-0">
+                <dt className="text-xs text-slate-400">{b.label}</dt>
+                <dd className="font-medium text-sm mt-1 text-slate-100"><Sar value={b.value} size={10}/></dd>
+              </div>)}
+            </dl>
+            <p className="mt-2 text-xs leading-relaxed text-slate-400">{headline.beneficiaryNote}</p>
+          </div>
+        </div>}
         {hasReconciliation && (
           <details className="mt-5 pt-4 border-t border-dark-600 group">
             <summary className="list-none cursor-pointer inline-flex items-center gap-1.5 text-[13px] text-slate-400 hover:text-slate-200 py-2 -my-1 select-none">
@@ -396,6 +415,14 @@ function TripDetail({ trip, data, categories, error, clearError, onBack, update,
         </div>
       )}
 
+      <div className="flex items-center justify-end gap-2 text-[13px] text-slate-400">
+        <label htmlFor="trip-item-order" title="Sorted by recorded item date; booking or visit dates may appear in the details.">Item Order</label>
+        <select id="trip-item-order" value={order} onChange={e=>setOrder(e.target.value)} className={INPUT+' min-h-[40px]'}>
+          <option value="newest">Newest First</option>
+          <option value="oldest">Oldest First</option>
+          <option value="amount">Largest Amount First</option>
+        </select>
+      </div>
       <div className="grid grid-cols-1 xl:grid-cols-5 gap-5 sm:gap-6 items-start">
         {/* Categories */}
         <div className="xl:col-span-3 glass rounded-2xl p-5 sm:p-6">
@@ -437,7 +464,7 @@ function TripDetail({ trip, data, categories, error, clearError, onBack, update,
                   </button>
                   {isOpen && (
                     <div className="mt-1 mb-2.5 ml-2 sm:ml-7 pl-3 border-l border-dark-600 divide-y divide-dark-600/60">
-                      {rows.sort(newestFirst).map(it => (
+                      {rows.sort(sortItems).map(it => (
                         <ItemRow key={it.id} it={it} fx={fx} categories={categories} byId={byId} legName={trip.legs.length ? legName : null} update={update} reset={reset} />
                       ))}
                     </div>
@@ -486,7 +513,7 @@ function TripDetail({ trip, data, categories, error, clearError, onBack, update,
                       )}
                       {isOpen && (
                         <div className="mt-1 mb-2 ml-2 sm:ml-7 pl-3 border-l border-dark-600 divide-y divide-dark-600/60">
-                          {rows.sort(newestFirst).map(it => (
+                          {rows.sort(sortItems).map(it => (
                             <ItemRow key={it.id} it={it} fx={fx} categories={categories} byId={byId} legName={trip.legs.length ? legName : null} update={update} reset={reset} />
                           ))}
                         </div>
@@ -521,7 +548,7 @@ function TripDetail({ trip, data, categories, error, clearError, onBack, update,
                       {dots([
                         `Share ${fmtCur(g.personal_share, g.currency)}`,
                         `Paid ${fmtCur(g.user_paid, g.currency)}`,
-                        trip.legs.length > 0 && legName[g.trip_id] ? legName[g.trip_id] : null
+                        trip.legs.length > 0 && legName[g.trip_id] ? uniqueTripContext(g.name,legName[g.trip_id]).slice(1).join(' · ') : null
                       ])}
                     </p>
                   </div>
@@ -546,13 +573,10 @@ function TripDetail({ trip, data, categories, error, clearError, onBack, update,
                     <div key={f.id} className="py-1">
                       <ItemRow it={f} fx={fx} categories={categories} byId={byId} legName={trip.legs.length ? legName : null} update={update} reset={reset} />
                       {linkedTransfers.length > 0 && (
-                        <div className="ml-3 pb-2 space-y-1">
+                        <div className="ml-3 pl-3 border-l border-dark-500 mb-2">
+                          <p className="flex items-center gap-1.5 text-xs text-slate-400 pt-1"><Link2 size={12} aria-hidden="true" /> Linked Transfers</p>
                           {linkedTransfers.map(t => (
-                            <div key={t.id} className="flex items-center gap-2 text-xs text-slate-400">
-                              <Link2 size={12} className="shrink-0 text-slate-500" aria-hidden="true" />
-                              <span className="min-w-0">{dots([t.title, t.date ? fmtDate(t.date) : null])}</span>
-                              <span className="ml-auto shrink-0 tabular-nums"><Sar value={t.gross} size={9} /></span>
-                            </div>
+                            <ItemRow key={t.id} it={t} fx={fx} categories={categories} byId={byId} legName={trip.legs.length ? legName : null} update={update} reset={reset} />
                           ))}
                         </div>
                       )}
@@ -639,6 +663,12 @@ function TripDetail({ trip, data, categories, error, clearError, onBack, update,
         </div>
       </Section>
 
+      {sharedPayments.length > 0 && <Section id="trip_shared_payments" title="Shared Payments With No Personal Share" summary={String(sharedPayments.length)} defaultOpen={false}>
+        <p className="text-[13px] text-slate-400 mb-2">Recorded evidence of payments or credits, not additional personal costs. The group balances already account for these rows.</p>
+        <div className="divide-y divide-dark-600/60">
+          {sharedPayments.map(i=><ItemRow key={i.id} it={i} fx={fx} categories={categories} byId={byId} legName={trip.legs.length ? legName : null} update={update} reset={reset}/>)}
+        </div>
+      </Section>}
       <p className="px-1 text-[13px] text-slate-400">
         Download this trip as <button type="button" onClick={exportCsv} className="p-2 -mx-1 text-accent-light hover:text-white">CSV</button> or <button type="button" onClick={exportJson} className="p-2 -mx-1 text-accent-light hover:text-white">JSON</button>
       </p>
@@ -646,6 +676,18 @@ function TripDetail({ trip, data, categories, error, clearError, onBack, update,
       <TripEvidence key={trip.id} review={data.review?.trips?.[trip.id]} asOf={data.review?.asOf} />
     </div>
   )
+}
+
+function EvidenceSource({value}) {
+  if (!String(value).startsWith('https://')) return value
+  try {
+    const u=new URL(value)
+    const host=u.hostname.replace(/^www\./,'')
+    const home=location.hostname.split('.').slice(1).join('.') // this app's own domain is private too
+    const privateHost=(home&&host.endsWith('.'+home))||/^(mail|accounts)\.google\.com$/.test(host)
+    if (privateHost||u.username||u.password||/token|key|auth|email|password|signature/i.test(u.search)) return value
+    return <a href={u.href} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer" className="inline-flex items-center gap-1 text-accent-light hover:text-white underline underline-offset-2" aria-label={`Open source from ${host}`}>{host}<ExternalLink size={10} aria-hidden="true"/></a>
+  } catch { return value }
 }
 
 // One trip line. Tapping it shows its details, and the controls to change them when editing is on.
@@ -661,16 +703,21 @@ function ItemRow({ it, fx, byId, legName, categories, update, reset }) {
   const isCardCheck = it.kind === 'card'
   const isFundingToggle = it.kind === 'funding' && (it.counts || it.category !== 'Funding')
   const isCounted = counts(it)
+  const meta = it.tripMetadata
+  const group = it.kind === 'shared' ? it.group_name : null
+  const leg = legName && legName[it.trip_id] && it.trip_id !== Object.keys(legName)[0] ? legName[it.trip_id] : null
   const sub = dots([
     it.date ? fmtDate(it.date) : null,
-    it.kind === 'shared' ? it.group_name : null,
     it.kind === 'card' && it.posted_date && it.posted_date !== it.date ? `Posted ${fmtDate(it.posted_date, false)}` : null,
-    legName && legName[it.trip_id] && it.trip_id !== Object.keys(legName)[0] ? legName[it.trip_id] : null
+    ...uniqueTripContext(group,leg)
   ])
+  const href = mapHref(meta)
+  const LocationIcon = it.category === 'Flights' ? Plane : /[→↔]/.test(meta?.location || '') ? Route : MapPin
+  const location = meta?.location ? ((meta.location_confidence || meta.confidence) === 'verified' ? meta.location : `Likely ${meta.location}`) : ''
 
   // What stands behind the amount: your part of a shared bill, or what a payment went to.
   const extra = it.kind === 'shared'
-    ? `${fmtCur(it.share || 0, it.currency)} of ${fmtCur(it.gross || 0, it.currency)}${it.paid ? ` · paid ${fmtCur(it.paid, it.currency)}` : ''}`
+    ? `${fmtCur(it.share || 0, it.currency)}${it.gross == null ? ' share' : ` of ${fmtCur(it.gross, it.currency)}`}${it.paid ? ` · paid ${fmtCur(it.paid, it.currency)}` : ''}`
     : it.kind === 'card' ? !!it.counts && it.share != null && <>of <Sar value={it.gross} size={9} /></>
     : it.kind === 'funding' && (it.counts ? it.category : 'Pool')
 
@@ -679,14 +726,14 @@ function ItemRow({ it, fx, byId, legName, categories, update, reset }) {
   const catId = `cat-${it.id}`
 
   return (
-    <div className="py-0.5">
-      <div className="flex items-center gap-1.5 py-2.5 -mx-2 px-2 rounded-xl hover:bg-white/[0.03] transition-colors">
+    <div className="py-0.5" data-trip-row={it.id} data-review-confidence={meta?.confidence || undefined}>
+      <div className="py-2.5 -mx-2 px-2 rounded-xl hover:bg-white/[0.03]">
 
         <button
           type="button"
           onClick={() => setEdit(e => !e)}
           aria-expanded={edit}
-          className="flex-1 min-w-0 text-left py-0.5"
+          className="block w-full min-w-0 text-left py-0.5 rounded-md focus-visible:outline-accent-light"
         >
           <div className="flex items-baseline justify-between gap-3">
             <div className="min-w-0 flex-1">
@@ -694,11 +741,12 @@ function ItemRow({ it, fx, byId, legName, categories, update, reset }) {
                 <span className={`min-w-0 break-words text-[14px] sm:text-[15px] ${isCounted ? 'text-slate-100' : 'text-slate-400'}`}>
                   {it.displayTitle || it.title}
                 </span>
+                {meta?.confidence === 'unresolved' && <span className="text-[11px] text-slate-400 whitespace-nowrap">Needs Review</span>}
                 {it.edited_at && (
                   <span className="shrink-0 text-[11px] px-1.5 py-0.5 rounded-md bg-amber-500/15 text-amber-300">Edited</span>
                 )}
                 {linked && (
-                  <span className="shrink-0 text-[11px] px-1.5 py-0.5 rounded-md bg-indigo-500/20 text-indigo-200">Shared</span>
+                  <span className="shrink-0 text-[11px] px-1.5 py-0.5 rounded-md bg-indigo-500/20 text-indigo-200">{linked.kind === 'shared' || it.kind === 'shared' ? 'Shared' : 'Linked'}</span>
                 )}
               </div>
             </div>
@@ -722,17 +770,37 @@ function ItemRow({ it, fx, byId, legName, categories, update, reset }) {
             {extra && <span className="ml-auto text-xs tabular-nums">{extra}</span>}
           </div>
         </button>
+        {location && (
+          <div className="flex mt-1 min-w-0 text-[12px] leading-snug text-slate-400">
+            {href
+              ? <a href={href} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer"
+                  aria-label={`Open ${meta.map_query} in Google Maps`} title={meta.map_query}
+                  className="inline-flex items-center gap-1.5 min-h-[40px] max-w-full rounded-md text-accent-light hover:text-slate-100 focus-visible:outline-accent-light">
+                  <MapPin size={13} aria-hidden="true" className="shrink-0"/><span className="break-words min-w-0">{location}</span><ExternalLink size={11} aria-hidden="true" className="shrink-0"/>
+                </a>
+              : <span className="inline-flex items-center gap-1.5 min-h-[26px] max-w-full"><LocationIcon size={12} aria-hidden="true" className="shrink-0"/><span className="break-words min-w-0">{location}</span></span>}
+          </div>
+        )}
       </div>
 
       {edit && (
         <div className="mb-2.5 p-3.5 sm:p-4 rounded-xl bg-dark-700/80 border border-dark-600 space-y-3.5 text-[13px] animate-fade-in">
-          {(it.note || linked) && (
-            <p className="text-slate-300 leading-relaxed">
-              {linked && <>Linked to <span className="text-white font-medium">{linked.title}</span> ({linked.group_name || linked.kind}). </>}
-              {it.note}
-            </p>
-          )}
-          {editing && <div className="flex flex-wrap items-end gap-3">
+          {meta && <div className="space-y-2 text-slate-300 leading-relaxed">
+            <p className="text-xs font-medium text-slate-400">Original Record</p>
+            <p className="break-words text-slate-100">{it.title}</p>
+            {meta.merchant && meta.merchant !== meta.title && <p className="text-sm">Merchant: {meta.merchant}</p>}
+            {meta.detail && <p>{meta.detail}</p>}
+            <p className="text-xs text-slate-400">{meta.confidence === 'verified' ? 'Supported by Source Evidence' : meta.confidence === 'inferred' ? 'Inferred: See Evidence and Limits' : 'Not Fully Identified'}</p>
+            {meta.sources?.length > 0 && <ul className="list-disc pl-4 space-y-1 text-xs text-slate-400 break-words" aria-label="Evidence Sources">{meta.sources.map((s,i)=><li key={i}><EvidenceSource value={s}/></li>)}</ul>}
+            {meta.flags?.length > 0 && <ul className="list-disc pl-4 space-y-1 text-xs text-slate-400 break-words" aria-label="Evidence Limits">{meta.flags.map((s,i)=><li key={i}>{s}</li>)}</ul>}
+            {meta.suggested_category && meta.suggested_category !== it.category && <p className="text-xs text-slate-400">Suggested Category: {meta.suggested_category}. Recorded category unchanged.</p>}
+          </div>}
+          {linked && <p className="text-slate-300 leading-relaxed">Linked to <span className="text-white font-medium">{linked.displayTitle || linked.title}</span> ({linked.group_name || linked.kind}).</p>}
+          {it.note && <div className="space-y-1">
+            {meta && <p className="text-xs font-medium text-slate-400">Original Note</p>}
+            <p className="text-slate-300 leading-relaxed break-words">{it.note}</p>
+          </div>}
+          {editing && it.kind !== 'transfer' && <div className="flex flex-wrap items-end gap-3">
             {(isCardCheck || isFundingToggle) && (
               <label className="inline-flex items-center gap-2 min-h-[40px] sm:min-h-[36px] px-3 rounded-xl bg-dark-600 border border-dark-500 text-xs text-slate-200 cursor-pointer">
                 <input

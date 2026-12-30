@@ -324,7 +324,7 @@ The private data repo is cloned **into `./data/`** (which the public repo
 gitignores), so the app reads `data/networth.db` with zero extra config and
 Docker's `./data` bind-mount keeps working.
 
-Optional owner-only trip reviews live alongside the database in `data/trip-review.json`. They never change accounting or appear in demo mode. Keep a private copy with the source audit; the database-only backup does not include this sidecar. No review material belongs in the code repo.
+Optional owner-only trip reviews live alongside the database in `data/trip-review.json`. An optional `data/trip-row-metadata.json` supplies guarded display titles, evidence notes, confidence and public-place map links only for source rows whose original identifiers, dates and amounts match. No review changes financial fields; CSV exports retain original titles and add display columns. They never change accounting or appear in demo mode. Keep a private copy with the source audit; the database-only backup does not include this sidecar. No review material belongs in the code repo.
 
 **Why one-directional?** Code is only ever committed in one checkout at a time; the live DB is
 only ever written by the running app on the server. So nothing is ever edited in

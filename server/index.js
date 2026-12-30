@@ -9,6 +9,7 @@ import { parseCSV, parseDate, csvToTransactions, splitNew } from './csv.js'
 import { riyadhToday, accountValue, installmentState, debtSummary, forecastEvents, projectDividends } from './calc.js'
 import { computeTrips } from './trips.js'
 import { readTripReview } from './tripReview.js'
+import { readTripMetadata } from './tripMetadata.js'
 import { fillDemo } from './demo-data.js'
 import { createAccess, clientIp, isDirect, ownerByHeader } from './access.js'
 import { COOKIE, COOKIE_DAYS, deviceFor, cookieToken } from './devices.js'
@@ -495,7 +496,7 @@ app.get('/api/export/full.md', async (req, res) => {
 // ── Trips ──
 
 app.get('/api/trips', (req, res) => {
-  res.set('Cache-Control', 'private, no-store').json({ ...tripData(), review: readTripReview(process.env.DB_PATH, isDemo(req)) })
+  res.set('Cache-Control', 'private, no-store').json({ ...tripData(), review: readTripReview(process.env.DB_PATH, isDemo(req)), rowMetadata: readTripMetadata(process.env.DB_PATH, isDemo(req)) })
 })
 
 // Review a trip item: count it as a named cost (or not), recategorise, set a partial personal share

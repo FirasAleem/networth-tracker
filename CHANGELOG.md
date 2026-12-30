@@ -1,5 +1,7 @@
 # Changelog
 
+- Clarify trip item names and location evidence without changing ledger records; keep original descriptions in the item disclosure and offer date/amount ordering.
+
 - Keep trip review evidence collapsed at the bottom of each trip, with headline totals and the ledger first.
 
 - Show reviewed trip costs separately from funding and group debt. Trip and transaction details are newest first.
