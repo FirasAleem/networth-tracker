@@ -21,12 +21,15 @@ export default function TripEvidence({review, asOf}) {
   const [query, setQuery] = useState('')
   if (!review) return null
   const rows = (review.records || []).filter(r => !query.trim() || [r.title,r.date,r.allocation,r.source,r.detail].join(' ').toLowerCase().includes(query.trim().toLowerCase()))
-  return <section aria-label="Reviewed Trip Evidence" className="glass rounded-2xl p-5 sm:p-6">
-    <div className="flex items-baseline justify-between gap-3 flex-wrap">
-      <h3 className="font-semibold text-lg text-white">Reviewed Trip Evidence</h3>
-      <p className="text-xs text-slate-400">As of {fmtDate(asOf)}</p>
-    </div>
-    <p className="mt-1 mb-4 text-sm text-slate-300 leading-relaxed">{review.scope}</p>
+  return <section aria-label="Reviewed Trip Evidence" className="glass rounded-2xl">
+    <details className="group/review">
+      <summary className="flex items-center gap-2.5 min-h-12 w-full px-5 sm:px-6 py-4 rounded-2xl cursor-pointer text-left list-none [&::-webkit-details-marker]:hidden focus-visible:outline-accent-light">
+        <span className="text-sm font-medium text-slate-300 uppercase tracking-wider">Reviewed Trip Evidence</span>
+        <ChevronRight size={16} className="shrink-0 text-slate-500 transition-transform group-open/review:rotate-90 motion-reduce:transition-none" aria-hidden="true"/>
+      </summary>
+      <div className="px-5 sm:px-6 pb-5 sm:pb-6">
+        <p className="mb-1 text-xs text-slate-400">As of {fmtDate(asOf)} · Whole trip</p>
+        <p className="mt-1 mb-4 text-sm text-slate-300 leading-relaxed">{review.scope}</p>
     <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-2 pb-4">
       {review.figures.map(f => <div key={f.label} className="rounded-xl bg-dark-700/70 px-3 py-3 min-w-0">
         <p className="text-xs font-medium text-slate-400">{f.label}</p>
@@ -49,5 +52,7 @@ export default function TripEvidence({review, asOf}) {
         <p className={tone}><MoneyText value={r.detail}/></p>{r.source && <p className={tone}>Evidence: {r.source}</p>}
       </li>)}</ol>
     </Fold>}
+      </div>
+    </details>
   </section>
 }

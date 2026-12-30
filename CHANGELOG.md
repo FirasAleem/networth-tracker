@@ -1,5 +1,7 @@
 # Changelog
 
+- Keep trip review evidence collapsed at the bottom of each trip, with headline totals and the ledger first.
+
 - Show reviewed trip costs separately from funding and group debt. Trip and transaction details are newest first.
 
 ## 2026-12-25 (One login in front)

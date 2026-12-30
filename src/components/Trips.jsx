@@ -369,8 +369,6 @@ function TripDetail({ trip, data, categories, error, clearError, onBack, update,
         )}
       </Hero>
 
-      {leg === 'all' && <TripEvidence key={trip.id} review={data.review?.trips?.[trip.id]} asOf={data.review?.asOf} />}
-
       {/* Legs */}
       {trip.legs.length > 0 && (
         <div className="flex flex-wrap gap-2" role="group" aria-label="Trip legs">
@@ -644,6 +642,8 @@ function TripDetail({ trip, data, categories, error, clearError, onBack, update,
       <p className="px-1 text-[13px] text-slate-400">
         Download this trip as <button type="button" onClick={exportCsv} className="p-2 -mx-1 text-accent-light hover:text-white">CSV</button> or <button type="button" onClick={exportJson} className="p-2 -mx-1 text-accent-light hover:text-white">JSON</button>
       </p>
+
+      <TripEvidence key={trip.id} review={data.review?.trips?.[trip.id]} asOf={data.review?.asOf} />
     </div>
   )
 }
