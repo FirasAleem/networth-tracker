@@ -2,6 +2,8 @@ import { useState, useEffect, useMemo, useCallback } from 'react'
 import { ArrowLeft, ChevronDown, ChevronRight, Search, RotateCcw, Link2, Plane, Check, X, AlertCircle } from 'lucide-react'
 import RiyalSymbol from './RiyalSymbol'
 import Sar from './Sar'
+import TripEvidence from './TripEvidence'
+import { newestFirst } from '../lib/tripOrder'
 import Section from './Section'
 import { Hero, SectionTitle, Segmented, dots } from './ui'
 import { fmtMoney, fmtCur, downloadCsv } from '../lib/format'
@@ -42,7 +44,7 @@ const isLoose = name => name === 'Not itemised' || name === 'Paid from other mon
 const isAdjustment = c => isLoose(c.name) || c.name === 'Rounding vs group balances' || c.amount < 0
 const looseLabel = v => (v < 0 ? 'Paid from Other Money' : 'Not Itemised')
 const looseHint = v => v < 0
-  ? "Itemised costs paid outside this trip's recorded funding (daily spending, Chase, or authorisations that never posted). The trip total excludes them."
+  ? "Itemised amounts exceed the recorded funding left after group payments. This difference does not identify who paid, prove a separate expense, or establish that an authorisation settled."
   : 'Funded trip money not yet tied to a specific item. Count card charges below to break it down.'
 
 function CategoryBar({ categories, height = 'h-2' }) {
@@ -183,11 +185,12 @@ export default function Trips({ onUpdate, tripId: openId, year: wantedYear, onGo
 
       {years.length > 0 && <Segmented label="Year" options={years.map(y => [y, y])} value={year} onChange={y => onGo({ year: y })} />}
 
-      <Hero label={dots(['Your Cost of Travel', year])} value={total} stats={[
-        { label: 'Paid by You', value: sumOf('funded') },
+      <Hero label={dots(['Recorded Travel Funding and Debt', year])} value={total} stats={[
+        { label: 'Recorded Funding', value: sumOf('funded') },
         { label: 'Still Owed', value: sumOf('owed'), tone: sumOf('owed') > 0 ? 'text-loss' : 'text-white' },
         { label: 'Paid for Friends', value: sumOf('paidIn') }
       ]}>
+        <p className="mt-4 text-[13px] text-slate-400">Funding and group debt use your historical trip budgets. Category proportions are estimates, not a breakdown of who benefited.</p>
         <div className="mt-5"><CategoryBar categories={spendCats} height="h-2.5" /></div>
         <div className="mt-3.5 flex flex-wrap gap-x-5 gap-y-2">
           {legendCats.map(c => (
@@ -224,7 +227,7 @@ export default function Trips({ onUpdate, tripId: openId, year: wantedYear, onGo
 
             <dl className="mt-4 pt-3.5 border-t border-dark-600 grid grid-cols-2 gap-4 w-full">
               <div>
-                <dt className="text-xs text-slate-400">Paid by You</dt>
+                <dt className="text-xs text-slate-400">Recorded Funding</dt>
                 <dd className="mt-0.5 text-sm font-medium text-slate-100"><Sar value={t.funded} size={10} /></dd>
               </div>
               <div>
@@ -237,7 +240,7 @@ export default function Trips({ onUpdate, tripId: openId, year: wantedYear, onGo
 
             {t.legs.length > 0 && (
               <p className="mt-auto pt-3 text-[13px] text-slate-400 w-full">
-                {t.legs.map(l => l.name).join(' · ')}
+                {[...t.legs].sort(newestFirst).map(l => l.name).join(' · ')}
               </p>
             )}
           </button>
@@ -258,9 +261,15 @@ function TripDetail({ trip, data, categories, error, clearError, onBack, update,
 
   const ids = useMemo(() => new Set([trip.id, ...trip.legs.map(l => l.id)]), [trip])
   const legName = useMemo(() => Object.fromEntries([[trip.id, 'Whole trip'], ...trip.legs.map(l => [l.id, l.name])]), [trip])
-  const items = data.items.filter(i => ids.has(i.trip_id))
+  const labels = data.review?.trips?.[trip.id]?.labels
+  // A reviewed display name only applies to the exact source record it describes.
+  const displayItems = useMemo(() => data.items.map(i=>{
+    const tag = labels?.[i.id]
+    return tag && tag.title === i.title && tag.date === i.date && tag.gross === i.gross ? {...i, displayTitle:tag.label} : i
+  }), [data.items, labels])
+  const items = displayItems.filter(i => ids.has(i.trip_id)).sort(newestFirst)
   const inLeg = i => leg === 'all' || i.trip_id === leg
-  const byId = useMemo(() => Object.fromEntries(data.items.map(i => [i.id, i])), [data.items])
+  const byId = useMemo(() => Object.fromEntries(displayItems.map(i => [i.id, i])), [displayItems])
   const view = leg === 'all' ? trip : trip.legs.find(l => l.id === leg)
 
   const funding = items.filter(i => i.kind === 'funding' && inLeg(i))
@@ -314,13 +323,14 @@ function TripDetail({ trip, data, categories, error, clearError, onBack, update,
       </button>
 
       <Hero
+        label="Recorded Funding and Group Debt"
         value={trip.total}
         heading={<div className="mb-4">
           <h2 className="text-2xl sm:text-3xl font-bold text-white">{trip.name}</h2>
           <p className="mt-1 text-[13px] sm:text-sm text-slate-400">{dots([range(trip), trip.places])}</p>
         </div>}
         stats={[
-          { label: 'Paid by You', value: trip.funded },
+          { label: 'Recorded Funding', value: trip.funded },
           { label: 'Still Owed', value: trip.owed > 0 ? trip.owed : 'Settled', tone: trip.owed > 0 ? 'text-loss' : 'text-slate-300' },
           trip.share > 0 ? { label: 'Share of Group Costs', value: trip.share } : { label: 'Itemised', value: trip.named }
         ]}
@@ -359,10 +369,12 @@ function TripDetail({ trip, data, categories, error, clearError, onBack, update,
         )}
       </Hero>
 
+      {leg === 'all' && <TripEvidence key={trip.id} review={data.review?.trips?.[trip.id]} asOf={data.review?.asOf} />}
+
       {/* Legs */}
       {trip.legs.length > 0 && (
         <div className="flex flex-wrap gap-2" role="group" aria-label="Trip legs">
-          {[{ id: 'all', name: 'Whole trip', total: trip.total }, ...trip.legs].map(l => {
+          {[{ id: 'all', name: 'Whole trip', total: trip.total }, ...[...trip.legs].sort(newestFirst)].map(l => {
             const active = leg === l.id
             return (
               <button
@@ -390,7 +402,7 @@ function TripDetail({ trip, data, categories, error, clearError, onBack, update,
         {/* Categories */}
         <div className="xl:col-span-3 glass rounded-2xl p-5 sm:p-6">
           <div className="flex items-baseline justify-between gap-2 mb-3">
-            <SectionTitle>Spending by Category</SectionTitle>
+            <SectionTitle>Ledger Categories</SectionTitle>
             {leg !== 'all' && <span className="text-[13px] text-slate-400">{view.name}</span>}
           </div>
 
@@ -427,7 +439,7 @@ function TripDetail({ trip, data, categories, error, clearError, onBack, update,
                   </button>
                   {isOpen && (
                     <div className="mt-1 mb-2.5 ml-2 sm:ml-7 pl-3 border-l border-dark-600 divide-y divide-dark-600/60">
-                      {rows.sort((a, b) => sarOf(b, fx) - sarOf(a, fx)).map(it => (
+                      {rows.sort(newestFirst).map(it => (
                         <ItemRow key={it.id} it={it} fx={fx} categories={categories} byId={byId} legName={trip.legs.length ? legName : null} update={update} reset={reset} />
                       ))}
                     </div>
@@ -476,7 +488,7 @@ function TripDetail({ trip, data, categories, error, clearError, onBack, update,
                       )}
                       {isOpen && (
                         <div className="mt-1 mb-2 ml-2 sm:ml-7 pl-3 border-l border-dark-600 divide-y divide-dark-600/60">
-                          {rows.map(it => (
+                          {rows.sort(newestFirst).map(it => (
                             <ItemRow key={it.id} it={it} fx={fx} categories={categories} byId={byId} legName={trip.legs.length ? legName : null} update={update} reset={reset} />
                           ))}
                         </div>
@@ -680,7 +692,7 @@ function ItemRow({ it, fx, byId, legName, categories, update, reset }) {
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0">
                 <span className={`min-w-0 break-words text-[14px] sm:text-[15px] ${isCounted ? 'text-slate-100' : 'text-slate-400'}`}>
-                  {it.title}
+                  {it.displayTitle || it.title}
                 </span>
                 {it.edited_at && (
                   <span className="shrink-0 text-[11px] px-1.5 py-0.5 rounded-md bg-amber-500/15 text-amber-300">Edited</span>

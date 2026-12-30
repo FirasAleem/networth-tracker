@@ -24,9 +24,9 @@ router.get('/api/snapshots', (req, res) => {
 router.get('/api/transactions', (req, res) => {
   const { account } = req.query
   if (account && account !== 'all') {
-    return res.json(all('SELECT * FROM transactions WHERE account = ? ORDER BY date DESC', [account]))
+    return res.json(all('SELECT * FROM transactions WHERE account = ? ORDER BY date DESC, id DESC', [account]))
   }
-  res.json(all('SELECT * FROM transactions ORDER BY date DESC'))
+  res.json(all('SELECT * FROM transactions ORDER BY date DESC, id DESC'))
 })
 
 // Distinct account names that have transactions (for the filter toggle).
@@ -85,7 +85,7 @@ router.post('/api/transactions/import', noDemo, upload.single('file'), (req, res
 })
 
 router.get('/api/transactions/export', (req, res) => {
-  const rows = all('SELECT * FROM transactions ORDER BY date DESC')
+  const rows = all('SELECT * FROM transactions ORDER BY date DESC, id DESC')
   const header = 'date,account,category,description,amount,type'
   const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`
   const csv = [header, ...rows.map(r =>

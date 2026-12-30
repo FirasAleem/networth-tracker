@@ -324,6 +324,8 @@ The private data repo is cloned **into `./data/`** (which the public repo
 gitignores), so the app reads `data/networth.db` with zero extra config and
 Docker's `./data` bind-mount keeps working.
 
+Optional owner-only trip reviews live alongside the database in `data/trip-review.json`. They never change accounting or appear in demo mode. Keep a private copy with the source audit; the database-only backup does not include this sidecar. No review material belongs in the code repo.
+
 **Why one-directional?** Code is only ever committed in one checkout at a time; the live DB is
 only ever written by the running app on the server. So nothing is ever edited in
 two places at once — no merge conflicts, no "which copy is newest." (`sql.js`

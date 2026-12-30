@@ -1,5 +1,7 @@
 # Changelog
 
+- Show reviewed trip costs separately from funding and group debt. Trip and transaction details are newest first.
+
 ## 2026-12-25 (One login in front)
 - A login proxy in front can say that the owner has arrived (`OWNER_HEADER`), so the browser needs no pairing of its own. Off unless set.
 
