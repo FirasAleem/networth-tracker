@@ -234,6 +234,7 @@ function migrate(d) {
     id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, card_id INTEGER, unit TEXT NOT NULL DEFAULT 'points',
     balance REAL NOT NULL DEFAULT 0, value_per_unit REAL, as_of TEXT, note TEXT
   )`)
+  addColumns(d, 'rewards', { history: 'TEXT' }) // vouchers by year as JSON (src/lib/rewardHistory.js); shown, never counted
   // Browsers paired with a one-time link (devices.js); only a hash of each token is kept.
   d.exec(`CREATE TABLE IF NOT EXISTS devices (
     id TEXT PRIMARY KEY, name TEXT NOT NULL, token_hash TEXT NOT NULL UNIQUE, created_at TEXT DEFAULT (datetime('now'))

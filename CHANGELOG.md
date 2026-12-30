@@ -1,5 +1,8 @@
 # Changelog
 
+- A reward on the Debts page can hold its history: tap it for the vouchers its points became and what they bought, folded by
+  year. The history is only shown and changes no total.
+
 - Review fixes: monthly dividends keep all twelve payouts in the forecast; editing a savings account keeps its note; price
   requests give up after 8 seconds; the refund list is read after the refresh, with 25 seconds to answer; deleting a plan
   unlinks its pending items; a handoff can not confirm a sum that is not agreed; an import ignores a Type column that says

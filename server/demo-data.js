@@ -46,7 +46,16 @@ export function fillDemo() {
 
   ins('cards', { name: 'Black Card', last4: '0001', credit_limit: $(30000), available: $(21400), available_as_of: today, statement_due: $(1840.25), statement_due_date: addMonths(today, 0).slice(0, 8) + '25', annual_fee: $(9) })
   ins('cards', { name: 'Platinum', last4: '0002', credit_limit: $(12000), available: $(9100), available_as_of: today, statement_due: 0 })
-  ins('rewards', { name: 'Yacht Club points', unit: 'points', balance: 412 * K, value_per_unit: 0.01, as_of: today })
+  ins('rewards', { name: 'Yacht Club points', unit: 'points', balance: 412 * K, value_per_unit: 0.01, as_of: today,
+    history: JSON.stringify({
+      note: 'Nothing left over: every voucher was used.',
+      years: [{
+        year: Number(today.slice(0, 4)), issued: $(90), summary: '3 vouchers, all used', sections: [
+          { title: 'Vouchers', rows: [{ label: 'Hat shop', amount: $(60), note: '2 vouchers' }, { label: 'Opera house', amount: $(30), note: '1 voucher' }] },
+          { title: 'What They Bought', rows: [{ label: 'Top hat', amount: $(60) }, { label: 'Box seat', amount: $(30) }] }
+        ]
+      }]
+    }) })
   ins('pending_items', { label: 'Refund for the second yacht', amount: $(640), status: 'expected', kind: 'card_credit', card_id: 1 })
   ins('pending_items', { label: 'Silver polish advance', amount: $(650), status: 'confirmed', person: 'The butler', since_date: addMonths(today, -1) })
   ins('pending_items', { label: 'Half of the hot air balloon', amount: $(320), status: 'expected', person: 'Robin', since_date: addMonths(today, -3) })

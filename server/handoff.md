@@ -58,6 +58,8 @@ every change before it's applied.
    authorisations. `statement_due` is the billed amount still unpaid (0 once paid) with `statement_due_date`.
    A refund due onto a card is a pending item with `"kind": "card_credit"`, a positive amount and `card_id`;
    it is never bank cash. **Rewards** (points, miles) are balances with `as_of`; never money.
+   A reward's `history` says what its points became, by year: `{ "note", "years": [{ "year", "issued", "summary",
+   "sections": [{ "title", "rows": [{ "label", "amount", "note" }] }] }] }`. It is only shown, so a voucher in it is not income.
 7. **Debts** are money owed to people. Rows with a `route` are alternative ways to settle the
    same balance (only the chosen one counts); keep the alternatives consistent with each other.
 8. **Trips**: cost = `funding` items (money put towards the trip) + what's still owed to the trip's

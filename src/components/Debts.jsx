@@ -5,6 +5,7 @@ import RiyalSymbol from './RiyalSymbol'
 import Sar from './Sar'
 import Installments from './Installments'
 import Section from './Section'
+import RewardHistory from './RewardHistory'
 import { Row, Pill, AddButton, FormButtons, Toggle, Hero, dots } from './ui'
 import { fmtMoney, fmtCur, fmtQty, fmtShort } from '../lib/format'
 import { fmtDate, today } from '../lib/dates'
@@ -392,6 +393,7 @@ function RewardRow({ r, onUpdate }) {
       open={edit} onToggle={() => setEdit(e => !e)}
     >
       <p className="text-[13px] text-slate-400">Points aren't counted as money anywhere.</p>
+      <RewardHistory history={r.history} />
       {editing && <RowForm table="rewards" id={r.id} fields={REWARD_FIELDS} initial={r} onDone={() => { setEdit(false); onUpdate() }} onCancel={() => setEdit(false)} onDelete={remove} />}
     </Row>
   )
