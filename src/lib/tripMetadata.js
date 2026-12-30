@@ -1,5 +1,3 @@
-import { newestFirst } from './tripOrder.js'
-
 export const sourceGuard = ['id', 'trip_id', 'kind', 'title', 'date', 'posted_date', 'currency', 'gross']
 export const reviewMatches = (item, tag) => !!tag?.guard && sourceGuard.every(k => Object.hasOwn(tag.guard,k) && Object.is(item[k],tag.guard[k]))
 export function withTripMetadata(item, tag, previousLabel) {
@@ -18,19 +16,6 @@ export function uniqueTripContext(group,leg) {
   const a=words(group),b=words(leg)
   return b===a || b.startsWith(a+' ') || b.endsWith(' '+a) || b.includes(' '+a+' ') ? [group] : [group,leg]
 }
-
-const itemDate = i => String(i.date || i.posted_date || '')
-export const itemComparator = (mode, amount) => {
-  if (mode==='amount') return (a,b)=>Math.abs(amount(b))-Math.abs(amount(a)) || newestFirst(a,b)
-  if (mode==='oldest') return (a,b)=>{
-    const x=itemDate(a),y=itemDate(b)
-    return Number(!x)-Number(!y) || x.localeCompare(y) || newestFirst(a,b)
-  }
-  return newestFirst
-}
-export const mapHref = meta => (meta?.location_confidence || meta?.confidence) === 'verified' && meta.location && meta.map_query
-  ? 'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(meta.map_query)
-  : null
 
 // A compact funding allocation is a snapshot of evidence, not a replacement
 // for the live ledger. Hide it if any of the source funding rows have changed.

@@ -225,10 +225,10 @@ back and forward work, a refresh stays put, and any view can be bookmarked.
 - **Trips** (a sub-tab of Transactions) — each trip's **personal cost = what you funded + what you still owe
   its shared-expense groups**, never friends' or family's shares. Tabs at the top split them by the year
   each trip starts in, newest first. A trip has legs
-  (child trips) whose costs roll up once. Drill from the total to categories to
-  each item: your share of every Splitwise/Splid bill (at the group's own rate,
-  never today's), the funding transfers and the card top-ups behind them, and
-  the posted card transactions (folded away). **Not itemised** is money you put towards
+  (child trips) whose costs roll up once. One list holds every item, by day, by
+  place or by category, with search and a filter by person: your share of every
+  Splitwise/Splid bill (at the group's own rate, never today's) and the card
+  transactions. The transfers and top-ups behind the money put in are folded away. **Not itemised** is money you put towards
   the trip that no item explains yet; tick a card transaction (optionally with a partial
   share) to move it into its category. The total never changes. Every edit can be
   reset. Export a trip as CSV or JSON.
@@ -324,7 +324,7 @@ The private data repo is cloned **into `./data/`** (which the public repo
 gitignores), so the app reads `data/networth.db` with zero extra config and
 Docker's `./data` bind-mount keeps working.
 
-Optional owner-only trip reviews live alongside the database in `data/trip-review.json`. An optional `data/trip-row-metadata.json` supplies guarded display titles, evidence notes, confidence and public-place map links only for source rows whose original identifiers, dates and amounts match. No review changes financial fields; CSV exports retain original titles and add display columns. They never change accounting or appear in demo mode. Keep a private copy with the source audit; the database-only backup does not include this sidecar. No review material belongs in the code repo.
+Optional owner-only trip reviews live alongside the database in `data/trip-review.json`. An optional `data/trip-row-metadata.json` supplies guarded display titles, evidence notes, confidence, the real day, the town, who paid and a public place or route for a Google Maps link (`src/lib/tripPlaces.js` builds it) only for source rows whose original identifiers, dates and amounts match. No review changes financial fields; CSV exports retain original titles and add display columns. They never change accounting or appear in demo mode. Keep a private copy with the source audit; the database-only backup does not include this sidecar. No review material belongs in the code repo.
 
 **Why one-directional?** Code is only ever committed in one checkout at a time; the live DB is
 only ever written by the running app on the server. So nothing is ever edited in

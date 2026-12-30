@@ -46,7 +46,7 @@ const size = Object.keys(SIZES).find(k => process.argv.includes(`--${k}`))
       if (name === 'trip') {
         await page.locator('button', { hasText: arg }).first().click()
         await page.waitForTimeout(800)
-        await page.locator('button', { hasText: 'Card transactions' }).first().click()
+        await page.getByRole('button', { name: 'Open all', exact: true }).click()
       }
     }
     await page.waitForTimeout(1500) // charts and live prices

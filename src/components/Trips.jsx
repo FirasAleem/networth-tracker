@@ -1,14 +1,16 @@
 import { useState, useEffect, useMemo, useCallback } from 'react'
-import { ArrowLeft, ChevronDown, ChevronRight, Search, RotateCcw, Link2, Plane, Check, X, AlertCircle, MapPin, ExternalLink, Route } from 'lucide-react'
+import { ArrowLeft, ChevronDown, ChevronRight, Search, RotateCcw, Plane, X, AlertCircle, MapPin, ExternalLink, Route } from 'lucide-react'
 import RiyalSymbol from './RiyalSymbol'
 import Sar from './Sar'
 import TripEvidence from './TripEvidence'
 import { newestFirst } from '../lib/tripOrder'
-import { withTripMetadata, uniqueTripContext, itemComparator, mapHref, fundingHeadline } from '../lib/tripMetadata'
+import { withTripMetadata, uniqueTripContext, fundingHeadline } from '../lib/tripMetadata'
+import { mapHref, placeLabel } from '../lib/tripPlaces'
+import { groupItems, itemDay, payerOf, peopleIn, matchesPerson } from '../lib/tripGroups'
 import Section from './Section'
 import { Hero, SectionTitle, Segmented, dots } from './ui'
 import { fmtMoney, fmtCur, downloadCsv } from '../lib/format'
-import { fmtDate } from '../lib/dates'
+import { fmtDate, toLocalDate } from '../lib/dates'
 import { tripYear, tripsByYear } from '../lib/tripYears'
 import { send } from '../lib/api'
 import { useEditing } from '../lib/edit'
@@ -45,8 +47,11 @@ const isLoose = name => name === 'Not itemised' || name === 'Paid from other mon
 const isAdjustment = c => isLoose(c.name) || c.name === 'Rounding vs group balances' || c.amount < 0
 const looseLabel = v => (v < 0 ? 'Paid from Other Money' : 'Not Itemised')
 const looseHint = v => v < 0
-  ? "Itemised amounts exceed the recorded funding left after group payments. This difference does not identify who paid, prove a separate expense, or establish that an authorisation settled."
-  : 'Funded trip money not yet tied to a specific item. Count card charges below to break it down.'
+  ? 'The items add up to more than the money you put in, so other money paid for this part. It is not in the total.'
+  : 'Money you put in that no item explains yet.'
+// Shown on a phone in one line: what happened when.
+const dayHeading = d => d ? `${toLocalDate(d).toLocaleDateString('en-GB', { weekday: 'short' })} ${fmtDate(d, false)}` : 'No Date'
+const ORDERS = [['newest', 'Newest First'], ['oldest', 'Oldest First'], ['amount', 'Largest First']]
 
 function CategoryBar({ categories, height = 'h-2' }) {
   const parts = categories.filter(c => !isAdjustment(c) && c.amount > 0)
@@ -61,31 +66,6 @@ function CategoryBar({ categories, height = 'h-2' }) {
         />
       ))}
     </div>
-  )
-}
-
-// Accessible custom checkbox wrapping native input inside a generous hit region.
-function CountCheckbox({ checked, onChange, label }) {
-  return (
-    <label className="relative flex items-center justify-center w-10 h-10 -ml-2 -my-1.5 shrink-0 cursor-pointer">
-      <input
-        type="checkbox"
-        checked={checked}
-        onChange={e => onChange(e.target.checked)}
-        aria-label={label}
-        className="peer sr-only"
-      />
-      <span
-        aria-hidden="true"
-        className={`flex items-center justify-center w-5 h-5 rounded-md border transition-colors peer-focus-visible:outline-2 peer-focus-visible:outline-accent-light peer-focus-visible:outline-offset-2 ${
-          checked
-            ? 'bg-accent border-accent text-white'
-            : 'bg-dark-800 border-slate-500 hover:border-slate-300 text-transparent'
-        }`}
-      >
-        <Check size={13} strokeWidth={3} />
-      </span>
-    </label>
   )
 }
 
@@ -189,12 +169,12 @@ export default function Trips({ onUpdate, tripId: openId, year: wantedYear, onGo
 
       {years.length > 0 && <Segmented label="Year" options={years.map(y => [y, y])} value={year} onChange={y => onGo({ year: y })} />}
 
-      <Hero label={dots(['Recorded Travel Funding and Debt', year])} value={total} stats={[
-        { label: 'Recorded Funding', value: sumOf('funded') },
+      <Hero label={dots(['Trip Costs', year])} value={total} stats={[
+        { label: 'Money Put In', value: sumOf('funded') },
         { label: 'Still Owed', value: sumOf('owed'), tone: sumOf('owed') > 0 ? 'text-loss' : 'text-white' },
         { label: 'Paid for Friends', value: sumOf('paidIn') }
       ]}>
-        <p className="mt-4 text-[13px] text-slate-400">Funding and group debt use your historical trip budgets. Category proportions are estimates, not a breakdown of who benefited.</p>
+        <p className="mt-4 text-[13px] text-slate-400">What you put in, plus what you still owe the groups. The category shares are estimates.</p>
         <div className="mt-5"><CategoryBar categories={spendCats} height="h-2.5" /></div>
         <div className="mt-3.5 flex flex-wrap gap-x-5 gap-y-2">
           {legendCats.map(c => (
@@ -231,7 +211,7 @@ export default function Trips({ onUpdate, tripId: openId, year: wantedYear, onGo
 
             <dl className="mt-4 pt-3.5 border-t border-dark-600 grid grid-cols-2 gap-4 w-full">
               <div>
-                <dt className="text-xs text-slate-400">Recorded Funding</dt>
+                <dt className="text-xs text-slate-400">Money Put In</dt>
                 <dd className="mt-0.5 text-sm font-medium text-slate-100"><Sar value={t.funded} size={10} /></dd>
               </div>
               <div>
@@ -256,12 +236,12 @@ export default function Trips({ onUpdate, tripId: openId, year: wantedYear, onGo
 
 function TripDetail({ trip, data, categories, error, clearError, onBack, update, reset }) {
   const { fx } = data
-  const editing = useEditing()
   const [leg, setLeg] = useState('all')
+  const [by, setBy] = useState('day') // day | place | category
   const [open, setOpen] = useState(() => new Set())
   const [query, setQuery] = useState('')
-  const [cardCat, setCardCat] = useState('all')
-  const [cardFilter, setCardFilter] = useState('all') // all | counted | evidence
+  const [person, setPerson] = useState('all')
+  const [unknownOnly, setUnknownOnly] = useState(false)
   const [order, setOrder] = useState('newest')
 
   const ids = useMemo(() => new Set([trip.id, ...trip.legs.map(l => l.id)]), [trip])
@@ -270,8 +250,7 @@ function TripDetail({ trip, data, categories, error, clearError, onBack, update,
   const metadata = data.rowMetadata?.rows
   // Display metadata is private and source-guarded; original accounting fields survive untouched.
   const displayItems = useMemo(() => data.items.map(i=>withTripMetadata(i,metadata?.[i.id],labels?.[i.id])), [data.items, labels, metadata])
-  const sortItems = itemComparator(order, i => i.kind === 'shared' || (i.kind === 'card' && i.counts) ? sarOf(i,fx) : i.gross || 0)
-  const items = displayItems.filter(i => ids.has(i.trip_id)).sort(sortItems)
+  const items = displayItems.filter(i => ids.has(i.trip_id)).sort(newestFirst)
   const inLeg = i => leg === 'all' || i.trip_id === leg
   const byId = useMemo(() => Object.fromEntries(displayItems.map(i => [i.id, i])), [displayItems])
   const view = leg === 'all' ? trip : trip.legs.find(l => l.id === leg)
@@ -279,22 +258,32 @@ function TripDetail({ trip, data, categories, error, clearError, onBack, update,
   const funding = items.filter(i => i.kind === 'funding' && inLeg(i))
   const fundingTotal = funding.reduce((s, f) => s + (f.gross || 0), 0)
   const transfers = items.filter(i => i.kind === 'transfer')
-  const cards = items.filter(i => i.kind === 'card' && inLeg(i))
-  const countedCards = cards.filter(c => c.counts).length
-  const cardCats = [...new Set(cards.map(c => c.category || 'Other'))].sort()
+  const amountOf = i => counts(i) ? sarOf(i, fx) : 0
+  // Everything that happened on the trip: card payments, group costs and what was paid straight from an account (not money that came back).
+  const costs = items.filter(i => inLeg(i) && (i.kind === 'card' || i.kind === 'shared' || (i.kind === 'funding' && i.counts && i.gross > 0)))
+  const unknown = i => i.tripMetadata?.confidence === 'unresolved'
+  const unknownCount = costs.filter(unknown).length
+  const people = peopleIn(costs)
   const q = query.trim().toLowerCase()
-  const shownCards = cards.filter(c =>
-    (cardCat === 'all' || (c.category || 'Other') === cardCat) &&
-    (cardFilter === 'all' || (cardFilter === 'counted' ? c.counts : !c.counts)) &&
-    (!q || ` ${c.title} ${c.displayTitle || ''} ${c.tripMetadata?.location || ''} ${c.tripMetadata?.merchant || ''} ${c.tripMetadata?.detail || ''} ${c.note || ''}`.toLowerCase().includes(q)))
+  const filtered = Boolean(q) || person !== 'all' || unknownOnly
+  const shown = costs.filter(i =>
+    matchesPerson(i, person) && (!unknownOnly || unknown(i)) &&
+    (!q || [i.title, i.displayTitle, i.note, i.category, i.group_name, i.tripMetadata?.location, i.tripMetadata?.town, i.tripMetadata?.merchant, i.tripMetadata?.detail]
+      .join(' ').toLowerCase().includes(q)))
+  const itemGroups = groupItems(shown, by, amountOf, order)
+  const shownTotal = shown.reduce((sum, i) => sum + amountOf(i), 0)
   const groups = data.groups.filter(g => (leg === 'all' ? ids.has(g.trip_id) : g.trip_id === leg))
-  const sharedPayments = items.filter(i=>i.kind==='shared' && inLeg(i) && !i.share)
+  const outside = leg === 'all' ? data.rowMetadata?.outside?.[trip.id] || [] : []
 
   const spendingCats = view.categories.filter(c => !isAdjustment(c) && c.amount > 0)
   const adjustmentCats = view.categories.filter(c => isAdjustment(c) || c.amount <= 0)
   const spendingSubtotal = spendingCats.reduce((s, c) => s + c.amount, 0) || 1
 
   const toggle = name => setOpen(s => { const n = new Set(s); n.has(name) ? n.delete(name) : n.add(name); return n })
+  const clearFilters = () => { setQuery(''); setPerson('all'); setUnknownOnly(false) }
+  const row = it => <ItemRow key={it.id} it={it} by={by} fx={fx} categories={categories} byId={byId} legName={trip.legs.length ? legName : null} update={update} reset={reset} />
+  // The money rows have their date in the line, whichever way the items are grouped.
+  const moneyRow = it => <ItemRow key={it.id} it={it} by="money" fx={fx} categories={categories} byId={byId} legName={trip.legs.length ? legName : null} update={update} reset={reset} />
 
   function exportCsv() {
     downloadCsv(`${trip.id}-items.csv`, items.map(i => ({
@@ -303,6 +292,8 @@ function TripDetail({ trip, data, categories, error, clearError, onBack, update,
       you_paid: i.paid, sar_counted: counts(i) ? sarOf(i, fx).toFixed(2) : 0, counts: counts(i) ? 'yes' : 'no',
       link: i.link, confidence: i.confidence, source: i.source, note: i.note, edited: i.edited_at || '',
       display_title: i.displayTitle || i.title, merchant: i.tripMetadata?.merchant || '', location: i.tripMetadata?.location || '',
+      happened_on: i.tripMetadata?.day || i.date || '', town: i.tripMetadata?.town || '', place: placeLabel(i.tripMetadata)?.text || '',
+      map: mapHref(i.tripMetadata) || '', paid_by: i.kind === 'transfer' ? '' : payerOf(i), bought_for: i.tripMetadata?.for || '',
       review_confidence: i.tripMetadata?.confidence || '', review_note: i.tripMetadata?.detail || '',
       review_sources: i.tripMetadata?.sources?.join(' | ') || ''
     })))
@@ -332,32 +323,30 @@ function TripDetail({ trip, data, categories, error, clearError, onBack, update,
       </button>
 
       <Hero
-        label={headline?.label || "Recorded Funding and Group Debt"}
+        label={headline?.label || 'Trip Total'}
         value={trip.total}
         heading={<div className="mb-4">
           <h2 className="text-2xl sm:text-3xl font-bold text-white">{trip.name}</h2>
           <p className="mt-1 text-[13px] sm:text-sm text-slate-400">{dots([range(trip), trip.places])}</p>
         </div>}
         stats={headline?.stats || [
-          { label: 'Recorded Funding', value: trip.funded },
+          { label: 'Money Put In', value: trip.funded },
           { label: trip.owed < -0.004 ? 'Owed to You' : 'Still Owed', value: Math.abs(trip.owed) > 0.004 ? Math.abs(trip.owed) : 'Settled', tone: owedTone(trip.owed) },
-          trip.share > 0 ? { label: 'Share of Group Costs', value: trip.share } : { label: 'Itemised', value: trip.named }
+          trip.share > 0 ? { label: 'Your Share of Group Costs', value: trip.share } : { label: 'Itemised', value: trip.named }
         ]}
       >
-        {headline && <div aria-label="Funding and Beneficiaries" className="mt-4 pt-4 border-t border-white/[0.08] space-y-3">
-          <p className="text-[13px] leading-relaxed text-slate-300">{headline.allocationNote}</p>
+        {headline && <div aria-label="Who It Was For" className="mt-4 pt-4 border-t border-white/[0.08] space-y-3">
           <div>
-            <h3 className="text-xs font-medium text-slate-400 uppercase tracking-wider">Who Benefited</h3>
+            <h3 className="text-xs font-medium text-slate-400 uppercase tracking-wider">Who It Was For</h3>
             <dl className="mt-2 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
               {headline.beneficiaries.map(b=><div key={b.label} className="rounded-xl bg-dark-700/70 px-3 py-2.5 min-w-0">
                 <dt className="text-xs text-slate-400">{b.label}</dt>
                 <dd className="font-medium text-sm mt-1 text-slate-100"><Sar value={b.value} size={10}/></dd>
               </div>)}
             </dl>
-            <p className="mt-2 text-xs leading-relaxed text-slate-400">{headline.beneficiaryNote}</p>
           </div>
         </div>}
-        {hasReconciliation && (
+        {(hasReconciliation || headline) && (
           <details className="mt-5 pt-4 border-t border-dark-600 group">
             <summary className="list-none cursor-pointer inline-flex items-center gap-1.5 text-[13px] text-slate-400 hover:text-slate-200 py-2 -my-1 select-none">
               <ChevronRight size={15} className="transition-transform group-open:rotate-90" aria-hidden="true" />
@@ -385,7 +374,7 @@ function TripDetail({ trip, data, categories, error, clearError, onBack, update,
               {Math.abs(trip.unallocated) >= 0.005 && (
                 <p className="text-[13px] text-slate-400 leading-relaxed">{looseHint(trip.unallocated)}</p>
               )}
-              {trip.date_note && <p className="text-[13px] text-slate-400">{trip.date_note}</p>}
+              {[trip.date_note, headline?.allocationNote, headline?.beneficiaryNote].filter(Boolean).map(t => <p key={t} className="text-[13px] text-slate-400 leading-relaxed">{t}</p>)}
             </div>
           </details>
         )}
@@ -418,22 +407,81 @@ function TripDetail({ trip, data, categories, error, clearError, onBack, update,
         </div>
       )}
 
-      <div className="flex items-center justify-end gap-2 text-[13px] text-slate-400">
-        <label htmlFor="trip-item-order" title="Sorted by recorded item date; booking or visit dates may appear in the details.">Item Order</label>
-        <select id="trip-item-order" value={order} onChange={e=>setOrder(e.target.value)} className={INPUT+' min-h-[40px]'}>
-          <option value="newest">Newest First</option>
-          <option value="oldest">Oldest First</option>
-          <option value="amount">Largest Amount First</option>
-        </select>
-      </div>
       <div className="grid grid-cols-1 xl:grid-cols-5 gap-5 sm:gap-6 items-start">
-        {/* Categories */}
+        {/* Everything that happened, cut by day, by place or by category */}
         <div className="xl:col-span-3 glass rounded-2xl p-5 sm:p-6">
-          <div className="flex items-baseline justify-between gap-2 mb-3">
-            <SectionTitle>Ledger Categories</SectionTitle>
-            {leg !== 'all' && <span className="text-[13px] text-slate-400">{view.name}</span>}
+          <div className="flex items-baseline justify-between gap-3 mb-3">
+            <SectionTitle>Items</SectionTitle>
+            <span className="text-[13px] text-slate-400">{filtered ? <>{shown.length} of {costs.length} · <Sar value={shownTotal} size={10} /></> : `${costs.length} items`}</span>
+          </div>
+          <Segmented fill label="Group items" options={[['day', 'By Day'], ['place', 'By Place'], ['category', 'By Category']]} value={by} onChange={v => { setBy(v); setOpen(new Set()) }} />
+          <div className="mt-3 grid grid-cols-2 sm:flex sm:flex-wrap gap-2">
+            <div className="relative col-span-2 sm:flex-1 sm:min-w-[12rem]">
+              <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" aria-hidden="true" />
+              <input value={query} onChange={e => setQuery(e.target.value)} placeholder="Search items and places" aria-label="Search items and places"
+                className={`${INPUT} w-full min-h-[44px] sm:min-h-[38px] pl-9 pr-10`} />
+              {query && (
+                <button type="button" onClick={() => setQuery('')} aria-label="Clear search" className="absolute right-0 inset-y-0 w-10 grid place-items-center text-slate-400 hover:text-white rounded">
+                  <X size={14} aria-hidden="true" />
+                </button>
+              )}
+            </div>
+            <select value={person} onChange={e => setPerson(e.target.value)} aria-label="Filter by person" className={`${INPUT} min-w-0 min-h-[44px] sm:min-h-[38px]`}>
+              <option value="all">Everyone</option>
+              {people.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+            </select>
+            <select value={order} onChange={e => setOrder(e.target.value)} aria-label="Sort items" className={`${INPUT} min-w-0 min-h-[44px] sm:min-h-[38px]`}>
+              {ORDERS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+            </select>
+          </div>
+          <div className="mt-1 flex flex-wrap items-center justify-between gap-x-4">
+            {unknownCount > 0
+              ? <button type="button" onClick={() => setUnknownOnly(u => !u)} aria-pressed={unknownOnly}
+                  className={`min-h-[44px] sm:min-h-[34px] text-[13px] ${unknownOnly ? 'text-white font-medium' : 'text-slate-400 hover:text-white'}`}>
+                  {unknownOnly ? `Only the ${unknownCount} not identified` : `${unknownCount} not identified`}
+                </button>
+              : <span className="text-[13px] text-slate-400 min-h-[34px] inline-flex items-center">Every item is identified</span>}
+            {filtered
+              ? <button type="button" onClick={clearFilters} className="min-h-[44px] sm:min-h-[34px] text-[13px] text-accent-light hover:text-white">Show everything</button>
+              : by !== 'category' && (
+                <button type="button" onClick={() => setOpen(open.size ? new Set() : new Set(itemGroups.map(g => g.key)))} className="min-h-[44px] sm:min-h-[34px] text-[13px] text-accent-light hover:text-white">
+                  {open.size ? 'Close all' : 'Open all'}
+                </button>
+              )}
           </div>
 
+          {(filtered || by !== 'category') && (
+            <div className="divide-y divide-dark-600/60">
+              {itemGroups.length === 0 && <p className="py-6 text-center text-sm text-slate-400">Nothing matches.</p>}
+              {itemGroups.map(g => {
+                const isOpen = filtered || open.has(g.key)
+                const days = g.rows.map(itemDay).filter(Boolean).sort()
+                const when = days.length === 0 ? null : days[0] === days.at(-1) ? fmtDate(days[0], false) : `${fmtDate(days[0], false)} to ${fmtDate(days.at(-1), false)}`
+                const Chevron = isOpen ? ChevronDown : ChevronRight
+                // A day of card payments that count nowhere shows what was paid, in the grey of its rows.
+                const counted = g.rows.some(counts)
+                const sum = counted ? g.amount : g.rows.reduce((t, i) => t + (i.gross || 0), 0)
+                return (
+                  <div key={g.key} className="py-0.5">
+                    <h4>
+                      <button type="button" onClick={() => toggle(g.key)} disabled={filtered} aria-expanded={isOpen}
+                        className="w-[calc(100%+1rem)] -mx-2 px-2 py-3 rounded-xl text-left flex items-start gap-2.5 enabled:hover:bg-white/[0.03] transition-colors">
+                        <Chevron size={15} className={`shrink-0 mt-1 text-slate-400 ${filtered ? 'invisible' : ''}`} aria-hidden="true" />
+                        <span className="min-w-0 flex-1">
+                          <span className="block text-[15px] font-medium text-slate-100">{by === 'day' ? dayHeading(g.key) : g.key}</span>
+                          <span className="block mt-0.5 text-[13px] text-slate-400">{dots([by === 'day' ? g.towns.join(', ') : when, `${g.rows.length} ${g.rows.length === 1 ? 'item' : 'items'}`])}</span>
+                        </span>
+                        <span className={`shrink-0 text-[15px] font-medium tabular-nums ${counted ? 'text-white' : 'text-slate-400'}`}><Sar value={sum} size={11} /></span>
+                      </button>
+                    </h4>
+                    {isOpen && <div className="mb-2.5 sm:ml-[25px] divide-y divide-dark-600/60 border-t border-dark-600/60">{g.rows.map(row)}</div>}
+                  </div>
+                )
+              })}
+            </div>
+          )}
+
+          {!filtered && by === 'category' && <>
           <div className="divide-y divide-dark-600/60">
             {spendingCats.map(c => {
               const rows = c.items.map(id => byId[id]).filter(Boolean)
@@ -467,9 +515,7 @@ function TripDetail({ trip, data, categories, error, clearError, onBack, update,
                   </button>
                   {isOpen && (
                     <div className="mt-1 mb-2.5 ml-2 sm:ml-7 pl-3 border-l border-dark-600 divide-y divide-dark-600/60">
-                      {rows.sort(sortItems).map(it => (
-                        <ItemRow key={it.id} it={it} fx={fx} categories={categories} byId={byId} legName={trip.legs.length ? legName : null} update={update} reset={reset} />
-                      ))}
+                      {groupItems(rows, 'all', amountOf, order)[0].rows.map(row)}
                     </div>
                   )}
                 </div>
@@ -516,9 +562,7 @@ function TripDetail({ trip, data, categories, error, clearError, onBack, update,
                       )}
                       {isOpen && (
                         <div className="mt-1 mb-2 ml-2 sm:ml-7 pl-3 border-l border-dark-600 divide-y divide-dark-600/60">
-                          {rows.sort(sortItems).map(it => (
-                            <ItemRow key={it.id} it={it} fx={fx} categories={categories} byId={byId} legName={trip.legs.length ? legName : null} update={update} reset={reset} />
-                          ))}
+                          {groupItems(rows, 'all', amountOf, order)[0].rows.map(row)}
                         </div>
                       )}
                     </div>
@@ -527,6 +571,7 @@ function TripDetail({ trip, data, categories, error, clearError, onBack, update,
               </div>
             </div>
           )}
+          </>}
         </div>
 
         {/* Side column: Shared groups + Funding (collapsible Sections matching Debts.jsx) */}
@@ -534,7 +579,7 @@ function TripDetail({ trip, data, categories, error, clearError, onBack, update,
           {groups.length > 0 && (
             <Section
               id="trip_groups"
-              title="Shared Groups"
+              title="Group Costs"
               summary={view.owed > 0 ? <Sar value={view.owed} size={11} /> : null}
               defaultOpen
             >
@@ -549,8 +594,8 @@ function TripDetail({ trip, data, categories, error, clearError, onBack, update,
                     </div>
                     <p className="mt-0.5 text-[13px] text-slate-400">
                       {dots([
-                        `Share ${fmtCur(g.personal_share, g.currency)}`,
-                        `Paid ${fmtCur(g.user_paid, g.currency)}`,
+                        `Your share ${fmtCur(g.personal_share, g.currency)}`,
+                        `You paid ${fmtCur(g.user_paid, g.currency)}`,
                         trip.legs.length > 0 && legName[g.trip_id] ? uniqueTripContext(g.name,legName[g.trip_id]).slice(1).join(' · ') : null
                       ])}
                     </p>
@@ -562,26 +607,27 @@ function TripDetail({ trip, data, categories, error, clearError, onBack, update,
 
           <Section
             id="trip_funding"
-            title="Funding"
+            title="Money Put In"
             summary={funding.length > 0 ? <Sar value={fundingTotal} size={11} /> : null}
             defaultOpen
           >
             {funding.length === 0 ? (
-              <p className="text-sm text-slate-400">Funded from the main trip pool.</p>
+              <p className="text-sm text-slate-400">Paid from the whole trip’s money.</p>
             ) : (
               <div className="divide-y divide-dark-600 -my-1">
                 {funding.map(f => {
                   const linkedTransfers = transfers.filter(t => t.link === f.id)
                   return (
                     <div key={f.id} className="py-1">
-                      <ItemRow it={f} fx={fx} categories={categories} byId={byId} legName={trip.legs.length ? legName : null} update={update} reset={reset} />
+                      {moneyRow(f)}
                       {linkedTransfers.length > 0 && (
-                        <div className="ml-3 pl-3 border-l border-dark-500 mb-2">
-                          <p className="flex items-center gap-1.5 text-xs text-slate-400 pt-1"><Link2 size={12} aria-hidden="true" /> Linked Transfers</p>
-                          {linkedTransfers.map(t => (
-                            <ItemRow key={t.id} it={t} fx={fx} categories={categories} byId={byId} legName={trip.legs.length ? legName : null} update={update} reset={reset} />
-                          ))}
-                        </div>
+                        <details className="group mb-2">
+                          <summary className="list-none cursor-pointer select-none inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[34px] text-[13px] text-slate-400 hover:text-slate-200">
+                            <ChevronRight size={14} className="transition-transform group-open:rotate-90" aria-hidden="true" />
+                            {linkedTransfers.length === 1 ? 'The transfer behind it' : `The ${linkedTransfers.length} transfers behind it`}
+                          </summary>
+                          <div className="ml-1.5 pl-3 border-l border-dark-500 divide-y divide-dark-600/60">{linkedTransfers.map(moneyRow)}</div>
+                        </details>
                       )}
                     </div>
                   )
@@ -592,86 +638,23 @@ function TripDetail({ trip, data, categories, error, clearError, onBack, update,
         </div>
       </div>
 
-      {/* Card transactions: folded by default; scripts/shot.cjs finds it by its title */}
-      <Section
-        id="trip_cards"
-        title="Card Transactions"
-        summary={
-          <span className="text-[13px] font-normal text-slate-400">
-            {countedCards} of {cards.length} counted
-          </span>
-        }
-        defaultOpen={false}
-      >
-        <p className="mb-4 text-[13px] text-slate-400">
-          Counted charges appear in the categories above. Tap a row {editing ? 'to change its category, share or note' : 'for its details'}.
-        </p>
-
-        <div className="flex flex-wrap items-center gap-2.5 mb-4">
-          <div className="relative flex-1 min-w-[13rem]">
-            <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" aria-hidden="true" />
-            <input
-              value={query}
-              onChange={e => setQuery(e.target.value)}
-              placeholder="Search merchant or note"
-              aria-label="Search card transactions"
-              className={`${INPUT} w-full min-h-[42px] sm:min-h-[38px] pl-9 pr-8`}
-            />
-            {query && (
-              <button
-                type="button"
-                onClick={() => setQuery('')}
-                aria-label="Clear search"
-                className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-white rounded"
-              >
-                <X size={14} aria-hidden="true" />
-              </button>
-            )}
-          </div>
-
-          <select
-            value={cardCat}
-            onChange={e => setCardCat(e.target.value)}
-            aria-label="Filter by category"
-            className={`${INPUT} min-h-[42px] sm:min-h-[38px]`}
-          >
-            <option value="all">All categories</option>
-            {cardCats.map(c => <option key={c} value={c}>{c}</option>)}
-          </select>
-
-          <div className="flex gap-1 p-1 bg-dark-700 border border-dark-600 rounded-xl" role="group" aria-label="Filter by status">
-            {[['all', 'All'], ['counted', 'Counted'], ['evidence', 'Excluded']].map(([k, l]) => (
-              <button
-                type="button"
-                key={k}
-                onClick={() => setCardFilter(k)}
-                aria-pressed={cardFilter === k}
-                className={`min-h-[36px] sm:min-h-[30px] px-3 rounded-lg text-[13px] font-medium transition-colors ${
-                  cardFilter === k ? 'bg-dark-500 text-white' : 'text-slate-300 hover:text-white'
-                }`}
-              >
-                {l}
-              </button>
+      {outside.length > 0 && (
+        <Section id="trip_outside" title="Paid from Daily Money" summary={<span className="text-[13px] font-normal text-slate-400">Not in the total</span>} defaultOpen={false}>
+          <p className="mb-2 text-[13px] text-slate-400">Everyday card payments from these days. You keep them out of the trip, so they change no figure here.</p>
+          <ul className="divide-y divide-dark-600/60">
+            {outside.map(o => (
+              <li key={`${o.date}${o.title}`} className="flex items-baseline justify-between gap-3 py-2.5">
+                <span className="min-w-0">
+                  <span className="block text-[15px] text-slate-100 break-words">{o.title}</span>
+                  <span className="block mt-0.5 text-[13px] text-slate-400">{fmtDate(o.date)}</span>
+                </span>
+                <span className="shrink-0 text-[15px] text-slate-200 tabular-nums">{o.currency === 'SAR' ? <Sar value={o.amount} size={10} /> : fmtCur(o.amount, o.currency)}</span>
+              </li>
             ))}
-          </div>
-        </div>
+          </ul>
+        </Section>
+      )}
 
-        <div className="divide-y divide-dark-600/60 max-h-[36rem] overflow-y-auto scrollbar-thin -mx-2 px-2">
-          {shownCards.length === 0 && (
-            <p className="text-sm text-slate-400 py-6 text-center">No card transactions match your filters.</p>
-          )}
-          {shownCards.map(c => (
-            <ItemRow key={c.id} it={c} fx={fx} categories={categories} byId={byId} legName={trip.legs.length ? legName : null} update={update} reset={reset} />
-          ))}
-        </div>
-      </Section>
-
-      {sharedPayments.length > 0 && <Section id="trip_shared_payments" title="Shared Payments With No Personal Share" summary={String(sharedPayments.length)} defaultOpen={false}>
-        <p className="text-[13px] text-slate-400 mb-2">Recorded evidence of payments or credits, not additional personal costs. The group balances already account for these rows.</p>
-        <div className="divide-y divide-dark-600/60">
-          {sharedPayments.map(i=><ItemRow key={i.id} it={i} fx={fx} categories={categories} byId={byId} legName={trip.legs.length ? legName : null} update={update} reset={reset}/>)}
-        </div>
-      </Section>}
       <p className="px-1 text-[13px] text-slate-400">
         Download this trip as <button type="button" onClick={exportCsv} className="p-2 -mx-1 text-accent-light hover:text-white">CSV</button> or <button type="button" onClick={exportJson} className="p-2 -mx-1 text-accent-light hover:text-white">JSON</button>
       </p>
@@ -694,7 +677,7 @@ function EvidenceSource({value}) {
 }
 
 // One trip line. Tapping it shows its details, and the controls to change them when editing is on.
-function ItemRow({ it, fx, byId, legName, categories, update, reset }) {
+function ItemRow({ it, by, fx, byId, legName, categories, update, reset }) {
   const [edit, setEdit] = useState(false)
   const editing = useEditing()
   const [share, setShare] = useState(it.share ?? '')
@@ -709,20 +692,28 @@ function ItemRow({ it, fx, byId, legName, categories, update, reset }) {
   const meta = it.tripMetadata
   const group = it.kind === 'shared' ? it.group_name : null
   const leg = legName && legName[it.trip_id] && it.trip_id !== Object.keys(legName)[0] ? legName[it.trip_id] : null
-  const sub = dots([
-    it.date ? fmtDate(it.date) : null,
-    it.kind === 'card' && it.posted_date && it.posted_date !== it.date ? `Posted ${fmtDate(it.posted_date, false)}` : null,
-    ...uniqueTripContext(group,leg)
-  ])
+  const day = itemDay(it)
+  const payer = payerOf(it)
   const href = mapHref(meta)
-  const LocationIcon = it.category === 'Flights' ? Plane : /[→↔]/.test(meta?.location || '') ? Route : MapPin
-  const location = meta?.location ? ((meta.location_confidence || meta.confidence) === 'verified' ? meta.location : `Likely ${meta.location}`) : ''
+  const place = by === 'money' && !href ? null : placeLabel(meta) // money that only moved has no place to tell
+  const PlaceIcon = it.category === 'Flights' ? Plane : meta?.place?.kind === 'route' ? Route : MapPin
 
-  // What stands behind the amount: your part of a shared bill, or what a payment went to.
-  const extra = it.kind === 'shared'
-    ? `${fmtCur(it.share || 0, it.currency)}${it.gross == null ? ' share' : ` of ${fmtCur(it.gross, it.currency)}`}${it.paid ? ` · paid ${fmtCur(it.paid, it.currency)}` : ''}`
-    : it.kind === 'card' ? !!it.counts && it.share != null && <>of <Sar value={it.gross} size={9} /></>
-    : it.kind === 'funding' && (it.counts ? it.category : 'Pool')
+  // What stands behind the amount: who paid, and your part of a shared bill.
+  const part = it.kind === 'shared'
+    ? it.share ? it.gross == null || it.share === it.gross ? null : `your part of ${fmtCur(it.gross, it.currency)}` : 'nothing of it is yours'
+    : it.kind === 'card' && it.counts && it.share != null ? <>your part of <Sar value={it.gross} size={9} /></> : null
+  const sub = dots([
+    by !== 'day' && day ? fmtDate(day, by === 'money') : null,
+    it.kind === 'shared' && payer !== 'You' && `${payer === 'the group' ? 'The group' : payer} paid`,
+    it.kind === 'shared' && payer === 'You' && 'You paid',
+    part,
+    it.kind === 'card' && !it.counts && (linked?.kind === 'shared' ? 'In the group costs' : 'Not counted')
+  ])
+  const recorded = dots([
+    it.date && it.date !== day ? `Recorded on ${fmtDate(it.date)}` : null,
+    it.kind === 'card' && it.posted_date && it.posted_date !== it.date ? `Posted ${fmtDate(it.posted_date)}` : null,
+    ...uniqueTripContext(group, leg), it.category
+  ])
 
   const shareId = `share-${it.id}`
   const noteId = `note-${it.id}`
@@ -744,12 +735,10 @@ function ItemRow({ it, fx, byId, legName, categories, update, reset }) {
                 <span className={`min-w-0 break-words text-[14px] sm:text-[15px] ${isCounted ? 'text-slate-100' : 'text-slate-400'}`}>
                   {it.displayTitle || it.title}
                 </span>
-                {meta?.confidence === 'unresolved' && <span className="text-[11px] text-slate-400 whitespace-nowrap">Needs Review</span>}
+                {meta?.confidence === 'unresolved' && <span className="shrink-0 text-[11px] px-1.5 py-0.5 rounded-md bg-dark-600 text-slate-300 whitespace-nowrap">Not Identified</span>}
+                {meta?.confidence === 'inferred' && <span className="shrink-0 text-[11px] px-1.5 py-0.5 rounded-md bg-dark-600 text-slate-300 whitespace-nowrap">Likely</span>}
                 {it.edited_at && (
                   <span className="shrink-0 text-[11px] px-1.5 py-0.5 rounded-md bg-amber-500/15 text-amber-300">Edited</span>
-                )}
-                {linked && (
-                  <span className="shrink-0 text-[11px] px-1.5 py-0.5 rounded-md bg-indigo-500/20 text-indigo-200">{linked.kind === 'shared' || it.kind === 'shared' ? 'Shared' : 'Linked'}</span>
                 )}
               </div>
             </div>
@@ -768,41 +757,43 @@ function ItemRow({ it, fx, byId, legName, categories, update, reset }) {
               )}
             </div>
           </div>
-          <div className="mt-0.5 flex flex-wrap items-baseline justify-between gap-x-3 text-[13px] text-slate-400">
-            {sub && <span>{sub}</span>}
-            {extra && <span className="ml-auto text-xs tabular-nums">{extra}</span>}
-          </div>
+          {sub && <p className="mt-0.5 text-[13px] text-slate-400">{sub}</p>}
         </button>
-        {location && (
-          <div className="flex mt-1 min-w-0 text-[12px] leading-snug text-slate-400">
+        {place && (
+          <div className="flex min-w-0 text-[13px] leading-snug text-slate-400">
             {href
               ? <a href={href} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer"
-                  aria-label={`Open ${meta.map_query} in Google Maps`} title={meta.map_query}
-                  className="inline-flex items-center gap-1.5 min-h-[40px] max-w-full rounded-md text-accent-light hover:text-slate-100 focus-visible:outline-accent-light">
-                  <MapPin size={13} aria-hidden="true" className="shrink-0"/><span className="break-words min-w-0">{location}</span><ExternalLink size={11} aria-hidden="true" className="shrink-0"/>
+                  aria-label={`Open in Google Maps: ${place.text}`}
+                  className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[32px] max-w-full rounded-md text-accent-light hover:text-slate-100 focus-visible:outline-accent-light">
+                  <PlaceIcon size={13} aria-hidden="true" className="shrink-0" />
+                  <span className="break-words min-w-0">{place.text}{place.note && <span className="text-slate-400"> · {place.note}</span>}</span>
                 </a>
-              : <span className="inline-flex items-center gap-1.5 min-h-[26px] max-w-full"><LocationIcon size={12} aria-hidden="true" className="shrink-0"/><span className="break-words min-w-0">{location}</span></span>}
+              : <p className="mt-0.5 break-words min-w-0">{place.text}</p>}
           </div>
         )}
       </div>
 
       {edit && (
         <div className="mb-2.5 p-3.5 sm:p-4 rounded-xl bg-dark-700/80 border border-dark-600 space-y-3.5 text-[13px] animate-fade-in">
-          {meta && <div className="space-y-2 text-slate-300 leading-relaxed">
-            <p className="text-xs font-medium text-slate-400">Original Record</p>
-            <p className="break-words text-slate-100">{it.title}</p>
-            {meta.merchant && meta.merchant !== meta.title && <p className="text-sm">Merchant: {meta.merchant}</p>}
-            {meta.detail && <p>{meta.detail}</p>}
-            <p className="text-xs text-slate-400">{meta.confidence === 'verified' ? 'Supported by Source Evidence' : meta.confidence === 'inferred' ? 'Inferred: See Evidence and Limits' : 'Not Fully Identified'}</p>
-            {meta.sources?.length > 0 && <ul className="list-disc pl-4 space-y-1 text-xs text-slate-400 break-words" aria-label="Evidence Sources">{meta.sources.map((s,i)=><li key={i}><EvidenceSource value={s}/></li>)}</ul>}
-            {meta.flags?.length > 0 && <ul className="list-disc pl-4 space-y-1 text-xs text-slate-400 break-words" aria-label="Evidence Limits">{meta.flags.map((s,i)=><li key={i}>{s}</li>)}</ul>}
-            {meta.suggested_category && meta.suggested_category !== it.category && <p className="text-xs text-slate-400">Suggested Category: {meta.suggested_category}. Recorded category unchanged.</p>}
-          </div>}
-          {linked && <p className="text-slate-300 leading-relaxed">Linked to <span className="text-white font-medium">{linked.displayTitle || linked.title}</span> ({linked.group_name || linked.kind}).</p>}
-          {it.note && <div className="space-y-1">
-            {meta && <p className="text-xs font-medium text-slate-400">Original Note</p>}
-            <p className="text-slate-300 leading-relaxed break-words">{it.note}</p>
-          </div>}
+          {meta?.detail && <p className="text-slate-200 leading-relaxed">{meta.detail}</p>}
+          {it.note && <p className="text-slate-300 leading-relaxed break-words">{meta && <span className="text-slate-400">Your note: </span>}{it.note}</p>}
+          {linked && <p className="text-slate-300 leading-relaxed">Goes with <span className="text-white font-medium">{linked.displayTitle || linked.title}</span> ({linked.group_name || linked.kind}).</p>}
+          <p className="text-xs text-slate-400">{recorded}</p>
+          {meta && (
+            <details className="group">
+              <summary className="list-none cursor-pointer select-none inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[32px] text-slate-400 hover:text-slate-200">
+                <ChevronRight size={14} className="transition-transform group-open:rotate-90" aria-hidden="true" />Where this comes from
+              </summary>
+              <div className="mt-1 space-y-2 text-xs text-slate-400 leading-relaxed">
+                <p>In the records: <span className="text-slate-200 break-words">{it.title}</span></p>
+                {meta.merchant && meta.merchant !== meta.title && <p>Paid to: <span className="text-slate-200">{meta.merchant}</span></p>}
+                {meta.sources?.length > 0 && <ul className="list-disc pl-4 space-y-1 break-words" aria-label="Sources">{meta.sources.map((s, i) => <li key={i}><EvidenceSource value={s} /></li>)}</ul>}
+                {meta.flags?.length > 0 && <ul className="list-disc pl-4 space-y-1 break-words" aria-label="Limits">{meta.flags.map((s, i) => <li key={i}>{s}</li>)}</ul>}
+                {meta.suggested_category && meta.suggested_category !== it.category && <p>Suggested category: {meta.suggested_category}.</p>}
+                <p>{dots([it.source, it.kind === 'card' ? <span key="p">Charged <Sar value={it.gross || 0} size={9} /></span> : null])}</p>
+              </div>
+            </details>
+          )}
           {editing && it.kind !== 'transfer' && <div className="flex flex-wrap items-end gap-3">
             {(isCardCheck || isFundingToggle) && (
               <label className="inline-flex items-center gap-2 min-h-[40px] sm:min-h-[36px] px-3 rounded-xl bg-dark-600 border border-dark-500 text-xs text-slate-200 cursor-pointer">
@@ -864,14 +855,7 @@ function ItemRow({ it, fx, byId, legName, categories, update, reset }) {
               </button>
             )}
           </div>}
-          <p className="text-xs text-slate-400">
-            {dots([
-              !editing && it.category,
-              !editing && isCardCheck && (it.counts ? 'Counted' : 'Not counted'),
-              it.source,
-              it.kind === 'card' ? <span key="p">Posted <Sar value={it.gross || 0} size={9} /></span> : null
-            ])}
-          </p>
+          {!meta && <p className="text-xs text-slate-400">{dots([it.source, it.kind === 'card' ? <span key="p">Charged <Sar value={it.gross || 0} size={9} /></span> : null])}</p>}
         </div>
       )}
     </div>
