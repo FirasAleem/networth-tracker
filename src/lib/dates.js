@@ -11,12 +11,12 @@ export function toLocalDate(str) {
   return new Date(y, m - 1, d)
 }
 
-// 'YYYY-MM-DD' → "12 Mar 2026" (or "12 Mar"). Built day-first by hand because
-// the en-SA locale orders a full date month-first ("Mar 12, 2026"); only the
-// month name comes from the locale.
+// 'YYYY-MM-DD' → "12 Mar 2026" (or "12 Mar"). Never use a Saudi or the device's
+// own locale for a date: on iPhones it gives Hijri months ("5 Rajab").
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 export function fmtDate(str, withYear = true) {
   const d = toLocalDate(str)
-  const dayMonth = `${d.getDate()} ${d.toLocaleDateString('en-SA', { month: 'short' })}`
+  const dayMonth = `${d.getDate()} ${MONTHS[d.getMonth()]}`
   return withYear ? `${dayMonth} ${d.getFullYear()}` : dayMonth
 }
 

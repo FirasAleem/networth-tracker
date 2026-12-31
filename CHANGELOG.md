@@ -1,5 +1,7 @@
 # Changelog
 
+- Dates always show normal months, never Hijri ones, on any phone.
+
 - Trips: older years now run through the same code as the current one. Each trip has one total, the same categories and the
   same lists, and money that came back has its own short list. The separate archive model, its extra totals and its audit
   notes are gone. No trip total changed.
