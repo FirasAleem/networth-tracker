@@ -22,12 +22,43 @@ const flow = r => obj(r) && id(r.id) && short(r.title) && roles.has(r.kind) && s
 const card = c => obj(c) && id(c.id) && short(c.name) && short(c.scope) && maybe(c.when,short) &&
   short(c.verdict) && list(c.metrics,metric) && list(c.notes,section) && textList(c.open)
 
+// A private historic view is a presentation-only projection over every canonical
+// flow. Reject omissions and overlapping roll-ups; never turn a missing amount
+// into a cost, or include a claim which hasn't been received.
+const viewRoles = new Set(['cost','return','compensation','pending','related','excluded','group_evidence'])
+const summed = r => ['cost','return','compensation'].includes(r.role)
+const leg = l => obj(l) && id(l.id) && short(l.name) && day(l.start_date) && day(l.end_date) && maybe(l.nativeNet,short)
+function presentation(p,y) {
+  if(!obj(p)||!short(p.fxNote)||!obj(p.rows)||!obj(p.cards) ||
+    Object.keys(p.rows).length!==y.flows.length || Object.keys(p.cards).length!==y.cards.length) return false
+  for(const c of y.cards) {
+    const v=p.cards[c.id]
+    if(!obj(v)||!day(v.start_date)||!day(v.end_date)||!short(v.places)||typeof v.inYearTotal!=='boolean'||
+      !list(v.legs,leg)||!unique(v.legs.map(l=>l.id))||!maybe(v.nativeNet,short)||!maybe(v.coverage,short)||!maybe(v.fundingNote,short)) return false
+  }
+  for(const f of y.flows) {
+    const r=p.rows[f.id]
+    if(!obj(r)||!viewRoles.has(r.role)||!short(r.category)||!short(r.basis)||
+      !maybe(r.day,day)||!maybe(r.location,short)||!maybe(r.town,short)||!maybe(r.payer,short)||
+      !maybe(r.beneficiary,short)||!maybe(r.funding,short)||!maybe(r.leg,id)||
+      !maybe(r.sarMinor,n=>Number.isSafeInteger(n)&&Math.abs(n)<1e14)) return false
+    if (summed(r) && (r.sarMinor==null || f.sections.filter(k=>p.cards[k].inYearTotal).length!==1)) return false
+    if (r.role==='cost' && (r.sarMinor<=0 || !['posted','paid','reported'].includes(f.status))) return false
+    if (['return','compensation'].includes(r.role) && (r.sarMinor>=0 || f.status!=='received')) return false
+    if (r.role==='pending' && (r.sarMinor==null || r.sarMinor>=0 || f.status!=='approved')) return false
+    if (r.place!=null && (!obj(r.place) || !['place','area','route','unknown','none'].includes(r.place.kind) ||
+       !maybe(r.place.stops,textList) || !maybe(r.place.query,short) || !maybe(r.place.note,short))) return false
+  }
+  return true
+}
+
 // All records are annotations only. A leg/event may share a record by ID, never duplicate that cash flow.
 export function validTripArchive(x) {
   if (!obj(x) || x.schema !== 1 || !day(x.asOf) || !list(x.years, y => obj(y) &&
     /^\d{4}$/.test(y.year) && short(y.intro) && list(y.cards,card) && y.cards.length > 0 &&
     unique(y.cards.map(c=>c.id)) && list(y.flows,flow) && unique(y.flows.map(r=>r.id)) &&
-    y.flows.every(r=>r.sections.every(k=>y.cards.some(c=>c.id===k)))
+    y.flows.every(r=>r.sections.every(k=>y.cards.some(c=>c.id===k))) &&
+    maybe(y.presentation,p=>presentation(p,y))
   ) || !unique(x.years.map(y=>y.year))) return false
   return true
 }

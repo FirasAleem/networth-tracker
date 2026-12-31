@@ -1,5 +1,7 @@
 # Changelog
 
+- Trips: historic audited years now use the same cost cards, trip details, category bars, day/place/category groups, search, funding panels and folded evidence as the current year. Source-backed recoveries and pending credits are visibly separated. Related events live under their parent, not in duplicate cards.
+
 - Trips: the existing year selector can now show private historical audit views, with original-currency costs,
   settled vs pending recoveries, shared event references, and searchable provenance. No ledger or demo records change.
 
