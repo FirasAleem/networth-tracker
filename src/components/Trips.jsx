@@ -3,6 +3,8 @@ import { ArrowLeft, ChevronDown, ChevronRight, Search, RotateCcw, Plane, X, Aler
 import RiyalSymbol from './RiyalSymbol'
 import Sar from './Sar'
 import TripEvidence from './TripEvidence'
+import ArchivedTrips from './ArchivedTrips'
+import { historicalRoute } from '../lib/tripArchiveRoute'
 import { newestFirst } from '../lib/tripOrder'
 import { withTripMetadata, uniqueTripContext, fundingHeadline } from '../lib/tripMetadata'
 import { mapHref, placeLabel } from '../lib/tripPlaces'
@@ -114,6 +116,8 @@ export default function Trips({ onUpdate, tripId: openId, year: wantedYear, onGo
   }
 
   if (!data) return <div className="glass rounded-2xl p-6 text-sm text-slate-400">Loading trips…</div>
+  const routing = historicalRoute(data.trips, data.archive, wantedYear, openId)
+  if (routing.selected) return <ArchivedTrips key={routing.year + '/' + (openId || '')} {...routing} asOf={data.archive.asOf} onGo={onGo} />
   if (data.trips.length === 0) {
     return (
       <div className="glass rounded-2xl p-8 text-center text-slate-400">
@@ -140,7 +144,8 @@ export default function Trips({ onUpdate, tripId: openId, year: wantedYear, onGo
     )
   }
 
-  const { years, year, shown } = tripsByYear(data.trips, wantedYear)
+  const { year, shown } = tripsByYear(data.trips, wantedYear)
+  const years = routing.years
   const total = shown.reduce((s, t) => s + t.total, 0)
   const sumOf = k => shown.reduce((s, t) => s + t[k], 0)
 

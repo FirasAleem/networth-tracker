@@ -400,3 +400,5 @@ npm start         # serves the built app + API on :2307
 - The USD→SAR rate (3.75) is set in `server/index.js` as `USD_TO_SAR`.
 - Change the port by editing `docker-compose.yml` (`"2307:2307"`) and the
   `PORT` env var.
+
+Historical trip audits without accounting entries can be displayed within the existing Trips year selector. Put only the private, verified review in the optional `data/trip-years.json` sidecar (keep its source audit separately). It is not part of the static bundle, demo, or accounting data. Each monetary figure identifies its native currency and minor units; no implicit FX or summing of unverified claims. Secondary views reference canonical flow IDs, not duplicate purchases. Never commit a real sidecar or private example. A year later imported into the ledger takes precedence over an archive-only year.

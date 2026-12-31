@@ -1,5 +1,8 @@
 # Changelog
 
+- Trips: the existing year selector can now show private historical audit views, with original-currency costs,
+  settled vs pending recoveries, shared event references, and searchable provenance. No ledger or demo records change.
+
 - Trips: one list of everything that happened, by day, by place or by category, with search, a filter by person and one for
   what is not identified. Each day, town and category shows its own sum. Every item that happened somewhere links to Google
   Maps, and a likely place, a street or a town says so. Sources, original records and transfers are folded away, and everyday

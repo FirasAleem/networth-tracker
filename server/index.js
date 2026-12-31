@@ -8,6 +8,7 @@ import { exportMarkdown, fullExport, fullMarkdown, checkEnvelope, applyHandoff }
 import { parseCSV, parseDate, csvToTransactions, splitNew } from './csv.js'
 import { riyadhToday, accountValue, installmentState, debtSummary, forecastEvents, projectDividends } from './calc.js'
 import { computeTrips } from './trips.js'
+import { readTripArchive } from './tripArchive.js'
 import { readTripReview } from './tripReview.js'
 import { readTripMetadata } from './tripMetadata.js'
 import { fillDemo } from './demo-data.js'
@@ -501,7 +502,8 @@ app.get('/api/export/full.md', async (req, res) => {
 // ── Trips ──
 
 app.get('/api/trips', (req, res) => {
-  res.set('Cache-Control', 'private, no-store').json({ ...tripData(), review: readTripReview(process.env.DB_PATH, isDemo(req)), rowMetadata: readTripMetadata(process.env.DB_PATH, isDemo(req)) })
+  const archive = readTripArchive(process.env.DB_PATH, isDemo(req))
+  res.set('Cache-Control', 'private, no-store').json({ ...tripData(), ...(archive ? { archive } : {}), review: readTripReview(process.env.DB_PATH, isDemo(req)), rowMetadata: readTripMetadata(process.env.DB_PATH, isDemo(req)) })
 })
 
 // Review a trip item: count it as a named cost (or not), recategorise, set a partial personal share
