@@ -3,8 +3,6 @@ import { ArrowLeft, ChevronDown, ChevronRight, Search, RotateCcw, Plane, X, Aler
 import RiyalSymbol from './RiyalSymbol'
 import Sar from './Sar'
 import TripEvidence from './TripEvidence'
-import { archiveTripView } from '../lib/tripArchivePresentation'
-import { historicalRoute } from '../lib/tripArchiveRoute'
 import { newestFirst } from '../lib/tripOrder'
 import { withTripMetadata, uniqueTripContext, fundingHeadline } from '../lib/tripMetadata'
 import { mapHref, placeLabel } from '../lib/tripPlaces'
@@ -45,6 +43,8 @@ const range = t => {
 const sarOf = (it, fx) => (it.kind === 'shared' ? (it.share || 0) * (fx[it.currency] ?? 1) : (it.share ?? it.gross ?? 0))
 const counts = it => it.kind === 'shared' || ((it.kind === 'funding' || it.kind === 'card') && it.counts)
 
+// Trips from before the money put in was tracked carry their costs only (see server/tripHistory.js).
+const hasFunding = t => t.funded != null
 const isLoose = name => name === 'Not itemised' || name === 'Paid from other money'
 const isAdjustment = c => isLoose(c.name) || c.name === 'Rounding vs group balances' || c.amount < 0
 const looseLabel = v => (v < 0 ? 'Paid from Other Money' : 'Not Itemised')
@@ -116,20 +116,6 @@ export default function Trips({ onUpdate, tripId: openId, year: wantedYear, onGo
   }
 
   if (!data) return <div className="glass rounded-2xl p-6 text-sm text-slate-400">Loading trips…</div>
-  const routing = historicalRoute(data.trips, data.archive, wantedYear, openId)
-  if (routing.selected) {
-    const history = archiveTripView(routing.selected, data.archive.asOf)
-    if (!history) return <div className="space-y-5">
-      <Segmented label="Year" options={routing.years.map(y=>[y,y])} value={routing.year} onChange={y=>onGo({year:y,trip:null})}/>
-      <div className="glass rounded-2xl p-6 text-sm text-slate-400">The historical cost breakdown is unavailable.</div>
-    </div>
-    return <TripViews key={'archive/'+routing.year} data={history} years={routing.years} wantedYear={routing.year} openId={openId} onGo={onGo} error={error} clearError={()=>setError(null)}/>
-  }
-  return <TripViews data={data} years={routing.years} wantedYear={wantedYear} openId={openId} onGo={onGo} error={error} clearError={()=>setError(null)} update={update} reset={reset}/>
-}
-
-// Both accounting and audited historic years use this exact overview and detail.
-function TripViews({data, years, wantedYear, openId, onGo, error, clearError, update, reset}) {
   if (data.trips.length === 0) {
     return (
       <div className="glass rounded-2xl p-8 text-center text-slate-400">
@@ -139,40 +125,35 @@ function TripViews({data, years, wantedYear, openId, onGo, error, clearError, up
     )
   }
 
-  const alias = data.aliases?.[openId]
-  const trip = data.trips.find(t => t.id === (alias?.trip || openId))
+  const trip = data.trips.find(t => t.id === openId)
   const categories = [...new Set([...CATEGORIES, ...data.items.map(i => i.category).filter(c => c && c !== 'Funding')])]
   if (trip) {
     return (
       <TripDetail
-        key={openId || trip.id}
-        initialLeg={alias?.leg}
+        key={trip.id}
         trip={trip}
         data={data}
         categories={categories}
         error={error}
-        clearError={clearError}
+        clearError={() => setError(null)}
         onBack={() => onGo({ trip: null, year: tripYear(trip) })}
         update={update}
         reset={reset}
-        onGo={onGo}
       />
     )
   }
 
-  const { year, shown } = tripsByYear(data.trips, wantedYear)
-  const historical = data.archiveHistory
-  const included = historical ? shown.filter(t=>t.history.inYearTotal) : shown
-  const total = included.reduce((s, t) => s + t.total, 0)
-  const sumOf = k => included.reduce((s, t) => s + t[k], 0)
-  const historicSum = k => included.reduce((s,t)=>s+t.history[k],0)
+  const { years, year, shown } = tripsByYear(data.trips, wantedYear)
+  const total = shown.reduce((s, t) => s + t.total, 0)
+  const sumOf = k => shown.reduce((s, t) => s + t[k], 0)
+  const tracked = shown.length > 0 && shown.every(hasFunding)
 
   // Roll up positive spending categories for a calm, legible legend (top 6 + Other).
   const spendMap = new Map()
   // Where someone else paid for part of a trip, each of its categories counts by the part that was yours.
-  for (const t of included) {
+  for (const t of shown) {
     const parts = t.categories.filter(c => !isAdjustment(c) && c.amount > 0)
-    const yours = historical ? 1 : Math.min(1, Math.max(0, t.total / (parts.reduce((s, c) => s + c.amount, 0) || 1)))
+    const yours = Math.min(1, Math.max(0, t.total / (parts.reduce((s, c) => s + c.amount, 0) || 1)))
     for (const c of parts) spendMap.set(c.name, (spendMap.get(c.name) || 0) + c.amount * yours)
   }
   const spendCats = [...spendMap.entries()]
@@ -188,20 +169,16 @@ function TripViews({data, years, wantedYear, openId, onGo, error, clearError, up
 
   return (
     <div className="space-y-5 sm:space-y-6">
-      <ErrorBanner message={error} onDismiss={clearError} />
+      <ErrorBanner message={error} onDismiss={() => setError(null)} />
 
       {years.length > 0 && <Segmented label="Year" options={years.map(y => [y, y])} value={year} onChange={y => onGo({ year: y })} />}
 
-      <Hero label={dots(['Trip Costs', year])} value={total} stats={historical ? [
-        { label: 'Gross Recorded Costs', value: historicSum('gross') },
-        { label: 'Refunds & Repayments', value: historicSum('returns'), tone: 'text-gain' },
-        { label: 'Compensation Received', value: historicSum('compensation'), tone: 'text-gain' }
-      ] : [
+      <Hero label={dots(['Trip Costs', year])} value={total} stats={tracked ? [
         { label: 'Money Put In', value: sumOf('funded') },
         { label: 'Still Owed', value: sumOf('owed'), tone: sumOf('owed') > 0 ? 'text-loss' : 'text-white' },
         { label: 'Paid for Friends', value: sumOf('paidIn') }
-      ]}>
-        <p className="mt-4 text-[13px] text-slate-400">{historical ? 'Recorded expenses and your allocated share, after refunds and payouts. The bars show costs before money came back.' : 'What you put in, plus what you still owe the groups. The category shares are estimates.'}</p>
+      ] : []}>
+        <p className="mt-4 text-[13px] text-slate-400">{tracked ? 'What you put in, plus what you still owe the groups. The category shares are estimates.' : 'What your trips cost you, after the money that came back.'}</p>
         <div className="mt-5"><CategoryBar categories={spendCats} height="h-2.5" /></div>
         <div className="mt-3.5 flex flex-wrap gap-x-5 gap-y-2">
           {legendCats.map(c => (
@@ -234,23 +211,21 @@ function TripViews({data, years, wantedYear, openId, onGo, error, clearError, up
               <Sar value={t.total} size={16} />
             </p>
 
-            {historical && <p className="mt-1 text-[13px] text-slate-400">{t.history.nativeNet}</p>}
             <div className="mt-3 w-full"><CategoryBar categories={t.categories} height="h-2" /></div>
 
-            <dl className="mt-4 pt-3.5 border-t border-dark-600 grid grid-cols-2 gap-4 w-full">
+            {hasFunding(t) && <dl className="mt-4 pt-3.5 border-t border-dark-600 grid grid-cols-2 gap-4 w-full">
               <div>
-                <dt className="text-xs text-slate-400">{historical ? 'Gross Costs' : 'Money Put In'}</dt>
+                <dt className="text-xs text-slate-400">Money Put In</dt>
                 <dd className="mt-0.5 text-sm font-medium text-slate-100"><Sar value={t.funded} size={10} /></dd>
               </div>
               <div>
-                <dt className="text-xs text-slate-400">{historical ? 'Recovered' : t.owed < -0.004 ? 'Owed to You' : 'Still Owed'}</dt>
-                <dd className={`mt-0.5 text-sm font-medium ${historical ? 'text-gain' : owedTone(t.owed)}`}>
-                  {historical ? (t.history.returns+t.history.compensation>0 ? <Sar value={t.history.returns+t.history.compensation} size={10}/> : 'None identified') : Math.abs(t.owed) > 0.004 ? <Sar value={Math.abs(t.owed)} size={10} /> : 'Settled'}
+                <dt className="text-xs text-slate-400">{t.owed < -0.004 ? 'Owed to You' : 'Still Owed'}</dt>
+                <dd className={`mt-0.5 text-sm font-medium ${owedTone(t.owed)}`}>
+                  {Math.abs(t.owed) > 0.004 ? <Sar value={Math.abs(t.owed)} size={10} /> : 'Settled'}
                 </dd>
               </div>
-            </dl>
+            </dl>}
 
-            {historical && !t.history.inYearTotal && <p className="pt-2 text-[13px] text-slate-400">Included in the season total, not added twice</p>}
             {t.legs.length > 0 && (
               <p className="mt-auto pt-3 text-[13px] text-slate-400 w-full">
                 {[...t.legs].sort(newestFirst).map(l => l.name).join(' · ')}
@@ -263,9 +238,9 @@ function TripViews({data, years, wantedYear, openId, onGo, error, clearError, up
   )
 }
 
-function TripDetail({ initialLeg, trip, data, categories, error, clearError, onBack, update, reset, onGo }) {
+function TripDetail({ trip, data, categories, error, clearError, onBack, update, reset }) {
   const { fx } = data
-  const [leg, setLeg] = useState(initialLeg || 'all')
+  const [leg, setLeg] = useState('all')
   const [by, setBy] = useState('category') // day | place | category
   const [open, setOpen] = useState(() => new Set())
   const [query, setQuery] = useState('')
@@ -283,15 +258,13 @@ function TripDetail({ initialLeg, trip, data, categories, error, clearError, onB
   const inLeg = i => leg === 'all' || i.trip_id === leg
   const byId = useMemo(() => Object.fromEntries(displayItems.map(i => [i.id, i])), [displayItems])
   const view = leg === 'all' ? trip : trip.legs.find(l => l.id === leg)
-  const historic = !!trip.history
-  const history = view.history
 
   const funding = items.filter(i => i.kind === 'funding' && inLeg(i))
   const fundingTotal = funding.reduce((s, f) => s + (f.gross || 0), 0)
   const transfers = items.filter(i => i.kind === 'transfer')
   const amountOf = i => counts(i) ? sarOf(i, fx) : 0
   // Everything that happened on the trip: card payments, group costs and what was paid straight from an account (not money that came back).
-  const costs = items.filter(i => inLeg(i) && (!historic || i.counts) && (i.kind === 'card' || i.kind === 'shared' || (i.kind === 'funding' && i.counts && i.gross > 0)))
+  const costs = items.filter(i => inLeg(i) && (i.kind === 'card' || i.kind === 'shared' || (i.kind === 'funding' && i.counts && i.gross > 0)))
   const unknown = i => i.tripMetadata?.confidence === 'unresolved'
   const unknownCount = costs.filter(unknown).length
   const people = peopleIn(costs)
@@ -303,6 +276,8 @@ function TripDetail({ initialLeg, trip, data, categories, error, clearError, onB
       .join(' ').toLowerCase().includes(q)))
   const itemGroups = groupItems(shown, by, amountOf, order)
   const shownTotal = shown.reduce((sum, i) => sum + amountOf(i), 0)
+  // An older trip has only its costs: no funding was kept for it, just what came back, if anything did.
+  const hasSide = hasFunding(trip) || funding.length > 0
   const groups = data.groups.filter(g => (leg === 'all' ? ids.has(g.trip_id) : g.trip_id === leg))
   const outside = leg === 'all' ? data.rowMetadata?.outside?.[trip.id] || [] : []
 
@@ -311,7 +286,8 @@ function TripDetail({ initialLeg, trip, data, categories, error, clearError, onB
   // Category is the default, or add their gross amounts to the economic costs.
   const groupedIds = new Set(view.categories.flatMap(c => c.items || []))
   const notInCategoryTotals = costs.filter(it => !groupedIds.has(it.id))
-  const adjustmentCats = view.categories.filter(c => isAdjustment(c) || c.amount <= 0)
+  // Money that came back is listed on its own beside the items, so it is not repeated under the categories.
+  const adjustmentCats = view.categories.filter(c => c.name !== 'Money Back' && (isAdjustment(c) || c.amount <= 0))
   const spendingSubtotal = spendingCats.reduce((s, c) => s + c.amount, 0) || 1
 
   const toggle = name => setOpen(s => { const n = new Set(s); n.has(name) ? n.delete(name) : n.add(name); return n })
@@ -330,8 +306,7 @@ function TripDetail({ initialLeg, trip, data, categories, error, clearError, onB
       happened_on: i.tripMetadata?.day || i.date || '', town: i.tripMetadata?.town || '', place: placeLabel(i.tripMetadata)?.text || '',
       map: mapHref(i.tripMetadata) || '', paid_by: i.kind === 'transfer' ? '' : payerOf(i), bought_for: i.tripMetadata?.for || '',
       review_confidence: i.tripMetadata?.confidence || '', review_note: i.tripMetadata?.detail || '',
-      review_sources: i.tripMetadata?.sources?.join(' | ') || '',
-      ...(historic ? { canonical_id:i.archiveId, native:i.archiveNative, accounting_status:i.archiveStatus, reference_basis:i.archiveBasis, audit_role:i.archiveRole } : {})
+      review_sources: i.tripMetadata?.sources?.join(' | ') || ''
     })))
   }
   function exportJson() {
@@ -343,16 +318,8 @@ function TripDetail({ initialLeg, trip, data, categories, error, clearError, onB
     URL.revokeObjectURL(a.href)
   }
 
-  const hasReconciliation = historic || trip.paidIn > 0 || Math.abs(trip.unallocated) >= 0.005 || Boolean(trip.date_note)
-  const headline = historic ? {
-    label:trip.history.costBasis==='allocated'?'Your Allocated Cost':'Paid After Money Back',
-    stats:[
-      {label:'Gross Costs',value:trip.history.gross},
-      {label:trip.history.costBasis==='allocated'?'Additional Refunds & Repayments':'Refunds & Repayments',value:trip.history.returns || 'None identified',tone:trip.history.returns?'text-gain':'text-slate-400'},
-      {label:'Compensation Received',value:trip.history.compensation || 'None identified',tone:trip.history.compensation?'text-gain':'text-slate-400'},
-    ],
-    beneficiaries:trip.history.beneficiaries,
-  } : fundingHeadline(data.rowMetadata?.headlines?.[trip.id],trip,data.items)
+  const hasReconciliation = trip.paidIn > 0 || Math.abs(trip.unallocated) >= 0.005 || Boolean(trip.date_note)
+  const headline = fundingHeadline(data.rowMetadata?.headlines?.[trip.id],trip,data.items)
 
   return (
     <div className="space-y-5 sm:space-y-6">
@@ -373,16 +340,16 @@ function TripDetail({ initialLeg, trip, data, categories, error, clearError, onB
           <h2 className="text-2xl sm:text-3xl font-bold text-white">{trip.name}</h2>
           <p className="mt-1 text-[13px] sm:text-sm text-slate-400">{dots([range(trip), trip.places])}</p>
         </div>}
-        stats={headline?.stats || [
+        stats={headline?.stats || (!hasFunding(trip) ? [] : [
           { label: 'Money Put In', value: trip.funded },
           { label: trip.owed < -0.004 ? 'Owed to You' : 'Still Owed', value: Math.abs(trip.owed) > 0.004 ? Math.abs(trip.owed) : 'Settled', tone: owedTone(trip.owed) },
           trip.share > 0 ? { label: 'Your Share of Group Costs', value: trip.share } : { label: 'Itemised', value: trip.named }
-        ]}
+        ])}
       >
-        {historic && <div className="mt-4 text-[13px] text-slate-300"><p>{trip.history.nativeNet}</p>{trip.history.coverage && <p className="mt-1 text-slate-400">{trip.history.coverage}</p>}</div>}
+        {trip.note && <p className="mt-4 text-[13px] text-slate-400">{trip.note}</p>}
         {headline && <div aria-label="Who It Was For" className="mt-4 pt-4 border-t border-white/[0.08] space-y-3">
           <div>
-            <h3 className="text-xs font-medium text-slate-400 uppercase tracking-wider">{historic ? 'Who It Was For · Gross Costs' : 'Who It Was For'}</h3>
+            <h3 className="text-xs font-medium text-slate-400 uppercase tracking-wider">Who It Was For</h3>
             <dl className="mt-2 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
               {headline.beneficiaries.map(b=><div key={b.label} className="rounded-xl bg-dark-700/70 px-3 py-2.5 min-w-0">
                 <dt className="text-xs text-slate-400">{b.label}</dt>
@@ -398,19 +365,6 @@ function TripDetail({ initialLeg, trip, data, categories, error, clearError, onB
               <span>How this adds up</span>
             </summary>
             <div className="mt-3 space-y-3">
-              {historic ? <>
-                <dl className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-[13px]">
-                  {[
-                    ['Gross Costs',trip.history.gross],
-                    [trip.history.costBasis==='allocated'?'Additional Refunds & Repayments':'Refunds & Repayments',-trip.history.returns],
-                    ['Compensation Received',-trip.history.compensation],
-                    [trip.history.costBasis==='allocated'?'Your Allocated Cost':'Paid After Money Back',trip.total]
-                  ].map(([label,v])=><div key={label} className="rounded-xl bg-dark-700/70 px-3 py-2.5"><dt className="text-slate-400">{label}</dt><dd className="mt-0.5 font-medium text-slate-100"><Sar value={v} size={10}/></dd></div>)}
-                </dl>
-                <p className="text-[13px] text-slate-400 leading-relaxed">{trip.history.scope}</p>
-                <p className="text-[13px] text-slate-400 leading-relaxed">{trip.history.fxNote}</p>
-                <p className="text-[13px] text-slate-400 leading-relaxed">Payments between friends are counted once. Where someone else covered part of a bill, look under funding for the split.</p>
-              </> : <>
               <dl className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-[13px]">
                 <div className="rounded-xl bg-dark-700/70 px-3 py-2.5">
                   <dt className="text-slate-400">Paid and Still Owed</dt>
@@ -433,7 +387,6 @@ function TripDetail({ initialLeg, trip, data, categories, error, clearError, onB
                 <p className="text-[13px] text-slate-400 leading-relaxed">{looseHint(trip.unallocated)}</p>
               )}
               {[trip.date_note, headline?.allocationNote, headline?.beneficiaryNote].filter(Boolean).map(t => <p key={t} className="text-[13px] text-slate-400 leading-relaxed">{t}</p>)}
-              </>}
             </div>
           </details>
         )}
@@ -466,11 +419,9 @@ function TripDetail({ initialLeg, trip, data, categories, error, clearError, onB
         </div>
       )}
 
-      {historic && leg !== 'all' && view.nativeNet && <p className="px-1 text-[13px] text-slate-400">{view.nativeNet}</p>}
-
       <div className="grid grid-cols-1 xl:grid-cols-5 gap-5 sm:gap-6 items-start">
         {/* Everything that happened, cut by day, by place or by category */}
-        <div className="xl:col-span-3 glass rounded-2xl p-5 sm:p-6">
+        <div className={`${hasSide ? 'xl:col-span-3' : 'xl:col-span-5'} glass rounded-2xl p-5 sm:p-6`}>
           <div className="flex items-baseline justify-between gap-3 mb-3">
             <SectionTitle>Items</SectionTitle>
             <span className="text-[13px] text-slate-400">{filtered ? <>{shown.length} of {costs.length} · <Sar value={shownTotal} size={10} /></> : `${costs.length} items`}</span>
@@ -501,7 +452,7 @@ function TripDetail({ initialLeg, trip, data, categories, error, clearError, onB
                   className={`min-h-[44px] sm:min-h-[34px] text-[13px] ${unknownOnly ? 'text-white font-medium' : 'text-slate-400 hover:text-white'}`}>
                   {unknownOnly ? `Only the ${unknownCount} not identified` : `${unknownCount} not identified`}
                 </button>
-              : <span className="text-[13px] text-slate-400 min-h-[34px] inline-flex items-center">{historic&&trip.history.costBasis==='allocated'?'Includes mixed group bills; open a line for what is known.':'Every item is identified'}</span>}
+              : <span className="text-[13px] text-slate-400 min-h-[34px] inline-flex items-center">Every item is identified</span>}
             {filtered
               ? <button type="button" onClick={clearFilters} className="min-h-[44px] sm:min-h-[34px] text-[13px] text-accent-light hover:text-white">Show everything</button>
               : by !== 'category' && (
@@ -643,8 +594,7 @@ function TripDetail({ initialLeg, trip, data, categories, error, clearError, onB
         </div>
 
         {/* Side column: Shared groups + Funding (collapsible Sections matching Debts.jsx) */}
-        <div className="xl:col-span-2 space-y-5 sm:space-y-6">
-          {historic ? <HistoricMoneySections history={history} whole={trip.history} moneyRow={moneyRow} onGo={onGo} year={tripYear(trip)} /> : <>
+        {hasSide && <div className="xl:col-span-2 space-y-5 sm:space-y-6">
           {groups.length > 0 && (
             <Section
               id="trip_groups"
@@ -676,7 +626,7 @@ function TripDetail({ initialLeg, trip, data, categories, error, clearError, onB
 
           <Section
             id="trip_funding"
-            title="Money Put In"
+            title={hasFunding(trip) ? 'Money Put In' : 'Money Back'}
             summary={funding.length > 0 ? <Sar value={fundingTotal} size={11} /> : null}
             defaultOpen
           >
@@ -704,8 +654,7 @@ function TripDetail({ initialLeg, trip, data, categories, error, clearError, onB
               </div>
             )}
           </Section>
-          </>}
-        </div>
+        </div>}
       </div>
 
       {outside.length > 0 && (
@@ -734,51 +683,6 @@ function TripDetail({ initialLeg, trip, data, categories, error, clearError, onB
   )
 }
 
-function HistoricMoneySections({history,whole,moneyRow,onGo,year}) {
-  const sections = [
-    ['trip_historic_returns','Refunds & Repayments',history.recoveries.filter(i=>i.archiveRole==='return'),history.returns],
-    ['trip_historic_comp','Compensation Received',history.recoveries.filter(i=>i.archiveRole==='compensation'),history.compensation],
-    ['trip_historic_approved','Refund Issued, Receipt Untraced',history.approved,history.pending]
-  ]
-  return <>
-    {(history.settlements.length>0 || history.groupRefs.length>0) && <Section id="trip_groups" title="Group Costs" defaultOpen
-      summary={whole.costBasis==='allocated'?<span className="text-[13px] text-slate-300">Settled, included once</span>:<Sar value={history.settlements.reduce((n,i)=>n+i.gross,0)} size={11}/>}>
-      <p className="mb-2 text-[13px] text-slate-400">{whole.costBasis==='allocated'?'The costs above include your allocated shares. Group advances and their settlements are shown for context, not added or deducted again.':'Actual payments to others, already in the item total. Final group share and amount owed not established.'}</p>
-      <div className="divide-y divide-dark-600 -my-1">{history.settlements.map(moneyRow)}</div>
-      {history.groupRefs.length>0 && <details className="group mt-2">
-        <summary className="cursor-pointer min-h-[38px] flex gap-2 items-center text-[13px] text-slate-400"><ChevronRight size={14} className="group-open:rotate-90"/>Group allocations & bills · not additional cash</summary>
-        <div className="ml-2 pl-3 border-l border-dark-600 divide-y divide-dark-600/60">{history.groupRefs.map(moneyRow)}</div>
-      </details>}
-    </Section>}
-    <Section id="trip_funding" title={whole.costBasis==='allocated'?'Cost & Funding':'Money Put In'} summary={<Sar value={history.gross} size={11}/>} defaultOpen>
-      <p className="text-[13px] text-slate-400 mb-2">{whole.costBasis==='allocated'?'The cost amounts are amounts allocated to you, not proof that you paid from your own money. Your recorded funding contribution is noted separately below.':'Recorded gross outlays by account or funding tag. Not a statement of whose money ultimately paid.'}</p>
-      <div className="divide-y divide-dark-600 -my-1">
-        {history.funding.map(f=><details className="group py-1" key={f.label}>
-          <summary className="cursor-pointer list-none flex items-baseline justify-between gap-3 py-2.5 text-[15px]">
-            <span className="inline-flex min-w-0 gap-2 items-center text-slate-100"><ChevronRight size={14} className="shrink-0 text-slate-400 group-open:rotate-90"/>{f.label}</span>
-            <span className="shrink-0 text-white font-medium"><Sar value={f.value} size={10}/></span>
-          </summary>
-          <div className="ml-2 pl-3 border-l border-dark-600 divide-y divide-dark-600/60">{f.rows.map(moneyRow)}</div>
-        </details>)}
-      </div>
-      {whole.fundingNote && <p className="mt-3 text-[13px] text-slate-400 leading-relaxed">{whole.fundingNote}</p>}
-    </Section>
-    {sections.filter(([,,rows])=>rows.length).map(([id,title,rows,total])=><Section key={id} id={id} title={title}
-      summary={<span className={id==='trip_historic_approved'?'text-slate-300':'text-gain'}><Sar value={total} size={11}/></span>} defaultOpen>
-      {id==='trip_historic_approved' && <p className="text-[13px] text-slate-400 mb-2">Not yet deducted from the headline cost.</p>}
-      <div className="divide-y divide-dark-600 -my-1">{rows.map(moneyRow)}</div>
-    </Section>)}
-    {history.related.length>0 && <Section id="trip_historic_related" title="Separate Related Costs" defaultOpen={false}
-      summary={<span className="text-[13px] text-slate-400">Outside trip total</span>}>
-      <div className="divide-y divide-dark-600 -my-1">{history.related.map(moneyRow)}</div>
-    </Section>}
-    {whole.relatedViews?.length>0 && <Section id="trip_historic_overlap" title="Related Trip Views" defaultOpen={false}>
-      <p className="text-[13px] text-slate-400">These views share expense records; the year total counts them once.</p>
-      {whole.relatedViews.map(v=><button key={v.id} type="button" onClick={()=>onGo({year,trip:v.id})} className="mt-2 block text-sm text-accent-light hover:text-white min-h-[38px]">{v.name} <ChevronRight size={14} className="inline"/></button>)}
-    </Section>}
-  </>
-}
-
 function EvidenceSource({value}) {
   if (!String(value).startsWith('https://')) return value
   try {
@@ -795,8 +699,7 @@ function EvidenceSource({value}) {
 function ItemRow({ it, by, fx, byId, legName, categories, update, reset }) {
   const [edit, setEdit] = useState(false)
   const editMode = useEditing()
-  const historic = !!it.archiveId
-  const editing = editMode && !historic
+  const editing = editMode && !it.fixed
   const [share, setShare] = useState(it.share ?? '')
   const [note, setNote] = useState(it.note ?? '')
   useEffect(() => { setShare(it.share ?? ''); setNote(it.note ?? '') }, [it.share, it.note])
@@ -817,20 +720,14 @@ function ItemRow({ it, by, fx, byId, legName, categories, update, reset }) {
 
   // What stands behind the amount: who paid, and your part of a shared bill.
   const part = it.kind === 'shared'
-    ? it.share ? it.gross == null || it.share === it.gross ? null : `your part of ${fmtCur(it.gross, it.currency)}` : 'nothing of it is yours'
+    ? it.share ? it.gross == null || it.share === it.gross ? null : <>your part of {it.currency === 'SAR' ? <Sar value={it.gross} size={9} /> : fmtCur(it.gross, it.currency)}</> : 'nothing of it is yours'
     : it.kind === 'card' && it.counts && it.share != null ? <>your part of <Sar value={it.gross} size={9} /></> : null
   const sub = dots([
-    historic ? it.archiveNative : null,
-    historic && payer !== 'Not Established' ? (payer === 'You' ? 'You paid' : 'Paid by '+payer) : null,
-    historic && it.archiveRole==='pending' ? 'Issued · receipt untraced' : null,
-    historic && (it.archiveRole==='return'||it.archiveRole==='compensation') ? 'Received' : null,
-    historic && it.archiveRole==='related' ? 'Outside trip total' : null,
-    historic && it.archiveRole==='group_evidence' ? 'Reference only' : null,
     by !== 'day' && day ? fmtDate(day, by === 'money') : null,
     it.kind === 'shared' && payer !== 'You' && `${payer === 'the group' ? 'The group' : payer} paid`,
     it.kind === 'shared' && payer === 'You' && 'You paid',
     part,
-    !historic && it.kind === 'card' && !it.counts && (linked?.kind === 'shared' ? 'In the group costs' : 'Not counted')
+    it.kind === 'card' && !it.counts && (linked?.kind === 'shared' ? 'In the group costs' : 'Not counted')
   ])
   const recorded = dots([
     it.date && it.date !== day ? `Recorded on ${fmtDate(it.date)}` : null,
@@ -874,7 +771,7 @@ function ItemRow({ it, by, fx, byId, legName, categories, update, reset }) {
               ) : (
                 <>
                   <p className={`text-[14px] sm:text-[15px] font-medium tabular-nums ${isCounted ? 'text-slate-100' : 'text-slate-400'}`}>
-                    {historic && it.gross==null ? it.archiveNative : <Sar value={it.kind === 'card' && it.counts ? sar : it.gross || 0} size={10} />}
+                    <Sar value={it.kind === 'card' && it.counts ? sar : it.gross || 0} size={10} />
                   </p>
                 </>
               )}

@@ -1,5 +1,9 @@
 # Changelog
 
+- Trips: older years now run through the same code as the current one. Each trip has one total, the same categories and the
+  same lists, and money that came back has its own short list. The separate archive model, its extra totals and its audit
+  notes are gone. No trip total changed.
+
 - Distinguish allocated historical trip costs and gross shared bills from actual personal funding.
 
 - Trips open by category. Reviewed names, places, dates and categories can be applied without rewriting imported transactions. Uncounted card records remain accessible separately, and the original category is kept for comparison.

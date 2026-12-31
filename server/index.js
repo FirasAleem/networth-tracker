@@ -9,7 +9,7 @@ import { parseCSV, parseDate, csvToTransactions, splitNew } from './csv.js'
 import { riyadhToday, accountValue, installmentState, debtSummary, forecastEvents, projectDividends } from './calc.js'
 import { computeTrips } from './trips.js'
 import { categoryView, readTripCategoryReview } from './tripCategoryReview.js'
-import { readTripArchive } from './tripArchive.js'
+import { readTripHistory, withTripHistory } from './tripHistory.js'
 import { readTripReview } from './tripReview.js'
 import { readTripMetadata } from './tripMetadata.js'
 import { fillDemo } from './demo-data.js'
@@ -503,8 +503,13 @@ app.get('/api/export/full.md', async (req, res) => {
 // ── Trips ──
 
 app.get('/api/trips', (req, res) => {
-  const archive = readTripArchive(process.env.DB_PATH, isDemo(req))
-  res.set('Cache-Control', 'private, no-store').json({ ...tripData(readTripCategoryReview(process.env.DB_PATH,isDemo(req))), ...(archive ? { archive } : {}), review: readTripReview(process.env.DB_PATH, isDemo(req)), rowMetadata: readTripMetadata(process.env.DB_PATH, isDemo(req)) })
+  const demo = isDemo(req)
+  const ledger = {
+    ...tripData(readTripCategoryReview(process.env.DB_PATH, demo)),
+    review: readTripReview(process.env.DB_PATH, demo),
+    rowMetadata: readTripMetadata(process.env.DB_PATH, demo)
+  }
+  res.set('Cache-Control', 'private, no-store').json(withTripHistory(ledger, readTripHistory(process.env.DB_PATH, demo)))
 })
 
 // Review a trip item: count it as a named cost (or not), recategorise, set a partial personal share
