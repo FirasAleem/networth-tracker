@@ -87,7 +87,7 @@ export function archiveTripView(y,asOf) {
     const legs=cm.legs.map(l=>({...l,id:id+'/'+l.id,...totalsOf(rows.filter(r=>r.h.leg===l.id))}))
     const trip={id,name:card.name,start_date:cm.start_date,end_date:cm.end_date,places:cm.places,legs,
       ...stats,history:{...stats.history,fxNote:pres.fxNote,nativeNet:cm.nativeNet,inYearTotal:cm.inYearTotal,fundingNote:cm.fundingNote,
-        scope:card.scope,coverage:cm.coverage,relatedViews:[],raw:rows.map(r=>r.f),}}
+        scope:card.scope,coverage:cm.coverage,costBasis:cm.costBasis,relatedViews:[],raw:rows.map(r=>r.f),}}
     items.push(...rows.map(r=>r.item))
     trips.push(trip)
     review[id]=reviewFor(card,rows)

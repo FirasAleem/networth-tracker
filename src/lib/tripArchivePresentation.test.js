@@ -32,3 +32,12 @@ test('reject overlapping roll-up, missing converted debit, wrong signs or pendin
   const d=input();mutate(d.years[0]);assert.equal(validTripArchive(d),false)
  }
 })
+
+test('historical allocation label is distinct from cash funding without changing totals',()=>{
+ const d=input();d.years[0].presentation.cards.season.costBasis='allocated'
+ assert.equal(validTripArchive(d),true)
+ const [t]=archiveTripView(d.years[0],d.asOf).trips
+ assert.equal(t.history.costBasis,'allocated');assert.equal(t.total,35);assert.equal(t.owed,null)
+ d.years[0].presentation.cards.season.costBasis='unverified'
+ assert.equal(validTripArchive(d),false)
+})

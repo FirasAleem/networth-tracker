@@ -201,7 +201,7 @@ function TripViews({data, years, wantedYear, openId, onGo, error, clearError, up
         { label: 'Still Owed', value: sumOf('owed'), tone: sumOf('owed') > 0 ? 'text-loss' : 'text-white' },
         { label: 'Paid for Friends', value: sumOf('paidIn') }
       ]}>
-        <p className="mt-4 text-[13px] text-slate-400">{historical ? 'What left your accounts after refunds and payouts. The bars show spending before money came back.' : 'What you put in, plus what you still owe the groups. The category shares are estimates.'}</p>
+        <p className="mt-4 text-[13px] text-slate-400">{historical ? 'Recorded expenses and your allocated share, after refunds and payouts. The bars show costs before money came back.' : 'What you put in, plus what you still owe the groups. The category shares are estimates.'}</p>
         <div className="mt-5"><CategoryBar categories={spendCats} height="h-2.5" /></div>
         <div className="mt-3.5 flex flex-wrap gap-x-5 gap-y-2">
           {legendCats.map(c => (
@@ -345,10 +345,10 @@ function TripDetail({ initialLeg, trip, data, categories, error, clearError, onB
 
   const hasReconciliation = historic || trip.paidIn > 0 || Math.abs(trip.unallocated) >= 0.005 || Boolean(trip.date_note)
   const headline = historic ? {
-    label:'Paid After Money Back',
+    label:trip.history.costBasis==='allocated'?'Your Allocated Cost':'Paid After Money Back',
     stats:[
       {label:'Gross Costs',value:trip.history.gross},
-      {label:'Refunds & Repayments',value:trip.history.returns || 'None identified',tone:trip.history.returns?'text-gain':'text-slate-400'},
+      {label:trip.history.costBasis==='allocated'?'Additional Refunds & Repayments':'Refunds & Repayments',value:trip.history.returns || 'None identified',tone:trip.history.returns?'text-gain':'text-slate-400'},
       {label:'Compensation Received',value:trip.history.compensation || 'None identified',tone:trip.history.compensation?'text-gain':'text-slate-400'},
     ],
     beneficiaries:trip.history.beneficiaries,
@@ -402,9 +402,9 @@ function TripDetail({ initialLeg, trip, data, categories, error, clearError, onB
                 <dl className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-[13px]">
                   {[
                     ['Gross Costs',trip.history.gross],
-                    ['Refunds & Repayments',-trip.history.returns],
+                    [trip.history.costBasis==='allocated'?'Additional Refunds & Repayments':'Refunds & Repayments',-trip.history.returns],
                     ['Compensation Received',-trip.history.compensation],
-                    ['Paid After Money Back',trip.total]
+                    [trip.history.costBasis==='allocated'?'Your Allocated Cost':'Paid After Money Back',trip.total]
                   ].map(([label,v])=><div key={label} className="rounded-xl bg-dark-700/70 px-3 py-2.5"><dt className="text-slate-400">{label}</dt><dd className="mt-0.5 font-medium text-slate-100"><Sar value={v} size={10}/></dd></div>)}
                 </dl>
                 <p className="text-[13px] text-slate-400 leading-relaxed">{trip.history.scope}</p>
@@ -501,7 +501,7 @@ function TripDetail({ initialLeg, trip, data, categories, error, clearError, onB
                   className={`min-h-[44px] sm:min-h-[34px] text-[13px] ${unknownOnly ? 'text-white font-medium' : 'text-slate-400 hover:text-white'}`}>
                   {unknownOnly ? `Only the ${unknownCount} not identified` : `${unknownCount} not identified`}
                 </button>
-              : <span className="text-[13px] text-slate-400 min-h-[34px] inline-flex items-center">Every item is identified</span>}
+              : <span className="text-[13px] text-slate-400 min-h-[34px] inline-flex items-center">{historic&&trip.history.costBasis==='allocated'?'Includes mixed group bills; open a line for what is known.':'Every item is identified'}</span>}
             {filtered
               ? <button type="button" onClick={clearFilters} className="min-h-[44px] sm:min-h-[34px] text-[13px] text-accent-light hover:text-white">Show everything</button>
               : by !== 'category' && (
@@ -742,16 +742,16 @@ function HistoricMoneySections({history,whole,moneyRow,onGo,year}) {
   ]
   return <>
     {(history.settlements.length>0 || history.groupRefs.length>0) && <Section id="trip_groups" title="Group Costs" defaultOpen
-      summary={<Sar value={history.settlements.reduce((n,i)=>n+i.gross,0)} size={11}/>}>
-      <p className="mb-2 text-[13px] text-slate-400">Actual payments to others, already in the item total. Final group share and amount owed not established.</p>
+      summary={whole.costBasis==='allocated'?<span className="text-[13px] text-slate-300">Settled, included once</span>:<Sar value={history.settlements.reduce((n,i)=>n+i.gross,0)} size={11}/>}>
+      <p className="mb-2 text-[13px] text-slate-400">{whole.costBasis==='allocated'?'The costs above include your allocated shares. Group advances and their settlements are shown for context, not added or deducted again.':'Actual payments to others, already in the item total. Final group share and amount owed not established.'}</p>
       <div className="divide-y divide-dark-600 -my-1">{history.settlements.map(moneyRow)}</div>
       {history.groupRefs.length>0 && <details className="group mt-2">
         <summary className="cursor-pointer min-h-[38px] flex gap-2 items-center text-[13px] text-slate-400"><ChevronRight size={14} className="group-open:rotate-90"/>Group allocations & bills · not additional cash</summary>
         <div className="ml-2 pl-3 border-l border-dark-600 divide-y divide-dark-600/60">{history.groupRefs.map(moneyRow)}</div>
       </details>}
     </Section>}
-    <Section id="trip_funding" title="Money Put In" summary={<Sar value={history.gross} size={11}/>} defaultOpen>
-      <p className="text-[13px] text-slate-400 mb-2">Recorded gross outlays by account or funding tag. Not a statement of whose money ultimately paid.</p>
+    <Section id="trip_funding" title={whole.costBasis==='allocated'?'Cost & Funding':'Money Put In'} summary={<Sar value={history.gross} size={11}/>} defaultOpen>
+      <p className="text-[13px] text-slate-400 mb-2">{whole.costBasis==='allocated'?'The cost amounts are amounts allocated to you, not proof that you paid from your own money. Your recorded funding contribution is noted separately below.':'Recorded gross outlays by account or funding tag. Not a statement of whose money ultimately paid.'}</p>
       <div className="divide-y divide-dark-600 -my-1">
         {history.funding.map(f=><details className="group py-1" key={f.label}>
           <summary className="cursor-pointer list-none flex items-baseline justify-between gap-3 py-2.5 text-[15px]">

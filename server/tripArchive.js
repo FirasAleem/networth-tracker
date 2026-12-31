@@ -34,7 +34,7 @@ function presentation(p,y) {
   for(const c of y.cards) {
     const v=p.cards[c.id]
     if(!obj(v)||!day(v.start_date)||!day(v.end_date)||!short(v.places)||typeof v.inYearTotal!=='boolean'||
-      !list(v.legs,leg)||!unique(v.legs.map(l=>l.id))||!maybe(v.nativeNet,short)||!maybe(v.coverage,short)||!maybe(v.fundingNote,short)) return false
+      !list(v.legs,leg)||!unique(v.legs.map(l=>l.id))||!maybe(v.nativeNet,short)||!maybe(v.coverage,short)||!maybe(v.fundingNote,short)||!maybe(v.costBasis,b=>b==='allocated')) return false
   }
   for(const f of y.flows) {
     const r=p.rows[f.id]
