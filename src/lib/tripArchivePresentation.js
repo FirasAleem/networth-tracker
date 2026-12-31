@@ -46,11 +46,11 @@ function reviewFor(card, rows) {
     scope:card.scope,
     figures:card.metrics.map(x=>({label:x.label,amount:x.amounts.map(nativeText).join(' + ')||'Not established',note:x.note})),
     sections:[
-      {title:'How the trip was audited',entries:[['Result',card.verdict],...card.notes.map(x=>[x.title,x.text])]},
-      {title:'Unresolved and exclusions',entries:card.open.map((x,i)=>['Item '+(i+1),x])}
-    ],records:[...rows].sort((a,b)=>String(b.f.date||'').localeCompare(String(a.f.date||''))||a.f.title.localeCompare(b.f.title)).map(({f,h})=>({
-      id:f.id,title:f.title,date:f.date,amount:nativeText(f.native),allocation:[(h.role==='excluded'||h.role==='group_evidence')?'Evidence only':h.role==='related'?'Separate from core':h.role==='pending'?'Issued, not traced':f.status,h.payer&&'Paid by '+h.payer,h.beneficiary&&'For '+h.beneficiary].filter(Boolean).join(' · '),
-      detail:[f.note,h.basis].filter(Boolean).join(' '),source:f.sources.join(' · ')
+      {title:'The trip and who paid',entries:[['Result',card.verdict],...card.notes.map(x=>[x.title,x.text])]},
+      {title:'What is still unclear',entries:card.open.map((x,i)=>['Item '+(i+1),x])}
+    ],records:[...rows].sort((a,b)=>String(b.h.day||b.f.date||'').localeCompare(String(a.h.day||a.f.date||''))||a.f.title.localeCompare(b.f.title)).map(({f,h})=>({
+      id:f.id,title:f.title,date:h.day||f.date,amount:nativeText(f.native),allocation:[(h.role==='excluded'||h.role==='group_evidence')?'Evidence only':h.role==='related'?'Separate from core':h.role==='pending'?'Issued, not traced':f.status,h.payer&&'Paid by '+h.payer,h.beneficiary&&'For '+h.beneficiary].filter(Boolean).join(' · '),
+      detail:f.note,source:f.sources.join(' · ')
     }))
   }
 }

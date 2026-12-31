@@ -8,6 +8,7 @@ import { exportMarkdown, fullExport, fullMarkdown, checkEnvelope, applyHandoff }
 import { parseCSV, parseDate, csvToTransactions, splitNew } from './csv.js'
 import { riyadhToday, accountValue, installmentState, debtSummary, forecastEvents, projectDividends } from './calc.js'
 import { computeTrips } from './trips.js'
+import { categoryView, readTripCategoryReview } from './tripCategoryReview.js'
 import { readTripArchive } from './tripArchive.js'
 import { readTripReview } from './tripReview.js'
 import { readTripMetadata } from './tripMetadata.js'
@@ -340,10 +341,10 @@ function routeChoices() {
   return out
 }
 
-function tripData() {
+function tripData(categoryReview = null) {
   const fx = { SAR: 1, USD: USD_TO_SAR, ...getSetting('fx_ref', {}) }
   const trips = all('SELECT * FROM trips ORDER BY sort, start_date')
-  const items = all('SELECT * FROM trip_items ORDER BY COALESCE(date, posted_date), id')
+  const items = categoryView(all('SELECT * FROM trip_items ORDER BY COALESCE(date, posted_date), id'),categoryReview)
   const groups = all('SELECT * FROM trip_groups ORDER BY id')
   return { fx, groups, items, trips: computeTrips(trips, items, groups, fx) }
 }
@@ -503,7 +504,7 @@ app.get('/api/export/full.md', async (req, res) => {
 
 app.get('/api/trips', (req, res) => {
   const archive = readTripArchive(process.env.DB_PATH, isDemo(req))
-  res.set('Cache-Control', 'private, no-store').json({ ...tripData(), ...(archive ? { archive } : {}), review: readTripReview(process.env.DB_PATH, isDemo(req)), rowMetadata: readTripMetadata(process.env.DB_PATH, isDemo(req)) })
+  res.set('Cache-Control', 'private, no-store').json({ ...tripData(readTripCategoryReview(process.env.DB_PATH,isDemo(req))), ...(archive ? { archive } : {}), review: readTripReview(process.env.DB_PATH, isDemo(req)), rowMetadata: readTripMetadata(process.env.DB_PATH, isDemo(req)) })
 })
 
 // Review a trip item: count it as a named cost (or not), recategorise, set a partial personal share

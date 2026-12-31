@@ -1,5 +1,7 @@
 # Changelog
 
+- Trips open by category. Reviewed names, places, dates and categories can be applied without rewriting imported transactions. Uncounted card records remain accessible separately, and the original category is kept for comparison.
+
 - Trips: historic audited years now use the same cost cards, trip details, category bars, day/place/category groups, search, funding panels and folded evidence as the current year. Source-backed recoveries and pending credits are visibly separated. Related events live under their parent, not in duplicate cards.
 
 - Trips: the existing year selector can now show private historical audit views, with original-currency costs,

@@ -201,7 +201,7 @@ function TripViews({data, years, wantedYear, openId, onGo, error, clearError, up
         { label: 'Still Owed', value: sumOf('owed'), tone: sumOf('owed') > 0 ? 'text-loss' : 'text-white' },
         { label: 'Paid for Friends', value: sumOf('paidIn') }
       ]}>
-        <p className="mt-4 text-[13px] text-slate-400">{historical ? 'Historic net costs after actual recoveries. Bars show gross costs; ultimate funding is not established.' : 'What you put in, plus what you still owe the groups. The category shares are estimates.'}</p>
+        <p className="mt-4 text-[13px] text-slate-400">{historical ? 'What left your accounts after refunds and payouts. The bars show spending before money came back.' : 'What you put in, plus what you still owe the groups. The category shares are estimates.'}</p>
         <div className="mt-5"><CategoryBar categories={spendCats} height="h-2.5" /></div>
         <div className="mt-3.5 flex flex-wrap gap-x-5 gap-y-2">
           {legendCats.map(c => (
@@ -266,7 +266,7 @@ function TripViews({data, years, wantedYear, openId, onGo, error, clearError, up
 function TripDetail({ initialLeg, trip, data, categories, error, clearError, onBack, update, reset, onGo }) {
   const { fx } = data
   const [leg, setLeg] = useState(initialLeg || 'all')
-  const [by, setBy] = useState('day') // day | place | category
+  const [by, setBy] = useState('category') // day | place | category
   const [open, setOpen] = useState(() => new Set())
   const [query, setQuery] = useState('')
   const [person, setPerson] = useState('all')
@@ -307,6 +307,10 @@ function TripDetail({ initialLeg, trip, data, categories, error, clearError, onB
   const outside = leg === 'all' ? data.rowMetadata?.outside?.[trip.id] || [] : []
 
   const spendingCats = view.categories.filter(c => !isAdjustment(c) && c.amount > 0)
+  // Zero-contribution card records are still records. Do not hide them when
+  // Category is the default, or add their gross amounts to the economic costs.
+  const groupedIds = new Set(view.categories.flatMap(c => c.items || []))
+  const notInCategoryTotals = costs.filter(it => !groupedIds.has(it.id))
   const adjustmentCats = view.categories.filter(c => isAdjustment(c) || c.amount <= 0)
   const spendingSubtotal = spendingCats.reduce((s, c) => s + c.amount, 0) || 1
 
@@ -318,7 +322,7 @@ function TripDetail({ initialLeg, trip, data, categories, error, clearError, onB
 
   function exportCsv() {
     downloadCsv(`${trip.id}-items.csv`, items.map(i => ({
-      id: i.id, trip: legName[i.trip_id], kind: i.kind, category: i.category, title: i.title, date: i.date, posted_date: i.posted_date,
+      id: i.id, trip: legName[i.trip_id], kind: i.kind, category: i.category, original_category: i.original_category ?? i.category, title: i.title, date: i.date, posted_date: i.posted_date,
       currency: i.currency, group: i.group_name, group_bill: i.gross, your_share: i.kind === 'shared' ? i.share : i.share ?? '',
       you_paid: i.paid, sar_counted: counts(i) ? sarOf(i, fx).toFixed(2) : 0, counts: counts(i) ? 'yes' : 'no',
       link: i.link, confidence: i.confidence, source: i.source, note: i.note, edited: i.edited_at || '',
@@ -341,7 +345,7 @@ function TripDetail({ initialLeg, trip, data, categories, error, clearError, onB
 
   const hasReconciliation = historic || trip.paidIn > 0 || Math.abs(trip.unallocated) >= 0.005 || Boolean(trip.date_note)
   const headline = historic ? {
-    label:'Net Recorded Cost',
+    label:'Paid After Money Back',
     stats:[
       {label:'Gross Costs',value:trip.history.gross},
       {label:'Refunds & Repayments',value:trip.history.returns || 'None identified',tone:trip.history.returns?'text-gain':'text-slate-400'},
@@ -400,12 +404,12 @@ function TripDetail({ initialLeg, trip, data, categories, error, clearError, onB
                     ['Gross Costs',trip.history.gross],
                     ['Refunds & Repayments',-trip.history.returns],
                     ['Compensation Received',-trip.history.compensation],
-                    ['Net Recorded Cost',trip.total]
+                    ['Paid After Money Back',trip.total]
                   ].map(([label,v])=><div key={label} className="rounded-xl bg-dark-700/70 px-3 py-2.5"><dt className="text-slate-400">{label}</dt><dd className="mt-0.5 font-medium text-slate-100"><Sar value={v} size={10}/></dd></div>)}
                 </dl>
                 <p className="text-[13px] text-slate-400 leading-relaxed">{trip.history.scope}</p>
                 <p className="text-[13px] text-slate-400 leading-relaxed">{trip.history.fxNote}</p>
-                <p className="text-[13px] text-slate-400 leading-relaxed">Unknown final funding and group liabilities are not shown as zero or settled. Expenses and actual receipts are counted once.</p>
+                <p className="text-[13px] text-slate-400 leading-relaxed">Payments between friends are counted once. Where someone else covered part of a bill, look under funding for the split.</p>
               </> : <>
               <dl className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-[13px]">
                 <div className="rounded-xl bg-dark-700/70 px-3 py-2.5">
@@ -627,6 +631,13 @@ function TripDetail({ initialLeg, trip, data, categories, error, clearError, onB
                 })}
               </div>
             </div>
+          )}
+          {notInCategoryTotals.length > 0 && (
+            <details className={"mt-4 border-t border-dark-600 pt-3"}>
+              <summary className={"cursor-pointer min-h-[44px] py-3 text-sm text-slate-300"}>Other payment records ({notInCategoryTotals.length})</summary>
+              <p className={"pb-2 text-[13px] text-slate-400"}>These records do not add to the category totals above.</p>
+              <div className={"divide-y divide-dark-600/60"}>{groupItems(notInCategoryTotals, 'all', amountOf, order)[0].rows.map(row)}</div>
+            </details>
           )}
           </>}
         </div>
@@ -888,7 +899,7 @@ function ItemRow({ it, by, fx, byId, legName, categories, update, reset }) {
       {edit && (
         <div className="mb-2.5 p-3.5 sm:p-4 rounded-xl bg-dark-700/80 border border-dark-600 space-y-3.5 text-[13px] animate-fade-in">
           {meta?.detail && <p className="text-slate-200 leading-relaxed">{meta.detail}</p>}
-          {historic && <p className="text-slate-400 leading-relaxed">{it.archiveBasis} · {it.archiveStatus.replaceAll('_',' ')}</p>}
+
           {it.note && <p className="text-slate-300 leading-relaxed break-words">{meta && <span className="text-slate-400">Your note: </span>}{it.note}</p>}
           {linked && <p className="text-slate-300 leading-relaxed">Goes with <span className="text-white font-medium">{linked.displayTitle || linked.title}</span> ({linked.group_name || linked.kind}).</p>}
           <p className="text-xs text-slate-400">{recorded}</p>
@@ -902,6 +913,7 @@ function ItemRow({ it, by, fx, byId, legName, categories, update, reset }) {
                 {meta.merchant && meta.merchant !== meta.title && <p>Paid to: <span className="text-slate-200">{meta.merchant}</span></p>}
                 {meta.sources?.length > 0 && <ul className="list-disc pl-4 space-y-1 break-words" aria-label="Sources">{meta.sources.map((s, i) => <li key={i}><EvidenceSource value={s} /></li>)}</ul>}
                 {meta.flags?.length > 0 && <ul className="list-disc pl-4 space-y-1 break-words" aria-label="Limits">{meta.flags.map((s, i) => <li key={i}>{s}</li>)}</ul>}
+                {it.original_category && <p>Originally filed under {it.original_category}.</p>}
                 {meta.suggested_category && meta.suggested_category !== it.category && <p>Suggested category: {meta.suggested_category}.</p>}
                 <p>{dots([it.source, it.kind === 'card' ? <span key="p">Charged <Sar value={it.gross || 0} size={9} /></span> : null])}</p>
               </div>
